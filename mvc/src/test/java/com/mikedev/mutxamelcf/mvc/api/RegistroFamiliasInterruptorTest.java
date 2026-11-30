@@ -83,10 +83,10 @@ class RegistroFamiliasInterruptorTest {
     // ---- POST /api/public/solicitudes-familia --------------------------------------------------------------------------
 
     @Test
-    void conElInterruptorADesactivadoElPostDevuelve403SinCrearNada() throws Exception {
+    void conElInterruptorADesactivadoElPostDevuelve409SinCrearNada() throws Exception {
         mvc(false).perform(post("/api/public/solicitudes-familia").contentType(MediaType.APPLICATION_JSON)
                 .content(PETICION))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.estado").value("REGISTRO_NO_DISPONIBLE"))
                 .andExpect(jsonPath("$.mensaje").value("El registro de familias estará disponible próximamente. "
                         + "Mientras tanto, pide la invitación a tu entrenador o al club."));
@@ -98,7 +98,7 @@ class RegistroFamiliasInterruptorTest {
     @Test
     void conElInterruptorADesactivadoTambienBloqueaUnCuerpoVacio() throws Exception {
         mvc(false).perform(post("/api/public/solicitudes-familia"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.estado").value("REGISTRO_NO_DISPONIBLE"));
 
         verifyNoInteractions(solicitudes, comunicaciones, usuarios);

@@ -55,7 +55,7 @@ Está **desactivado** hasta que el club dé el visto bueno.
 Con el interruptor a `false`:
 
 - `GET /api/public/app/funciones` devuelve `registroFamiliasHabilitado: false` (la app nueva oculta el botón).
-- `POST /api/public/solicitudes-familia` responde **403** antes de crear nada (ni cuenta, ni solicitud, ni email, ni consume el límite de intentos). Es lo que ven las versiones 1.0.16 y anteriores, que siguen mostrando el botón; la app muestra el campo `mensaje`:
+- `POST /api/public/solicitudes-familia` responde **409** (no 403: la app 1.0.16 traduce cualquier 403 a "No tienes permiso" y no enseña el mensaje) antes de crear nada (ni cuenta, ni solicitud, ni email, ni consume el límite de intentos). Es lo que ven las versiones 1.0.16 y anteriores, que siguen mostrando el botón; la app muestra el campo `mensaje`:
 
 ```json
 {

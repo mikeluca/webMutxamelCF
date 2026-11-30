@@ -193,4 +193,4 @@ límite de intentos va en memoria.
 
 ## Interruptor del registro sin sesión
 
-`POST /api/public/solicitudes-familia` solo funciona con `app.registro-familias.habilitado=true` (variable `APP_REGISTRO_FAMILIAS`, por defecto `false`); si no, responde 403 `{"estado":"REGISTRO_NO_DISPONIBLE","mensaje":...}`. `/verificar` y `/reenviar-codigo` no dependen de él. Detalles y cómo activarlo: `docs/api-public-app-version.md`.
+`POST /api/public/solicitudes-familia` solo funciona con `app.registro-familias.habilitado=true` (variable `APP_REGISTRO_FAMILIAS`, por defecto `false`); si no, responde 409 `{"estado":"REGISTRO_NO_DISPONIBLE","mensaje":...}`. `/verificar` y `/reenviar-codigo` no dependen de él. Detalles y cómo activarlo: `docs/api-public-app-version.md`.
