@@ -78,7 +78,8 @@ public class PagosController {
     }
 
     @GetMapping
-    public String dashboard(@RequestParam(required = false) Long temporadaId, Model model) {
+    public String dashboard(@RequestParam(required = false) Long temporadaId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) String equipo, Model model) {
         logger.debug("Inicio dashboard: temporadaId={}", temporadaId);
         List<TemporadaDTO> temporadas = temporadaService.obtenerTodos();
         TemporadaDTO temporada = resolverTemporada(temporadaId, temporadas);
@@ -100,6 +101,10 @@ public class PagosController {
         model.addAttribute("cuotas", resumen.filas);
         model.addAttribute("resumenJugadores", resumen.resumenPorJugador.values());
         model.addAttribute("resumenEquipos", resumenPorEquipo.values());
+        // Los filtros de Buscar y Equipo: el desplegable (equipos con cuotas, en el orden del club) y lo que llega en la URL
+        model.addAttribute("equiposFiltro", construirEquiposFiltro(resumenPorEquipo.values()));
+        model.addAttribute("filtroQ", q == null ? "" : q.trim());
+        model.addAttribute("filtroEquipo", equipo == null ? "" : equipo.trim());
         model.addAttribute("totalPrevisto", resumen.totalPrevisto);
         model.addAttribute("totalPagado", resumen.totalPagado);
         model.addAttribute("totalPendiente", resumen.totalPrevisto.subtract(resumen.totalPagado).max(BigDecimal.ZERO));
@@ -161,6 +166,9 @@ public class PagosController {
             Map<String, Object> nuevo = new LinkedHashMap<>();
             nuevo.put("jugador", jugador);
             nuevo.put("modalId", "jugadorDialog-" + jugadorId);
+            // Para el filtro de Buscar del navegador; un jugador eliminado no tiene nombre que buscar
+            nuevo.put("nombreNormalizado", jugador == null ? ""
+                    : normalizar(jugador.getNombre() + " " + jugador.getApellidos()));
             nuevo.put("cuotas", new ArrayList<Map<String, Object>>());
             nuevo.put("totalPrevisto", BigDecimal.ZERO);
             nuevo.put("totalPagado", BigDecimal.ZERO);
@@ -229,6 +237,7 @@ public class PagosController {
             Map<String, Object> equipoResumen = resumenPorEquipo.computeIfAbsent(equipo, nombre -> {
                 Map<String, Object> nuevo = new LinkedHashMap<>();
                 nuevo.put("nombre", nombre);
+                nuevo.put("id", idEquipoParaFiltro(jugador));
                 nuevo.put("jugadores", new ArrayList<Map<String, Object>>());
                 nuevo.put("totalPrevisto", BigDecimal.ZERO);
                 nuevo.put("totalPagado", BigDecimal.ZERO);
@@ -660,7 +669,8 @@ public class PagosController {
             @RequestParam BigDecimal importe,
             @RequestParam String fechaPago, @RequestParam String metodoPago,
             @RequestParam(required = false) String referencia, @RequestParam(required = false) String observaciones,
-            RedirectAttributes redirect) {
+            @RequestParam(required = false) Long temporadaId, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String equipo, RedirectAttributes redirect) {
         logger.debug("Inicio registrarPago: id={}, cuotaJugadorId={}, importe={}", id, cuotaJugadorId, importe);
 
         PagoDTO pago = new PagoDTO();
@@ -683,12 +693,12 @@ public class PagosController {
             logger.warn("Registro de pago rechazado: cuotaJugadorId={}, motivo={}", cuotaJugadorId, e.getMessage());
             redirect.addFlashAttribute("error", e.getMessage());
             logger.debug("Fin registrarPago: resultado=INVALIDO");
-            return "redirect:/admin/pagos";
+            return redirigirDashboard(temporadaId, q, equipo);
         }
 
         redirect.addFlashAttribute("mensaje", "Pago registrado correctamente.");
         logger.debug("Fin registrarPago: cuotaJugadorId={}", cuotaJugadorId);
-        return "redirect:/admin/pagos";
+        return redirigirDashboard(temporadaId, q, equipo);
     }
 
     @PostMapping(value = "/registrar-ajax", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -783,6 +793,7 @@ public class PagosController {
 
     @PostMapping("/becado")
     public String marcarJugadorBecado(@RequestParam Long jugadorId, @RequestParam(required = false) Long temporadaId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) String equipo,
             RedirectAttributes redirect) {
         logger.debug("Inicio marcarJugadorBecado: jugadorId={}, temporadaId={}", jugadorId, temporadaId);
         try {
@@ -790,7 +801,7 @@ public class PagosController {
             if (jugador == null) {
                 redirect.addFlashAttribute("error", "El jugador seleccionado no existe.");
                 logger.warn("Fin marcarJugadorBecado: jugador no encontrado, jugadorId={}", jugadorId);
-                return redirigirDashboard(temporadaId);
+                return redirigirDashboard(temporadaId, q, equipo);
             }
 
             int cuotasPagadas = becadoService.marcarCuotasComoBecadas(jugadorId);
@@ -806,11 +817,13 @@ public class PagosController {
             redirect.addFlashAttribute("error", "No se han podido actualizar las cuotas del jugador.");
             logger.debug("Fin marcarJugadorBecado: jugadorId={}, resultado=ERROR", jugadorId);
         }
-        return redirigirDashboard(temporadaId);
+        return redirigirDashboard(temporadaId, q, equipo);
     }
 
     @PostMapping("/borrar")
-    public String borrarPago(@RequestParam Long id, RedirectAttributes redirect) {
+    public String borrarPago(@RequestParam Long id, @RequestParam(required = false) Long temporadaId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) String equipo,
+            RedirectAttributes redirect) {
         logger.debug("Inicio borrarPago: id={}", id);
         PagoDTO pago = pagoService.obtenerPorId(id);
         pagoService.eliminar(id);
@@ -819,12 +832,61 @@ public class PagosController {
         }
         redirect.addFlashAttribute("mensaje", "Pago eliminado correctamente.");
         logger.debug("Fin borrarPago: id={}", id);
-        return "redirect:/admin/pagos";
+        return redirigirDashboard(temporadaId, q, equipo);
     }
 
-    private static String redirigirDashboard(Long temporadaId) {
-        return temporadaId == null ? "redirect:/admin/pagos"
-                : "redirect:/admin/pagos?temporadaId=" + temporadaId;
+    // Vuelve al dashboard con la temporada y los filtros de Buscar y Equipo que tenia la pagina (?temporadaId=&q=&equipo=)
+    private static String redirigirDashboard(Long temporadaId, String q, String equipo) {
+        org.springframework.web.util.UriComponentsBuilder ruta = org.springframework.web.util.UriComponentsBuilder
+                .fromPath("/admin/pagos");
+        if (temporadaId != null) {
+            ruta.queryParam("temporadaId", temporadaId);
+        }
+        if (q != null && !q.isBlank()) {
+            ruta.queryParam("q", q.trim());
+        }
+        if (equipo != null && !equipo.isBlank()) {
+            ruta.queryParam("equipo", equipo.trim());
+        }
+        return "redirect:" + ruta.encode().build().toUriString();
+    }
+
+    private static final String EQUIPO_SIN_EQUIPO = "sin-equipo";
+
+    // Minusculas, sin tildes y con los espacios colapsados: lo mismo que hace el navegador al buscar
+    // (FiltrosPanel.normalizar en static/js/filtros-panel.js)
+    static String normalizar(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
+    }
+
+    // Identificador estable del equipo en la pagina: su id, o "sin-equipo" si el jugador no tiene
+    private static String idEquipoParaFiltro(JugadorDTO jugador) {
+        if (jugador == null || jugador.getEquipo() == null || jugador.getEquipo().isBlank()) {
+            return EQUIPO_SIN_EQUIPO;
+        }
+        return jugador.getEquipoId() != null ? String.valueOf(jugador.getEquipoId())
+                : "nombre-" + normalizar(jugador.getEquipo()).replace(' ', '-');
+    }
+
+    // Las opciones del desplegable de Equipo: los equipos con cuotas en la temporada, en el orden del club (el de
+    // equipoService.obtenerTodos(), como en Jugadores), los que ya no existen despues por nombre y "Sin equipo" al final
+    private List<Map<String, String>> construirEquiposFiltro(Collection<Map<String, Object>> resumenEquipos) {
+        Map<String, Integer> posicionPorId = new HashMap<>();
+        List<EquipoDTO> delClub = equipoService.obtenerTodos();
+        for (int i = 0; delClub != null && i < delClub.size(); i++) {
+            posicionPorId.putIfAbsent(String.valueOf(delClub.get(i).getId()), i);
+        }
+        return resumenEquipos.stream()
+                .sorted(Comparator
+                        .comparing((Map<String, Object> e) -> EQUIPO_SIN_EQUIPO.equals(e.get("id")))
+                        .thenComparing(e -> posicionPorId.getOrDefault((String) e.get("id"), Integer.MAX_VALUE))
+                        .thenComparing(e -> (String) e.get("nombre")))
+                .map(e -> Map.of("id", (String) e.get("id"), "nombre", (String) e.get("nombre")))
+                .toList();
     }
 
     private static Date parseDate(String value) {

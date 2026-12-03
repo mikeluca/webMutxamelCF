@@ -123,7 +123,7 @@ class PagosControllerTest {
         when(pagoService.obtenerPorCuotas(List.of(100L))).thenReturn(List.of(pago));
 
         Model model = new ExtendedModelMap();
-        String vista = controller.dashboard(null, model);
+        String vista = controller.dashboard(null, null, null, model);
 
         assertEquals("admin/pagos", vista);
         assertEquals(new BigDecimal("30.00"), model.getAttribute("totalPrevisto"));
@@ -141,7 +141,7 @@ class PagosControllerTest {
         when(jugadorService.obtenerTodos()).thenReturn(List.of());
 
         Model model = new ExtendedModelMap();
-        controller.dashboard(null, model);
+        controller.dashboard(null, null, null, model);
 
         assertTrue(((List<?>) model.getAttribute("conceptos")).isEmpty());
         assertEquals(BigDecimal.ZERO, model.getAttribute("totalPrevisto"));
@@ -159,7 +159,7 @@ class PagosControllerTest {
         when(pagoService.obtenerPorCuotas(any())).thenReturn(List.of());
 
         Model model = new ExtendedModelMap();
-        controller.dashboard(1L, model);
+        controller.dashboard(1L, null, null, model);
 
         assertTrue(((List<?>) model.getAttribute("cuotas")).isEmpty());
     }
@@ -453,7 +453,7 @@ class PagosControllerTest {
                 .thenThrow(new IllegalArgumentException("El importe supera el saldo pendiente o la cuota no existe."));
         RedirectAttributes redirect = redirectAttributes();
 
-        String vista = controller.registrarPago(null, 1L, new BigDecimal("50"), "2026-01-01", "Efectivo", null, null,
+        String vista = controller.registrarPago(null, 1L, new BigDecimal("50"), "2026-01-01", "Efectivo", null, null, null, null, null,
                 redirect);
 
         assertEquals("redirect:/admin/pagos", vista);
@@ -468,7 +468,7 @@ class PagosControllerTest {
         when(pagoService.registrarPago(any())).thenAnswer(invocation -> invocation.getArgument(0));
         RedirectAttributes redirect = redirectAttributes();
 
-        String vista = controller.registrarPago(null, 1L, new BigDecimal("20"), "2026-01-01", "Efectivo", null, null,
+        String vista = controller.registrarPago(null, 1L, new BigDecimal("20"), "2026-01-01", "Efectivo", null, null, null, null, null,
                 redirect);
 
         assertEquals("redirect:/admin/pagos", vista);
@@ -569,7 +569,7 @@ class PagosControllerTest {
         when(jugadorService.obtenerJugadorPorId(5L)).thenReturn(null);
         RedirectAttributes redirect = redirectAttributes();
 
-        controller.marcarJugadorBecado(5L, 1L, redirect);
+        controller.marcarJugadorBecado(5L, 1L, null, null, redirect);
 
         assertEquals("El jugador seleccionado no existe.", redirect.getFlashAttributes().get("error"));
         verify(becadoService, never()).marcarCuotasComoBecadas(any());
@@ -581,7 +581,7 @@ class PagosControllerTest {
         when(becadoService.marcarCuotasComoBecadas(5L)).thenReturn(0);
         RedirectAttributes redirect = redirectAttributes();
 
-        controller.marcarJugadorBecado(5L, 1L, redirect);
+        controller.marcarJugadorBecado(5L, 1L, null, null, redirect);
 
         assertEquals("El jugador ya tiene todas sus cuotas pagadas.", redirect.getFlashAttributes().get("mensaje"));
     }
@@ -592,7 +592,7 @@ class PagosControllerTest {
         when(becadoService.marcarCuotasComoBecadas(5L)).thenThrow(new RuntimeException("fallo"));
         RedirectAttributes redirect = redirectAttributes();
 
-        String vista = controller.marcarJugadorBecado(5L, 1L, redirect);
+        String vista = controller.marcarJugadorBecado(5L, 1L, null, null, redirect);
 
         assertEquals("redirect:/admin/pagos?temporadaId=1", vista);
         assertEquals("No se han podido actualizar las cuotas del jugador.", redirect.getFlashAttributes().get("error"));
@@ -607,7 +607,7 @@ class PagosControllerTest {
         when(pagoService.obtenerPorId(1L)).thenReturn(pago);
         RedirectAttributes redirect = redirectAttributes();
 
-        controller.borrarPago(1L, redirect);
+        controller.borrarPago(1L, null, null, null, redirect);
 
         verify(pagoService).eliminar(1L);
         verify(cuotaJugadorService).actualizarEstado(9L);
@@ -618,7 +618,7 @@ class PagosControllerTest {
         when(pagoService.obtenerPorId(1L)).thenReturn(null);
         RedirectAttributes redirect = redirectAttributes();
 
-        controller.borrarPago(1L, redirect);
+        controller.borrarPago(1L, null, null, null, redirect);
 
         verify(cuotaJugadorService, never()).actualizarEstado(any());
     }
@@ -636,7 +636,7 @@ class PagosControllerTest {
         when(pagoService.obtenerPorCuotas(any())).thenReturn(List.of());
 
         Model model = new ExtendedModelMap();
-        controller.dashboard(null, model);
+        controller.dashboard(null, null, null, model);
 
         java.util.Collection<?> resumenEquipos = (java.util.Collection<?>) model.getAttribute("resumenEquipos");
         assertEquals(1, resumenEquipos.size());
@@ -804,7 +804,7 @@ class PagosControllerTest {
         when(pagoService.registrarPago(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         RedirectAttributes redirect = redirectAttributes();
-        String vista = controller.registrarPago(1L, 9L, new BigDecimal("20"), "2026-01-01", "Efectivo", null, null,
+        String vista = controller.registrarPago(1L, 9L, new BigDecimal("20"), "2026-01-01", "Efectivo", null, null, null, null, null,
                 redirect);
 
         assertEquals("redirect:/admin/pagos", vista);
@@ -821,7 +821,7 @@ class PagosControllerTest {
         when(becadoService.marcarCuotasComoBecadas(5L)).thenReturn(3);
         RedirectAttributes redirect = redirectAttributes();
 
-        controller.marcarJugadorBecado(5L, 1L, redirect);
+        controller.marcarJugadorBecado(5L, 1L, null, null, redirect);
 
         assertEquals("Se han marcado 3 cuotas como pagadas por beca.", redirect.getFlashAttributes().get("mensaje"));
     }

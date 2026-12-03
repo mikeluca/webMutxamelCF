@@ -21,7 +21,7 @@
             <div class="admin-screen-toolbar">
                 <form method="get" th:action="@{/admin/pagos}" class="d-flex align-items-end gap-2">
                     <div><label for="temporadaId" class="form-label">Temporada</label><select id="temporadaId"
-                            name="temporadaId" class="form-select" onchange="this.form.submit()">
+                            name="temporadaId" class="form-select" onchange="cambiarTemporada()">
                             <option th:each="temporada : ${temporadas}" th:value="${temporada.id}"
                                 th:text="${temporada.nombre}"
                                 th:selected="${temporadaSeleccionada != null and temporada.id == temporadaSeleccionada.id}">
@@ -48,12 +48,30 @@
                         th:text="${cuotasPendientes + ' cuotas abiertas'}">0 cuotas abiertas</small></div>
             </div>
         </section>
+        <div class="d-flex align-items-end gap-2 flex-wrap mb-3" id="filtrosPagos" role="search">
+            <div>
+                <label for="filtroTexto" class="form-label mb-1">Buscar</label>
+                <input type="text" id="filtroTexto" class="form-control form-control-sm" autocomplete="off"
+                    placeholder="Nombre o apellidos" oninput="filtrarConRetardo()" th:value="${filtroQ}">
+            </div>
+            <div>
+                <label for="filtroEquipo" class="form-label mb-1">Equipo</label>
+                <select id="filtroEquipo" class="form-select form-select-sm" onchange="filtrarPagos()">
+                    <option value="">Todos</option>
+                    <option th:each="opcion : ${equiposFiltro}" th:value="${opcion.id}" th:text="${opcion.nombre}"
+                        th:selected="${opcion.id == filtroEquipo}"></option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="limpiarFiltros()">Limpiar</button>
+        </div>
+        <p id="resumenFiltros" class="small text-muted mb-2" role="status" aria-live="polite"></p>
         <section class="payment-panel">
             <h2>Resumen por equipo</h2>
             <div class="payment-table-head"><span>Equipo</span><span>Total cuotas</span><span>Total
                     pagado</span><span>Total pendiente</span><span>Estado</span><span>Jugadores</span></div>
             <div class="payment-team-list">
-                <details th:each="equipo : ${resumenEquipos}" class="payment-team">
+                <details th:each="equipo : ${resumenEquipos}" class="payment-team" th:data-equipo="${equipo.id}"
+                    th:data-total="${equipo.jugadores.size()}">
                     <summary><strong th:text="${equipo.nombre}">Equipo</strong><span><small>Total cuotas</small><br><b
                                 th:text="${#numbers.formatDecimal(equipo.totalPrevisto, 0, 0) + ' EUR'}">0
                                 EUR</b></span><span><small>Total pagado</small><br><b
@@ -63,12 +81,13 @@
                                 EUR</b></span><span class="badge"
                             th:classappend="${equipo.totalPendiente.signum() == 0 ? 'text-bg-success' : equipo.totalPagado.signum() > 0 ? 'text-bg-warning' : 'text-bg-danger'}"
                             th:text="${equipo.totalPendiente.signum() == 0 ? 'PAGADO' : equipo.totalPagado.signum() > 0 ? 'PARCIAL' : 'PENDIENTE'}">PENDIENTE</span><span
-                            class="text-muted" th:text="${equipo.jugadores.size() + ' jugadores'}">0 jugadores</span>
+                            class="text-muted payment-team-count" th:text="${equipo.jugadores.size() + ' jugadores'}">0 jugadores</span>
                     </summary>
                     <div class="payment-player-list">
                         <div class="payment-player-head"><span>Jugador</span><span>Total cuotas</span><span>Total
                                 pagado</span><span>Total pendiente</span><span>Estado</span><span></span></div>
-                        <details th:each="resumen : ${equipo.jugadores}" class="payment-player">
+                        <details th:each="resumen : ${equipo.jugadores}" class="payment-player"
+                            th:data-nombre="${resumen.nombreNormalizado}" th:data-eliminado="${resumen.jugador == null}">
                             <summary><strong
                                     th:text="${resumen.jugador != null ? resumen.jugador.nombre + ' ' + resumen.jugador.apellidos : 'Jugador eliminado'}">Jugador</strong><span
                                     th:text="${#numbers.formatDecimal(resumen.totalPrevisto, 0, 0) + ' EUR'}">0
@@ -185,12 +204,99 @@
                     </div>
                 </details>
             </div>
+            <p id="sinResultados" class="dashboard-empty" style="display:none">Ningún jugador coincide con los filtros.</p>
             <p class="dashboard-empty" th:if="${resumenJugadores.isEmpty()}">No hay cuotas asignadas en esta temporada.
             </p>
         </section>
     </main>
     <div th:replace="~{admin/footerAdmin.html}"></div>
+    <script th:src="@{/js/filtros-panel.js}"></script>
     <script>
+        // ---- Filtros de Buscar y Equipo del Resumen por equipo (en el navegador, sin recargar) ----------------------
+        // Los dos filtros se combinan y viven en la URL (?temporadaId=&q=&equipo=). Los importes de los equipos y las
+        // tarjetas de arriba no cambian: son los de la temporada entera.
+        let temporizadorFiltro = null;
+        const filtroTexto = document.getElementById('filtroTexto');
+        const filtroEquipo = document.getElementById('filtroEquipo');
+
+        function valoresDeLosFiltros() {
+            return { q: filtroTexto.value.trim(), equipo: filtroEquipo.value };
+        }
+
+        // El texto se aplica con un pequeno retardo, para no filtrar (ni tocar la URL) en cada tecla
+        function filtrarConRetardo() {
+            clearTimeout(temporizadorFiltro);
+            temporizadorFiltro = setTimeout(filtrarPagos, 250);
+        }
+
+        function filtrarPagos() {
+            clearTimeout(temporizadorFiltro);
+            const filtros = valoresDeLosFiltros();
+            const hayTexto = filtros.q !== '';
+            let equiposVisibles = 0;
+            let jugadoresVisibles = 0;
+
+            document.querySelectorAll('.payment-team').forEach(function (equipo) {
+                const delEquipo = !filtros.equipo || equipo.dataset.equipo === filtros.equipo;
+                const jugadores = Array.from(equipo.querySelectorAll(':scope > .payment-player-list > .payment-player'));
+                let encontrados = 0;
+                jugadores.forEach(function (jugador) {
+                    // Un jugador eliminado no tiene nombre: solo se ve sin texto de busqueda
+                    const visible = delEquipo && (!hayTexto
+                        || (jugador.dataset.eliminado !== 'true'
+                            && FiltrosPanel.coincidenTodasLasPalabras(jugador.dataset.nombre || '', filtros.q)));
+                    jugador.style.display = visible ? '' : 'none';
+                    if (visible) encontrados++;
+                });
+                const visibleEquipo = delEquipo && (!hayTexto || encontrados > 0);
+                equipo.style.display = visibleEquipo ? '' : 'none';
+
+                // Con texto, el equipo se despliega solo para ver a los encontrados; al borrarlo vuelve a como estaba
+                if (hayTexto) {
+                    if (equipo.dataset.abiertoAntes === undefined) equipo.dataset.abiertoAntes = equipo.open ? '1' : '0';
+                    equipo.open = visibleEquipo;
+                } else if (equipo.dataset.abiertoAntes !== undefined) {
+                    equipo.open = equipo.dataset.abiertoAntes === '1';
+                    delete equipo.dataset.abiertoAntes;
+                }
+
+                const total = Number(equipo.dataset.total);
+                const contador = equipo.querySelector(':scope > summary .payment-team-count');
+                if (contador) contador.textContent = hayTexto ? encontrados + ' de ' + total + ' jugadores' : total + ' jugadores';
+                if (visibleEquipo) {
+                    equiposVisibles++;
+                    jugadoresVisibles += encontrados;
+                }
+            });
+
+            const hayEquipos = document.querySelector('.payment-team') !== null;
+            document.getElementById('sinResultados').style.display = hayEquipos && equiposVisibles === 0 ? '' : 'none';
+            document.getElementById('resumenFiltros').textContent = !hayEquipos ? ''
+                : 'Mostrando ' + FiltrosPanel.plural(jugadoresVisibles, 'jugador', 'jugadores') + ' en '
+                + FiltrosPanel.plural(equiposVisibles, 'equipo', 'equipos');
+            FiltrosPanel.guardarEnUrl(filtros);
+        }
+
+        function limpiarFiltros() {
+            filtroTexto.value = '';
+            filtroEquipo.value = '';
+            filtrarPagos();
+        }
+
+        // Cambiar de temporada recarga conservando q y equipo; si ese equipo no tiene cuotas en la otra temporada, el
+        // servidor no lo ofrece y el desplegable vuelve a "Todos"
+        function cambiarTemporada() {
+            const filtros = valoresDeLosFiltros();
+            window.location.href = FiltrosPanel.url('/admin/pagos', {
+                temporadaId: document.getElementById('temporadaId').value,
+                q: filtros.q,
+                equipo: filtros.equipo
+            });
+        }
+
+        // Al cargar, los filtros que llegan en la URL (el servidor ya los ha puesto en los campos)
+        filtrarPagos();
+
         async function submitPaymentForm(form, removeRow) {
             const error = form.querySelector('.payment-ajax-error');
             if (error) error.textContent = '';

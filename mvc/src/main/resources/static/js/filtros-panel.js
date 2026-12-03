@@ -1,5 +1,5 @@
 /*
- * Lo que comparten los filtros de los listados del panel (Jugadores y Familiares): el desplegable de Equipo acotado por la
+ * Lo que comparten los filtros de los listados del panel (Jugadores, Familiares y Pagos): el desplegable de Equipo acotado por la
  * categoría, los filtros en la URL y el texto del contador. Cada página pone lo suyo (qué filas, qué cuenta).
  */
 const FiltrosPanel = (() => {
@@ -37,10 +37,40 @@ const FiltrosPanel = (() => {
 		return base + (consulta ? '?' + consulta : '');
 	}
 
+	/** Minúsculas, sin tildes y con los espacios colapsados (lo mismo que hace el servidor con data-nombre). */
+	function normalizar(texto) {
+		return (texto || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
+	}
+
+	/** Todas las palabras de la consulta aparecen en el texto, en cualquier orden. Sin consulta, coincide todo. */
+	function coincidenTodasLasPalabras(textoNormalizado, consulta) {
+		const palabras = normalizar(consulta).split(' ').filter(Boolean);
+		return palabras.every(p => textoNormalizado.includes(p));
+	}
+
+	/** "1 jugador" / "3 jugadores". */
+	function plural(n, uno, varios) {
+		return n === 1 ? '1 ' + uno : n + ' ' + varios;
+	}
+
+	/**
+	 * Guarda los filtros en la URL actual con history.replaceState, sin recargar y conservando el resto de parámetros
+	 * (como temporadaId). Los vacíos se quitan.
+	 */
+	function guardarEnUrl(filtros) {
+		const params = new URLSearchParams(window.location.search);
+		Object.entries(filtros).forEach(([clave, valor]) => {
+			if (valor) params.set(clave, valor); else params.delete(clave);
+		});
+		const consulta = params.toString();
+		history.replaceState(null, '', window.location.pathname + (consulta ? '?' + consulta : ''));
+	}
+
 	/** Pone el valor en el desplegable solo si es una de sus opciones. */
 	function elegirSiExiste(select, valor) {
 		if (valor && Array.from(select.options).some(o => o.value === valor)) select.value = valor;
 	}
 
-	return { crearSelectorDeEquipos, textoContador, url, elegirSiExiste };
+	return { crearSelectorDeEquipos, textoContador, url, elegirSiExiste, normalizar, coincidenTodasLasPalabras, plural,
+		guardarEnUrl };
 })();
