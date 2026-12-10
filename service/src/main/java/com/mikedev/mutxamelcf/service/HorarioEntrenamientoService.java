@@ -32,4 +32,7 @@ public interface HorarioEntrenamientoService {
 
     List<HorarioEntrenamientoResponse> obtenerActivosPorEquipo(Long usuarioAppId, Long equipoId);
 
+    /** Solo coordinadores y ADMIN_APP crean, editan y borran el horario semanal (los entrenadores lo ven en solo lectura). */
+    boolean puedeGestionarHorario(Long usuarioAppId);
+
 }

@@ -187,6 +187,78 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
         return jdbcTemplate.query(sql, ROW_MAPPER, horarioId, Date.valueOf(desde), SesionEntrenamiento.ESTADO_PROGRAMADA);
     }
 
+    private static final int TAMANO_TROZO = 500;
+
+    private static String marcas(int n) {
+        return String.join(", ", java.util.Collections.nCopies(n, "?"));
+    }
+
+    @Override
+    public List<SesionEntrenamiento> obtenerGeneradasProgramadasEnRango(List<Long> equipoIds, LocalDate desde,
+            LocalDate hasta) {
+
+        List<SesionEntrenamiento> resultado = new java.util.ArrayList<>();
+
+        for (int i = 0; i < equipoIds.size(); i += TAMANO_TROZO) {
+
+            List<Long> trozo = equipoIds.subList(i, Math.min(i + TAMANO_TROZO, equipoIds.size()));
+            List<Object> args = new java.util.ArrayList<>(trozo);
+
+            args.add(Date.valueOf(desde));
+            args.add(Date.valueOf(hasta));
+            args.add(SesionEntrenamiento.ESTADO_PROGRAMADA);
+
+            resultado.addAll(jdbcTemplate.query(
+                    "SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, LUGAR, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION"
+                            + " FROM SESIONES_ENTRENAMIENTO WHERE EQUIPO_ID IN (" + marcas(trozo.size()) + ")"
+                            + " AND HORARIO_ID IS NOT NULL AND FECHA >= ? AND FECHA <= ? AND ESTADO = ?"
+                            + " ORDER BY FECHA, ID",
+                    ROW_MAPPER, args.toArray()));
+        }
+
+        return resultado;
+    }
+
+    @Override
+    public java.util.Set<Long> obtenerIdsConActividad(List<Long> sesionIds) {
+
+        java.util.Set<Long> conActividad = new java.util.HashSet<>();
+
+        for (int i = 0; i < sesionIds.size(); i += TAMANO_TROZO) {
+
+            List<Long> trozo = sesionIds.subList(i, Math.min(i + TAMANO_TROZO, sesionIds.size()));
+
+            conActividad.addAll(jdbcTemplate.queryForList("""
+                    SELECT S.ID
+                    FROM SESIONES_ENTRENAMIENTO S
+                    WHERE S.ID IN (""" + marcas(trozo.size()) + """
+                    )
+                      AND (EXISTS (SELECT 1 FROM JUSTIFICACIONES_FALTA_ENTRENAMIENTO J WHERE J.SESION_ID = S.ID)
+                           OR EXISTS (SELECT 1 FROM ENTRENAMIENTOS E
+                                      WHERE E.SESION_ENTRENAMIENTO_ID = S.ID
+                                        AND (E.LISTA_REVISADA = 1
+                                             OR E.AVISO_LISTA_ENVIADO = 1
+                                             OR EXISTS (SELECT 1 FROM ENTRENAMIENTO_ASISTENCIA A
+                                                        WHERE A.ENTRENAMIENTO_ID = E.ID
+                                                          AND A.ESTADO <> 'PRESENTE'))))
+                    """, Long.class, trozo.toArray()));
+        }
+
+        return conActividad;
+    }
+
+    @Override
+    public void eliminarPorIds(List<Long> sesionIds) {
+
+        for (int i = 0; i < sesionIds.size(); i += TAMANO_TROZO) {
+
+            List<Long> trozo = sesionIds.subList(i, Math.min(i + TAMANO_TROZO, sesionIds.size()));
+
+            jdbcTemplate.update("DELETE FROM SESIONES_ENTRENAMIENTO WHERE ID IN (" + marcas(trozo.size()) + ")",
+                    trozo.toArray());
+        }
+    }
+
     private static SesionEntrenamiento mapRow(ResultSet rs, int rowNum) throws SQLException {
 
         SesionEntrenamiento sesion = new SesionEntrenamiento();

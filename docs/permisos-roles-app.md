@@ -23,6 +23,8 @@ Toda ruta de `/api/app/**` (salvo las de `AccesoCuentaSinRoles.RUTAS_SIN_ROL`) e
 | Imágenes para redes: previa y resultados, carteles Primer Equipo y Filial (`/imagenes-redes/**`) | — | — | — | — | — | ✔ | ✔ | `EquipoGestionDao.esRrssOAdmin` |
 | Recordatorios de imágenes (push + bandeja) | — | — | — | — | — | ✔ (recibe) | ✔ (recibe si no hay RRSS) | `EquipoGestionDao.obtenerRrss` / `obtenerAdministradoresApp` |
 | Calendario, partidos, convocatorias, entrenamientos, horarios, estadísticas, dorsal/posición, resumen de temporada, equipaciones | — | — | ✔ (eq) | ✔ | — | — | ✔ | `puedeGestionarEquipo`, `gestionaAlgunEquipo` |
+| Horario semanal: crear, editar y borrar (`POST/PUT/DELETE /horarios-entrenamiento`, [api-app-horarios-entrenamiento.md](api-app-horarios-entrenamiento.md)); consultarlo sigue como el calendario | — | — | solo consulta (eq) | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
+| Periodos festivos (`/periodos-festivos`, [periodos-festivos.md](periodos-festivos.md)): gestionarlos; verlos en el calendario lo puede cualquier cuenta | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
 | Coordinación / fin de semana, recordatorio a entrenadores | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
 | Invitados y aprobación de invitaciones a otros equipos | — | — | ✔ (eq) | ✔ | — | — | ✔ | `esCoordinadorOAdmin` + `puedeGestionarEquipo` |
 | Reparto de jugadores en equipos (nueva temporada) | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |

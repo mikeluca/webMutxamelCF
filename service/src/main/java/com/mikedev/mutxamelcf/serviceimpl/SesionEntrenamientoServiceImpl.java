@@ -19,10 +19,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.mikedev.mutxamelcf.dao.EquipoGestionDao;
 import com.mikedev.mutxamelcf.dao.HorarioEntrenamientoDao;
 import com.mikedev.mutxamelcf.dao.JustificacionFaltaEntrenamientoDao;
+import com.mikedev.mutxamelcf.dao.PeriodoFestivoDao;
 import com.mikedev.mutxamelcf.dao.SesionEntrenamientoDao;
 import com.mikedev.mutxamelcf.dao.UsuarioAppVinculoDao;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamiento;
 import com.mikedev.mutxamelcf.model.JustificacionFaltaEntrenamiento;
+import com.mikedev.mutxamelcf.model.PeriodoFestivo;
+import com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.model.JustificacionFaltaRequest;
 import com.mikedev.mutxamelcf.model.JustificacionFaltaResponse;
@@ -52,6 +55,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
     private final TextosAvisos textos;
     private final IdiomasUsuarios idiomas;
     private final LimitadorAvisos limitadorAvisos;
+    private final PeriodoFestivoDao periodoFestivoDao;
 
     /** Como mucho un aviso del mismo tipo por jugador y sesión en este tiempo. */
     static final Duration INTERVALO_AVISOS = Duration.ofMinutes(10);
@@ -69,7 +73,10 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             TemporadaService temporadaService,
             Clock clock,
             TextosAvisos textos,
-            IdiomasUsuarios idiomas) {
+            IdiomasUsuarios idiomas,
+            PeriodoFestivoDao periodoFestivoDao) {
+
+        this.periodoFestivoDao = periodoFestivoDao;
 
         this.textos = textos;
         this.idiomas = idiomas;
@@ -131,18 +138,32 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             return;
         }
 
+        crearSesionesFaltantes(horario, desde, hasta);
+    }
+
+    /**
+     * Crea las sesiones del horario entre las dos fechas que no existen todavía (programadas ni canceladas: la clave única
+     * HORARIO_ID + FECHA lo protege) y que no caen en un periodo festivo del equipo. Los festivos se piden de una vez para
+     * todo el rango, no una consulta por fecha. Devuelve cuántas ha creado.
+     */
+    private int crearSesionesFaltantes(HorarioEntrenamiento horario, LocalDate desde, LocalDate hasta) {
+
         DayOfWeek diaSemana = DayOfWeek.of(horario.getDiaSemana());
 
         LocalDate fecha = primeraFechaConDia(desde, diaSemana);
 
+        List<PeriodoFestivo> festivos = periodoFestivoDao.obtenerQueAfectanAEquipo(horario.getEquipoId(), desde, hasta);
+
+        int creadas = 0;
+
         while (!fecha.isAfter(hasta)) {
 
-            if (!sesionEntrenamientoDao.existePorHorarioYFecha(horarioId, fecha)) {
+            if (!esFestivo(festivos, fecha) && !sesionEntrenamientoDao.existePorHorarioYFecha(horario.getId(), fecha)) {
 
                 SesionEntrenamiento sesion = new SesionEntrenamiento();
 
                 sesion.setEquipoId(horario.getEquipoId());
-                sesion.setHorarioId(horarioId);
+                sesion.setHorarioId(horario.getId());
                 sesion.setFecha(fecha);
                 sesion.setHora(horario.getHora());
                 sesion.setLugar(horario.getLugar());
@@ -155,10 +176,127 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
                         sesion.getEquipoId(),
                         sesion.getFecha(),
                         resolverUsuarioAutorHorario(horario));
+
+                creadas++;
             }
 
             fecha = fecha.plusWeeks(1);
         }
+
+        return creadas;
+    }
+
+    private static boolean esFestivo(List<PeriodoFestivo> festivos, LocalDate fecha) {
+        return festivos != null && festivos.stream().anyMatch(f -> f.contiene(fecha));
+    }
+
+    @Override
+    @Transactional
+    public int rellenarHuecos(List<Long> equipoIds, LocalDate desde, LocalDate hasta) {
+
+        if (equipoIds == null || equipoIds.isEmpty() || desde == null || hasta == null) {
+            return 0;
+        }
+
+        LocalDate hoy = LocalDate.now();
+
+        // Nunca hacia atrás, ni más allá de la ventana de generación ni del final de la temporada activa
+        LocalDate inicio = desde.isBefore(hoy) ? hoy : desde;
+        LocalDate fin = hasta.isAfter(hoy.plusMonths(2)) ? hoy.plusMonths(2) : hasta;
+        LocalDate finTemporada = temporadaService.obtenerFechaFinTemporadaActiva();
+
+        if (finTemporada != null && fin.isAfter(finTemporada)) {
+            fin = finTemporada;
+        }
+
+        if (inicio.isAfter(fin)) {
+            return 0;
+        }
+
+        TemporadaDTO activa = temporadaService.obtenerTemporadaActiva();
+
+        int creadas = 0;
+
+        for (Long equipoId : equipoIds) {
+
+            for (HorarioEntrenamiento horario : horarioEntrenamientoDao.obtenerActivosPorEquipo(equipoId)) {
+
+                // Un horario de otra temporada (copiado o antiguo) no genera sesiones
+                if (activa != null && activa.getId() != null && horario.getTemporadaId() != null
+                        && !activa.getId().equals(horario.getTemporadaId())) {
+                    continue;
+                }
+
+                creadas += crearSesionesFaltantes(horario, inicio, fin);
+            }
+        }
+
+        return creadas;
+    }
+
+    @Override
+    @Transactional
+    public SesionesQuitadasPorFestivo quitarPorFestivo(List<Long> equipoIds, LocalDate desde, LocalDate hasta,
+            String nombreFestivo) {
+
+        if (equipoIds == null || equipoIds.isEmpty() || desde == null || hasta == null) {
+            return SesionesQuitadasPorFestivo.NINGUNA;
+        }
+
+        LocalDate hoy = LocalDate.now();
+        LocalDate inicio = desde.isBefore(hoy) ? hoy : desde;
+
+        if (inicio.isAfter(hasta)) {
+            return SesionesQuitadasPorFestivo.NINGUNA;
+        }
+
+        // Solo las generadas por horario y todavía programadas: las sueltas y las ya canceladas no se tocan.
+        List<SesionEntrenamiento> sesiones = sesionEntrenamientoDao.obtenerGeneradasProgramadasEnRango(equipoIds, inicio,
+                hasta);
+
+        if (sesiones.isEmpty()) {
+            return SesionesQuitadasPorFestivo.NINGUNA;
+        }
+
+        Set<Long> conActividad = sesionEntrenamientoDao.obtenerIdsConActividad(
+                sesiones.stream().map(SesionEntrenamiento::getId).toList());
+
+        List<Long> aBorrar = new ArrayList<>();
+        int canceladas = 0;
+        java.util.Map<Long, List<LocalDate>> fechasPorEquipo = new java.util.LinkedHashMap<>();
+
+        String motivo = "Festivo: " + nombreFestivo;
+
+        for (SesionEntrenamiento sesion : sesiones) {
+
+            if (conActividad.contains(sesion.getId())) {
+
+                // Se conservan las justificaciones; el ENTRENAMIENTO automático se quita, igual que al cancelar a mano.
+                sesionEntrenamientoDao.cancelar(sesion.getId(), motivo);
+                entrenamientoService.eliminarPorSesionEntrenamientoId(sesion.getId());
+                canceladas++;
+
+            } else {
+
+                aBorrar.add(sesion.getId());
+            }
+
+            fechasPorEquipo.computeIfAbsent(sesion.getEquipoId(), id -> new ArrayList<>()).add(sesion.getFecha());
+        }
+
+        if (!aBorrar.isEmpty()) {
+
+            // Sin actividad no hay justificaciones, pero se borra igual lo que cuelga de la sesión por la FK.
+            justificacionFaltaEntrenamientoDao.eliminarPorSesionIds(aBorrar);
+
+            for (Long sesionId : aBorrar) {
+                entrenamientoService.eliminarPorSesionEntrenamientoId(sesionId);
+            }
+
+            sesionEntrenamientoDao.eliminarPorIds(aBorrar);
+        }
+
+        return new SesionesQuitadasPorFestivo(aBorrar.size(), canceladas, fechasPorEquipo);
     }
 
     private static LocalDate primeraFechaConDia(LocalDate desde, DayOfWeek diaSemana) {
@@ -282,7 +420,17 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
                 sesion.getFecha(),
                 usuarioAppId);
 
-        return construirResponse(sesion);
+        SesionEntrenamientoResponse response = construirResponse(sesion);
+
+        // En un festivo del equipo se permite, pero la app pide confirmación: se le dice cuál es.
+        List<PeriodoFestivo> festivos = periodoFestivoDao.obtenerQueAfectanAEquipo(sesion.getEquipoId(),
+                sesion.getFecha(), sesion.getFecha());
+
+        if (!festivos.isEmpty()) {
+            response.setEnFestivo(festivos.get(0).getNombre());
+        }
+
+        return response;
     }
 
     @Override

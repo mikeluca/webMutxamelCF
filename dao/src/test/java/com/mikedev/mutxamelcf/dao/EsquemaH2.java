@@ -40,6 +40,11 @@ public final class EsquemaH2 {
     private EsquemaH2() {
     }
 
+    /** PERIODOS_FESTIVOS y PERIODOS_FESTIVOS_CATEGORIA (sql/2026-12-09_periodos_festivos.sql). */
+    public static void crearFestivos(JdbcTemplate jdbc) {
+        ejecutar(jdbc, "/h2/periodos_festivos.sql");
+    }
+
     public static void crear(JdbcTemplate jdbc) {
         ejecutar(jdbc, "/h2/esquema_aplicado.sql");
         ejecutar(jdbc, "/h2/ajustes_post_revision.sql");

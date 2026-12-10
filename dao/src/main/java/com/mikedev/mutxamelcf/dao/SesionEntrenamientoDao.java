@@ -47,4 +47,19 @@ public interface SesionEntrenamientoDao {
      */
     List<SesionEntrenamiento> obtenerFuturasProgramadasPorHorario(Long horarioId, LocalDate desde);
 
+    /**
+     * Las sesiones PROGRAMADA generadas por un horario (HORARIO_ID no nulo) de esos equipos con fecha entre las dos
+     * (incluidas). Las sueltas (sin horario) y las ya canceladas no salen: los periodos festivos no las tocan.
+     */
+    List<SesionEntrenamiento> obtenerGeneradasProgramadasEnRango(List<Long> equipoIds, LocalDate desde, LocalDate hasta);
+
+    /**
+     * De esas sesiones, las que tienen "actividad": una falta justificada, la lista revisada o con aviso enviado, o alguna
+     * asistencia distinta de PRESENTE (el estado con el que se crea cada una). Las demás se pueden borrar sin perder nada.
+     */
+    java.util.Set<Long> obtenerIdsConActividad(List<Long> sesionIds);
+
+    /** Borra esas sesiones (quien las referencia, justificaciones y entrenamiento, se borra antes). */
+    void eliminarPorIds(List<Long> sesionIds);
+
 }

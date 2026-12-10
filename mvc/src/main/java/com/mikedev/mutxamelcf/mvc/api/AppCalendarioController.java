@@ -16,6 +16,8 @@ import com.mikedev.mutxamelcf.model.CalendarioResponse;
 import com.mikedev.mutxamelcf.model.PartidoDTO;
 import com.mikedev.mutxamelcf.model.SesionEntrenamientoResponse;
 import com.mikedev.mutxamelcf.service.PartidoService;
+import com.mikedev.mutxamelcf.service.HorarioEntrenamientoService;
+import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
 import com.mikedev.mutxamelcf.service.SesionEntrenamientoService;
 
 /**
@@ -31,10 +33,17 @@ public class AppCalendarioController {
 
     private final SesionEntrenamientoService sesionEntrenamientoService;
     private final PartidoService partidoService;
+    private final PeriodoFestivoService periodoFestivoService;
+    private final HorarioEntrenamientoService horarioEntrenamientoService;
 
     public AppCalendarioController(
             SesionEntrenamientoService sesionEntrenamientoService,
-            PartidoService partidoService) {
+            PartidoService partidoService,
+            PeriodoFestivoService periodoFestivoService,
+            HorarioEntrenamientoService horarioEntrenamientoService) {
+
+        this.periodoFestivoService = periodoFestivoService;
+        this.horarioEntrenamientoService = horarioEntrenamientoService;
 
         this.sesionEntrenamientoService = sesionEntrenamientoService;
         this.partidoService = partidoService;
@@ -77,7 +86,13 @@ public class AppCalendarioController {
                     ? partidoService.obtenerPorEquipoYRangoFechas(equipoId, desde, hasta, jugadorId)
                     : partidoService.obtenerPorEquipoYRangoFechas(equipoId, desde, hasta);
 
-            return ResponseEntity.ok(new CalendarioResponse(sesiones, partidos));
+            CalendarioResponse respuesta = new CalendarioResponse(sesiones, partidos);
+
+            // Los festivos del equipo en el rango (para pintarlos) y si quien pregunta puede editar el horario semanal
+            respuesta.setFestivos(periodoFestivoService.festivosDeEquipo(equipoId, desde, hasta));
+            respuesta.setPuedeGestionarHorario(horarioEntrenamientoService.puedeGestionarHorario(usuarioId));
+
+            return ResponseEntity.ok(respuesta);
 
         } catch (NumberFormatException e) {
 

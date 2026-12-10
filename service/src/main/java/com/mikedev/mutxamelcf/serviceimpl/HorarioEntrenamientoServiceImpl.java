@@ -31,6 +31,9 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
      */
     private static final long MESES_VENTANA_GENERACION = 2;
 
+    static final String MENSAJE_SOLO_COORDINACION = "El horario semanal lo gestionan los coordinadores. "
+            + "Puedes cancelar un entrenamiento o crear uno suelto.";
+
     private final HorarioEntrenamientoDao horarioEntrenamientoDao;
     private final EquipoGestionDao equipoGestionDao;
     private final SesionEntrenamientoService sesionEntrenamientoService;
@@ -50,15 +53,13 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     public HorarioEntrenamientoResponse crear(Long usuarioAppId, HorarioEntrenamientoCrearRequest request) {
 
         validarUsuario(usuarioAppId);
+        exigirCoordinadorOAdmin(usuarioAppId);
         validarRequest(request);
 
         if (!equipoGestionDao.existeEquipo(request.getEquipoId())) {
             throw new IllegalArgumentException("El equipo no existe");
         }
 
-        if (!equipoGestionDao.puedeGestionarEquipo(usuarioAppId, request.getEquipoId())) {
-            throw new SecurityException("No tienes permiso para gestionar este equipo");
-        }
 
         HorarioEntrenamiento horario = new HorarioEntrenamiento();
 
@@ -83,6 +84,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
             HorarioEntrenamientoActualizarRequest request) {
 
         validarUsuario(usuarioAppId);
+        exigirCoordinadorOAdmin(usuarioAppId);
 
         if (horarioId == null || horarioId <= 0) {
             throw new IllegalArgumentException("El ID del horario no es válido");
@@ -94,10 +96,6 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
         if (horario == null) {
             throw new IllegalArgumentException("El horario no existe");
-        }
-
-        if (!equipoGestionDao.puedeGestionarEquipo(usuarioAppId, horario.getEquipoId())) {
-            throw new SecurityException("No tienes permiso para gestionar este equipo");
         }
 
         boolean diaSemanaCambia = !request.getDiaSemana().equals(horario.getDiaSemana());
@@ -146,6 +144,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     public void eliminar(Long usuarioAppId, Long horarioId) {
 
         validarUsuario(usuarioAppId);
+        exigirCoordinadorOAdmin(usuarioAppId);
 
         if (horarioId == null || horarioId <= 0) {
             throw new IllegalArgumentException("El ID del horario no es válido");
@@ -155,10 +154,6 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
         if (horario == null) {
             throw new IllegalArgumentException("El horario no existe");
-        }
-
-        if (!equipoGestionDao.puedeGestionarEquipo(usuarioAppId, horario.getEquipoId())) {
-            throw new SecurityException("No tienes permiso para gestionar este equipo");
         }
 
         horario.setActivo(false);
@@ -196,6 +191,19 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         }
 
         return respuesta;
+    }
+
+    @Override
+    public boolean puedeGestionarHorario(Long usuarioAppId) {
+        return usuarioAppId != null && usuarioAppId > 0 && equipoGestionDao.esCoordinadorOAdmin(usuarioAppId);
+    }
+
+    // Crear, editar y borrar el horario semanal: solo coordinadores y ADMIN_APP (los entrenadores solo lo consultan)
+    private void exigirCoordinadorOAdmin(Long usuarioAppId) {
+
+        if (!equipoGestionDao.esCoordinadorOAdmin(usuarioAppId)) {
+            throw new SecurityException(MENSAJE_SOLO_COORDINACION);
+        }
     }
 
     private LocalDate ventanaGeneracion() {

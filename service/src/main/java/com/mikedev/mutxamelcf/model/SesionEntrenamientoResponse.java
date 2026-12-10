@@ -42,6 +42,9 @@ public class SesionEntrenamientoResponse {
      */
     private boolean puedeRetirarJustificacion;
 
+    /** El nombre del festivo si la sesión se acaba de crear suelta en un día festivo del equipo (la app pide confirmación); si no, null. */
+    private String enFestivo;
+
     public SesionEntrenamientoResponse() {
     }
 
@@ -139,6 +142,14 @@ public class SesionEntrenamientoResponse {
 
     public void setAsistencia(String asistencia) {
         this.asistencia = asistencia;
+    }
+
+    public String getEnFestivo() {
+        return enFestivo;
+    }
+
+    public void setEnFestivo(String enFestivo) {
+        this.enFestivo = enFestivo;
     }
 
     public boolean isPuedeRetirarJustificacion() {

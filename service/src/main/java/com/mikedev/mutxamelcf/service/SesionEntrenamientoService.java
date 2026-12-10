@@ -34,6 +34,20 @@ public interface SesionEntrenamientoService {
     void cancelarFuturasPorHorario(Long horarioId);
 
     /**
+     * Quita las sesiones generadas por horario (nunca las sueltas) de esos equipos entre las dos fechas por un periodo
+     * festivo: borra las que no tienen actividad y cancela con "Festivo: nombre" las que sí.
+     */
+    com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo quitarPorFestivo(java.util.List<Long> equipoIds,
+            LocalDate desde, LocalDate hasta, String nombreFestivo);
+
+    /**
+     * Crea las sesiones que faltan de los horarios activos de esos equipos entre las dos fechas (por ejemplo, al quedar libres
+     * las de un festivo borrado). Salta las fechas que ya tienen sesión (programada o cancelada) y las que siguen siendo
+     * festivas. Devuelve cuántas ha creado.
+     */
+    int rellenarHuecos(java.util.List<Long> equipoIds, LocalDate desde, LocalDate hasta);
+
+    /**
      * Alta de una sesión suelta, no ligada a ningún horario recurrente.
      */
     SesionEntrenamientoResponse crear(Long usuarioAppId, SesionEntrenamientoCrearRequest request);

@@ -83,6 +83,7 @@ class HorarioEntrenamientoServiceImplTest {
 
     @Test
     void crearLanzaExcepcionSiElDiaSemanaEsInvalido() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
         HorarioEntrenamientoCrearRequest request = requestCrearValido();
         request.setDiaSemana(8);
 
@@ -93,6 +94,7 @@ class HorarioEntrenamientoServiceImplTest {
 
     @Test
     void crearLanzaExcepcionSiElEquipoNoExiste() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
         when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> service.crear(USUARIO_ID, requestCrearValido()))
@@ -101,13 +103,12 @@ class HorarioEntrenamientoServiceImplTest {
     }
 
     @Test
-    void crearLanzaExcepcionSiNoPuedeGestionarElEquipo() {
-        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(false);
+    void crearLanzaExcepcionSiNoEsCoordinadorNiAdmin() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> service.crear(USUARIO_ID, requestCrearValido()))
                 .isInstanceOf(SecurityException.class)
-                .hasMessageContaining("permiso");
+                .hasMessage(HorarioEntrenamientoServiceImpl.MENSAJE_SOLO_COORDINACION);
 
         verify(horarioEntrenamientoDao, never()).crear(any());
     }
@@ -115,7 +116,7 @@ class HorarioEntrenamientoServiceImplTest {
     @Test
     void crearGuardaElHorarioYGeneraSesionesDeInmediato() {
         when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
         when(equipoGestionDao.obtenerNombreEquipo(EQUIPO_ID)).thenReturn("Alevin A");
 
         when(horarioEntrenamientoDao.crear(any(HorarioEntrenamiento.class))).thenAnswer(invocation -> {
@@ -137,6 +138,7 @@ class HorarioEntrenamientoServiceImplTest {
 
     @Test
     void actualizarLanzaExcepcionSiElHorarioNoExiste() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
         when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(null);
 
         HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
@@ -150,9 +152,8 @@ class HorarioEntrenamientoServiceImplTest {
     }
 
     @Test
-    void actualizarLanzaExcepcionSiNoPuedeGestionarElEquipo() {
-        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(false);
+    void actualizarLanzaExcepcionSiNoEsCoordinadorNiAdmin() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(false);
 
         HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
         request.setDiaSemana(2);
@@ -166,7 +167,7 @@ class HorarioEntrenamientoServiceImplTest {
     @Test
     void actualizarCambiandoSoloHoraRegeneraSinCancelarFuturas() {
         when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
 
         HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
         request.setDiaSemana(2);
@@ -183,7 +184,7 @@ class HorarioEntrenamientoServiceImplTest {
     @Test
     void actualizarCambiandoElDiaCancelaFuturasYRegenera() {
         when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
 
         HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
         request.setDiaSemana(4);
@@ -199,7 +200,7 @@ class HorarioEntrenamientoServiceImplTest {
     @Test
     void actualizarDesactivandoCancelaFuturasYNoRegenera() {
         when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
 
         HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
         request.setDiaSemana(2);
@@ -215,9 +216,8 @@ class HorarioEntrenamientoServiceImplTest {
     // ---------- eliminar ----------
 
     @Test
-    void eliminarLanzaExcepcionSinPermiso() {
-        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(false);
+    void eliminarLanzaExcepcionSiNoEsCoordinadorNiAdmin() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> service.eliminar(USUARIO_ID, HORARIO_ID))
                 .isInstanceOf(SecurityException.class);
@@ -230,7 +230,7 @@ class HorarioEntrenamientoServiceImplTest {
         HorarioEntrenamiento horario = horarioExistente(2, true);
 
         when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horario);
-        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
 
         service.eliminar(USUARIO_ID, HORARIO_ID);
 
@@ -262,5 +262,43 @@ class HorarioEntrenamientoServiceImplTest {
 
         assertThat(resultado).hasSize(1);
         assertThat(resultado.get(0).getEquipo()).isEqualTo("Alevin A");
+    }
+
+    // ---------- horario semanal: solo coordinadores y ADMIN_APP ----------
+
+    @Test
+    void unEntrenadorDelEquipoPuedeConsultarElHorarioPeroNoCrearloEditarloNiBorrarlo() {
+        // Entrenador: gestiona el equipo (consulta) pero no es coordinador ni admin
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(false);
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(horarioEntrenamientoDao.obtenerActivosPorEquipo(EQUIPO_ID))
+                .thenReturn(List.of(horarioExistente(2, true)));
+
+        assertThat(service.obtenerActivosPorEquipo(USUARIO_ID, EQUIPO_ID)).hasSize(1);
+        assertThat(service.puedeGestionarHorario(USUARIO_ID)).isFalse();
+
+        HorarioEntrenamientoActualizarRequest actualizar = new HorarioEntrenamientoActualizarRequest();
+        actualizar.setDiaSemana(2);
+        actualizar.setHora("18:00");
+        actualizar.setActivo(true);
+
+        assertThatThrownBy(() -> service.crear(USUARIO_ID, requestCrearValido())).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.actualizar(USUARIO_ID, HORARIO_ID, actualizar))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.eliminar(USUARIO_ID, HORARIO_ID)).isInstanceOf(SecurityException.class);
+
+        Mockito.verifyNoInteractions(sesionEntrenamientoService);
+        verify(horarioEntrenamientoDao, never()).crear(any());
+        verify(horarioEntrenamientoDao, never()).actualizar(any());
+    }
+
+    @Test
+    void puedeGestionarHorarioDependeDeSerCoordinadorOAdminYNoDeSerEntrenador() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        assertThat(service.puedeGestionarHorario(USUARIO_ID)).isTrue();
+        assertThat(service.puedeGestionarHorario(null)).isFalse();
+        verify(equipoGestionDao, never()).puedeGestionarEquipo(anyLong(), anyLong());
     }
 }

@@ -70,6 +70,9 @@ class SesionEntrenamientoServiceImplTest {
     @Mock
     private TemporadaService temporadaService;
 
+    @Mock
+    private com.mikedev.mutxamelcf.dao.PeriodoFestivoDao periodoFestivoDao;
+
     private SesionEntrenamientoServiceImpl service;
 
     /** El idioma de cada cuenta (las que no salen aquí, castellano). */
@@ -85,7 +88,8 @@ class SesionEntrenamientoServiceImplTest {
     void setUp() {
         service = new SesionEntrenamientoServiceImpl(sesionEntrenamientoDao, horarioEntrenamientoDao,
                 justificacionFaltaEntrenamientoDao, equipoGestionDao, usuarioAppVinculoDao, comunicacionService,
-                entrenamientoService, temporadaService, RELOJ, AvisosTest.TEXTOS, AvisosTest.idiomas(idiomasPorUsuario));
+                entrenamientoService, temporadaService, RELOJ, AvisosTest.TEXTOS, AvisosTest.idiomas(idiomasPorUsuario),
+                periodoFestivoDao);
     }
 
     /** Miércoles 21/10/2026, 12:00 en Madrid. */
