@@ -2,7 +2,6 @@ package com.mikedev.mutxamelcf.mvc.api;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,9 +64,10 @@ class MediaEstaticosTest {
     }
 
     @Test
-    void laCancionSinAudioEnElProyectoDa404YNoPideSesion() throws Exception {
-        // En los tests no hay static/media/cancion-club.mp3: la API responde 404 (no 401 ni 403)
-        mockMvc.perform(get("/api/public/fanzone/cancion")).andExpect(status().isNotFound())
-                .andExpect(content().string(""));
+    void laCancionNoPideSesion() throws Exception {
+        // Con el .mp3 del club en static/media responde 200; sin él, 404. En ningún caso 401 ni 403.
+        int estado = mockMvc.perform(get("/api/public/fanzone/cancion")).andReturn().getResponse().getStatus();
+
+        org.junit.jupiter.api.Assertions.assertTrue(estado == 200 || estado == 404, "estado " + estado);
     }
 }

@@ -92,7 +92,7 @@ Cuerpo igual que hasta ahora, más un campo opcional:
   - En el PUT, **`null` o ausente = no se tocan**; una lista = la convocatoria queda con exactamente esos invitados (los que faltan se quitan, `[]` quita a todos).
   - Máximo **3** invitados por convocatoria, sin contar los rechazados ni los que la familia ha desestimado (400 si se pasa).
 - Un invitado nuevo queda `PENDIENTE_COORDINACION` y se avisa a coordinación. Si quien guarda es **coordinador o ADMIN_APP**, queda aprobado al momento (y pasa a `AUTORIZADO` o `PENDIENTE_ENTRENADOR` según el §1). Reinvitar a un `RECHAZADO` lo vuelve a poner `PENDIENTE_COORDINACION`.
-- 400: equipo de origen no permitido, jugador que no está activo, jugador del propio equipo, jugador con la ausencia justificada a ese partido, más de 3 invitados. Cambiar el `partidoId` de una convocatoria que tiene invitados (sin rechazar) también es 400: hay que quitarlos antes. Cambiar la **fecha del propio partido** sí se puede: anula las invitaciones (§1.1).
+- 400: equipo de origen no permitido, jugador que no está activo, jugador del propio equipo, jugador con la ausencia justificada a ese partido. No hay límite de invitados por convocatoria. Cambiar el `partidoId` de una convocatoria que tiene invitados (sin rechazar) también es 400: hay que quitarlos antes. Cambiar la **fecha del propio partido** sí se puede: anula las invitaciones (§1.1).
 - 409 (§5): `JUGADOR_YA_INVITADO_ESE_DIA` al invitar a quien ya está autorizado con otro equipo ese día; `JUGADOR_INVITADO_ESE_DIA` si alguno de `jugadoresIds` (los que entran) ya está autorizado como invitado con otro equipo ese día (su entrenador no puede convocarlo).
 
 ### Respuesta de la convocatoria (POST, PUT, GET)

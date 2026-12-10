@@ -525,39 +525,22 @@ class InvitadosServiceImplH2Test {
         assertThat(fila(100, ANA).getId()).isEqualTo(id);
     }
 
-    // ------------------------------------------------------------------ máximo de 3
+    // ------------------------------------------------------------------ sin límite de invitados
 
     @Test
-    void elMaximoEsDeTresInvitadosSinContarLosRechazados() {
-        // Eva pasa a Cadete C: los invitados pueden venir de equipos distintos.
+    void noHayLimiteDeInvitadosPorConvocatoria() {
+        // Eva pasa a Cadete C: los invitados pueden venir de equipos distintos (todos permitidos).
         jdbc.update("UPDATE JUGADOR_TEMPORADA SET EQUIPO_ID = 6 WHERE JUGADOR_ID = ?", EVA);
         equipoDelJugador.put(EVA, 6L);
 
-        invitar(ENTRENADOR_DESTINO, ANA, BIEL, DANI);
+        invitar(ENTRENADOR_DESTINO, ANA, BIEL, CARLA, DANI, EVA);
 
-        assertThatThrownBy(() -> invitar(ENTRENADOR_DESTINO, ANA, BIEL, DANI, EVA))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("máximo 3");
+        for (Long jugador : List.of(ANA, BIEL, CARLA, DANI, EVA)) {
+            assertThat(fila(100, jugador).getEstadoInvitacion()).isEqualTo(EstadoInvitacion.PENDIENTE_COORDINACION);
+        }
 
-        service.rechazar(COORDINADOR, fila(100, DANI).getId(), null);
-
-        // Con Dani rechazado y fuera de la lista quedan 2 activos: cabe otro.
-        invitar(ENTRENADOR_DESTINO, ANA, BIEL, EVA);
-
-        assertThat(fila(100, EVA).getEstadoInvitacion()).isEqualTo(EstadoInvitacion.PENDIENTE_COORDINACION);
         assertThat(convocatoriaJugadorDao.obtenerTodasPorConvocatoria(100L)).extracting(ConvocatoriaJugador::getJugadorId)
-                .containsExactlyInAnyOrder(ANA, BIEL, EVA);
-    }
-
-    @Test
-    void losDesestimadosPorLaFamiliaNoCuentanParaElMaximo() {
-        invitar(COORDINADOR, ANA, BIEL, CARLA);
-        jdbc.update("INSERT INTO JUSTIFICACIONES_FALTA_PARTIDO (PARTIDO_ID, JUGADOR_ID, USUARIO_APP_ID, MOTIVO,"
-                + " FECHA_CREACION) VALUES (10, ?, 21, 'Enfermo', CURRENT_TIMESTAMP)", ANA);
-
-        invitar(COORDINADOR, ANA, BIEL, CARLA, DANI);
-
-        assertThat(convocatoriaJugadorDao.obtenerTodasPorConvocatoria(100L)).hasSize(4);
+                .containsExactlyInAnyOrder(ANA, BIEL, CARLA, DANI, EVA);
     }
 
     @Test

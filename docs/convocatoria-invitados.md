@@ -18,7 +18,7 @@ Un entrenador puede convocar para su partido a jugadores de otros equipos del cl
 - **No participan:** equipos de grupo Esc o Fem, equipos de pretemporada, Veteranos.
 - **Solo jugadores activos:** sin baja, que no sean PRUEBA y con equipo definitivo en la temporada activa.
 - **Cualquier partido:** competición y amistosos.
-- **Máximo 3 invitados por convocatoria.** No cuentan los rechazados por coordinación ni los que la familia ha desestimado.
+- **Sin límite de invitados por convocatoria.** Se puede invitar a todos los jugadores que haga falta; el resto de reglas (equipos permitidos, jugadores activos, ausencia justificada, conflicto el mismo día, visto bueno de coordinación y del entrenador de origen) no cambia.
 
 ## 2. Flujo
 

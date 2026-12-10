@@ -255,26 +255,11 @@ public class InvitadosServiceImpl implements InvitadosService {
             }
         }
 
-        Set<Long> justificados = justificacionDao.obtenerPorPartido(partido.getId()).stream()
-                .map(JustificacionFaltaPartido::getJugadorId)
-                .collect(Collectors.toSet());
-
         // Los nuevos: los que no están o estaban rechazados (se reinvitan sobre la misma fila).
         List<Long> nuevos = deseados.stream()
                 .filter(id -> !actuales.containsKey(id)
                         || actuales.get(id).getEstadoInvitacion() == EstadoInvitacion.RECHAZADO)
                 .toList();
-
-        long quedan = actuales.values().stream()
-                .filter(fila -> deseados.contains(fila.getJugadorId()))
-                .filter(fila -> fila.getEstadoInvitacion() != EstadoInvitacion.RECHAZADO)
-                .filter(fila -> !justificados.contains(fila.getJugadorId()))
-                .count();
-
-        if (quedan + nuevos.size() > ReglaInvitados.MAXIMO_INVITADOS) {
-            throw new IllegalArgumentException("Una convocatoria admite como máximo " + ReglaInvitados.MAXIMO_INVITADOS
-                    + " jugadores de otros equipos (sin contar los rechazados ni los desestimados por la familia)");
-        }
 
         for (ConvocatoriaJugador fila : actuales.values()) {
 

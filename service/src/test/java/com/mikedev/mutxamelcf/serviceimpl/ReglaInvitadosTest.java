@@ -182,9 +182,4 @@ class ReglaInvitadosTest {
         assertThat(regla.puedeInvitar(equipo("Cadete", "A"), equipo("Infantil", "A"), List.of())).isFalse();
         assertThat(regla.puedeInvitar(equipo("Filial", "A"), equipo("Juvenil", "A"), List.of())).isTrue();
     }
-
-    @Test
-    void elMaximoEsTres() {
-        assertThat(ReglaInvitados.MAXIMO_INVITADOS).isEqualTo(3);
-    }
 }

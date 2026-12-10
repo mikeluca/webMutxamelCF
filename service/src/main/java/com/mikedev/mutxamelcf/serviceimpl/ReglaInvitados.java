@@ -24,9 +24,6 @@ import com.mikedev.mutxamelcf.model.Equipo;
 @Component
 public class ReglaInvitados {
 
-    /** Máximo de invitados por convocatoria; no cuentan los rechazados ni los desestimados por la familia. */
-    public static final int MAXIMO_INVITADOS = 3;
-
     static final String JUVENIL = "juvenil";
     static final String FILIAL = "filial";
     static final String PRIMER_EQUIPO = "primer equipo";
