@@ -2,9 +2,11 @@ package com.mikedev.mutxamelcf.mvc.config;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.xml.MappingJackson2XmlHttpMessageConverter;
 import org.springframework.web.servlet.LocaleResolver;
@@ -64,6 +66,10 @@ public class AppMvcConfig implements WebMvcConfigurer {
 	public void addResourceHandlers(ResourceHandlerRegistry registry) {
 		registry.addResourceHandler("/css/**").addResourceLocations("classpath:/static/css/");
 		registry.addResourceHandler("/images/**").addResourceLocations("classpath:/static/images/");
+		// La canción del club (Fan Zone). El manejador de recursos de Spring atiende Range (206 Partial Content) y
+		// Accept-Ranges: bytes, que el reproductor de iOS necesita para empezar a sonar y para saltar a otro punto.
+		registry.addResourceHandler("/media/**").addResourceLocations("classpath:/static/media/")
+				.setCacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic());
 	}
 
 	/*

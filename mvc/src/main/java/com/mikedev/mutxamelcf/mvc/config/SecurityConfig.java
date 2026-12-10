@@ -95,7 +95,8 @@ public class SecurityConfig {
                                                 .requestMatchers(
                                                                 "/",
                                                                 "/css/**",
-                                                                "/images/**")
+                                                                "/images/**",
+                                                                "/media/**")
                                                 .permitAll()
 
                                                 /*
@@ -189,6 +190,7 @@ public class SecurityConfig {
                                                                 "/admin/reparto/**",
                                                                 "/admin/historial/**",
                                                                 "/admin/categorias-edad/**",
+                                                                "/admin/festivos/**",
                                                                 "/admin/equipajes/**",
                                                                 "/admin/fondos-carteles/**",
                                                                 "/admin/escudos-rivales/**",
