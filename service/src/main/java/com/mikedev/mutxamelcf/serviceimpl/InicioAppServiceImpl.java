@@ -218,7 +218,7 @@ public class InicioAppServiceImpl implements InicioAppService {
     private static PartidoDTO proximo(Peticion p, List<PartidoDTO> partidos) {
 
         return partidos.stream()
-                .filter(x -> !x.isCancelado() && x.getDia() != null && inicio(x).isAfter(p.ahora()))
+                .filter(x -> !x.isCancelado() && !x.isRivalRetirado() && x.getDia() != null && inicio(x).isAfter(p.ahora()))
                 .min(Comparator.comparing(InicioAppServiceImpl::inicio))
                 .orElse(null);
     }

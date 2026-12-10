@@ -392,4 +392,15 @@ class RecordatorioResultadoPartidoSchedulerTest {
 
         assertThat(scheduled.zone()).isEqualTo("Europe/Madrid");
     }
+
+    @Test
+    void unPartidoConElRivalRetiradoNoSeRecuerda() {
+        Partido retirado = anadirIniciadoHace(h(2, 5));
+        retirado.setRival("C.D. Ejemplo (Retirado)");
+
+        scheduler.enviarRecordatoriosDeResultadoPendiente();
+
+        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong());
+        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong(), any());
+    }
 }

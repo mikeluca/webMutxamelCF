@@ -38,6 +38,7 @@ import com.mikedev.mutxamelcf.model.DescansoEquipo;
 import com.mikedev.mutxamelcf.model.Equipo;
 import com.mikedev.mutxamelcf.model.EventoDirectoResumen;
 import com.mikedev.mutxamelcf.model.Partido;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.model.PartidoBorradoResumen;
 import com.mikedev.mutxamelcf.model.PartidoLiveEvento;
 import com.mikedev.mutxamelcf.model.ResumenBorradoPartido;
@@ -201,6 +202,12 @@ public class PartidoServiceImpl implements PartidoService {
 		 */
 		if (!equipoGestionDao.puedeGestionarEquipo(usuarioAppId, partido.getEquipoId())) {
 			throw new SecurityException("El usuario no puede gestionar este equipo");
+		}
+
+		// Rival retirado: el partido no se juega, no se le pone resultado
+		if (partido.isRivalRetirado() && request.getResultado() != null && !request.getResultado().isBlank()
+				&& !request.getResultado().equals(partido.getResultado())) {
+			throw new IllegalArgumentException(RivalRetirado.MENSAJE);
 		}
 
 		LocalDate diaAntes = PlazoJustificacionPartido.dia(partido);
@@ -1036,6 +1043,13 @@ public class PartidoServiceImpl implements PartidoService {
 
 		// Solo la temporada activa: un partido sin resultado de la anterior no bloquea el primero de la nueva
 		List<Partido> partidosEquipo = partidosDeLaTemporadaActiva(equipoId);
+
+		if (partidosEquipo.isEmpty()) {
+			return;
+		}
+
+		// Un partido con el rival retirado no se juega: no tiene resultado y no bloquea crear el siguiente
+		partidosEquipo = partidosEquipo.stream().filter(p -> !p.isRivalRetirado()).toList();
 
 		if (partidosEquipo.isEmpty()) {
 			return;

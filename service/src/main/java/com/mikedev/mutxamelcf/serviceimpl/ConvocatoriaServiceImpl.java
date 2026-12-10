@@ -18,6 +18,7 @@ import com.mikedev.mutxamelcf.model.OpcionesPushComunicacion;
 import com.mikedev.mutxamelcf.model.ConvocatoriaJugador;
 import com.mikedev.mutxamelcf.model.EstadoInvitacion;
 import com.mikedev.mutxamelcf.model.Partido;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.service.ComunicacionService;
 import com.mikedev.mutxamelcf.service.ConvocatoriaService;
 import com.mikedev.mutxamelcf.service.InvitadosService;
@@ -1350,6 +1351,11 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
                 if (partido.isCancelado()) {
                         throw new IllegalArgumentException(
                                         "El partido está cancelado: no se puede crear una convocatoria para él");
+                }
+
+                // Rival retirado: el partido no se juega, no se convoca
+                if (partido.isRivalRetirado()) {
+                        throw new IllegalArgumentException(RivalRetirado.MENSAJE);
                 }
 
                 if (partido.getDia() != null) {

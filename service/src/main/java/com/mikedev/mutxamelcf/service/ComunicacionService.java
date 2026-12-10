@@ -50,6 +50,15 @@ public interface ComunicacionService {
                         Long usuarioId,
                         OpcionesPushComunicacion opcionesPush);
 
+        /**
+         * Un aviso privado firmado por el club: sin autor (USUARIO_AUTOR_ID NULL). La app lo muestra como "Mutxamel CF" y
+         * no se puede reportar ni responder. Es la única forma de crear una comunicación sin autor.
+         */
+        Comunicacion crearPrivadaDelClub(
+                        Comunicacion comunicacion,
+                        List<Long> usuariosDestino,
+                        OpcionesPushComunicacion opcionesPush);
+
         List<Comunicacion> obtenerEnviadasPorUsuario(
                         Long usuarioId);
 

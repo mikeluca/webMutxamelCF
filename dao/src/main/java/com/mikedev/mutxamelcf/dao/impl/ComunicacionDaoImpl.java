@@ -40,8 +40,9 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
             comunicacion.setId(rs.getLong("ID"));
             comunicacion.setTitulo(rs.getString("TITULO"));
             comunicacion.setContenido(rs.getString("CONTENIDO"));
-            comunicacion.setUsuarioAutorId(
-                    rs.getLong("USUARIO_AUTOR_ID"));
+            // Un aviso del club no tiene autor (NULL): no es el usuario 0
+            long autor = rs.getLong("USUARIO_AUTOR_ID");
+            comunicacion.setUsuarioAutorId(rs.wasNull() ? null : autor);
 
             Timestamp fechaCreacion = rs.getTimestamp("FECHA_CREACION");
 
@@ -88,15 +89,15 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
 
+        // Con tipos explícitos: el autor puede ser NULL (un aviso firmado por el club)
         jdbcTemplate.update(
                 sql,
-                id,
-                comunicacion.getTitulo(),
-                comunicacion.getContenido(),
-                comunicacion.getUsuarioAutorId(),
-                comunicacion.getFechaPublicacion(),
-                comunicacion.getActiva(),
-                comunicacion.getTipo() != null ? comunicacion.getTipo() : "GRUPAL");
+                new Object[] { id, comunicacion.getTitulo(), comunicacion.getContenido(),
+                        comunicacion.getUsuarioAutorId(), comunicacion.getFechaPublicacion(), comunicacion.getActiva(),
+                        comunicacion.getTipo() != null ? comunicacion.getTipo() : "GRUPAL" },
+                new int[] { java.sql.Types.NUMERIC, java.sql.Types.VARCHAR, java.sql.Types.VARCHAR,
+                        java.sql.Types.NUMERIC, java.sql.Types.TIMESTAMP, java.sql.Types.NUMERIC,
+                        java.sql.Types.VARCHAR });
 
         comunicacion.setId(id);
 
@@ -1099,7 +1100,7 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                   AND c.ACTIVA = 1
                   AND (
                         (c.USUARIO_AUTOR_ID = ? AND cu.USUARIO_APP_ID = ?)
-                     OR (c.USUARIO_AUTOR_ID = ? AND cu.USUARIO_APP_ID = ?)
+                     OR (((? = 0 AND c.USUARIO_AUTOR_ID IS NULL) OR c.USUARIO_AUTOR_ID = ?) AND cu.USUARIO_APP_ID = ?)
                   )
                 ORDER BY c.FECHA_CREACION ASC
                 """;
@@ -1108,6 +1109,7 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                 sql,
                 COMUNICACION_ROW_MAPPER,
                 usuarioId,
+                otroUsuarioId,
                 otroUsuarioId,
                 otroUsuarioId,
                 usuarioId);
@@ -1137,7 +1139,7 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                   AND c.ACTIVA = 1
                   AND (
                         (c.USUARIO_AUTOR_ID = ? AND cu.USUARIO_APP_ID = ?)
-                     OR (c.USUARIO_AUTOR_ID = ? AND cu.USUARIO_APP_ID = ?)
+                     OR (((? = 0 AND c.USUARIO_AUTOR_ID IS NULL) OR c.USUARIO_AUTOR_ID = ?) AND cu.USUARIO_APP_ID = ?)
                   )
                 """
                 + (antesDeId != null ? "  AND c.ID < ?\n" : "")
@@ -1153,6 +1155,7 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                         usuarioId,
                         otroUsuarioId,
                         otroUsuarioId,
+                        otroUsuarioId,
                         usuarioId,
                         antesDeId,
                         limite)
@@ -1160,6 +1163,7 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                         sql,
                         COMUNICACION_ROW_MAPPER,
                         usuarioId,
+                        otroUsuarioId,
                         otroUsuarioId,
                         otroUsuarioId,
                         usuarioId,
@@ -1182,7 +1186,8 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                     c.TIPO,
                     CASE
                         WHEN c.USUARIO_AUTOR_ID = ? THEN cu.USUARIO_APP_ID
-                        ELSE c.USUARIO_AUTOR_ID
+                        -- Sin autor es un aviso del club, que va en su propio hilo (contraparte 0)
+                        ELSE COALESCE(c.USUARIO_AUTOR_ID, 0)
                     END AS CONTRAPARTE_ID
                 FROM COMUNICACIONES c
                 INNER JOIN COMUNICACION_USUARIO cu

@@ -72,6 +72,27 @@ public class IdiomasUsuarios {
     }
 
     /**
+     * Como {@link #crearPrivadaPorIdioma}, pero el aviso lo firma el club: se guarda sin autor y la app lo enseña como
+     * "Mutxamel CF". Los avisos automáticos del club (periodos festivos) usan esta variante.
+     */
+    public void crearPrivadaDelClubPorIdioma(ComunicacionService comunicacionService, Collection<Long> destinatarios,
+            Map<String, String> datosPush, Function<String, TextoAviso> generador) {
+
+        porIdioma(destinatarios, (idioma, ids) -> {
+
+            TextoAviso texto = generador.apply(idioma);
+
+            Comunicacion comunicacion = new Comunicacion();
+            comunicacion.setTitulo(texto.titulo());
+            comunicacion.setContenido(texto.contenido());
+
+            comunicacionService.crearPrivadaDelClub(comunicacion, ids, texto.contenidoPush() == null && datosPush == null
+                    ? null
+                    : new OpcionesPushComunicacion(texto.contenidoPush(), datosPush == null ? Map.of() : datosPush));
+        });
+    }
+
+    /**
      * Crea una comunicación privada por cada idioma con destinatarios, con el texto que genera {@code generador} para
      * ese idioma. {@code datosPush} se envía tal cual en cada una (el "tipo", la "pantalla" y el resto no cambian).
      */

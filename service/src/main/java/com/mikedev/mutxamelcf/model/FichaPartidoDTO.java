@@ -34,12 +34,13 @@ public record FichaPartidoDTO(
      *                   (estadísticas guardadas); vacía sin datos
      * @param campo el campo del partido tal cual; null si no hay
      * @param jornada número de jornada; null si no la tiene
+     * @param rivalRetirado true si el rival se ha retirado de la competición: el partido no se juega
      */
     public record Cabecera(
             Long partidoId, String equipoLocal, String equipoVisitante, LocalDate dia, String hora,
             Integer golesFavor, Integer golesContra, String estado, String competicion, RelojPartido reloj,
             int minutosParte, String escudoRivalUrl, boolean rivalEsPropio, boolean mutxamelLocal, boolean enCasaElsOms,
-            List<Goleador> goleadores, String campo, Integer jornada) {
+            List<Goleador> goleadores, String campo, Integer jornada, boolean rivalRetirado) {
     }
 
     /**

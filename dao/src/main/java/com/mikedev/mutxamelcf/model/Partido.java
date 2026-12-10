@@ -87,6 +87,11 @@ public class Partido {
         this.equipoId = equipoId;
     }
 
+    /** El rival se ha retirado de la competición: el partido no se juega (ver {@link RivalRetirado}). */
+    public boolean isRivalRetirado() {
+        return RivalRetirado.es(rival);
+    }
+
     public String getRival() {
         return rival;
     }

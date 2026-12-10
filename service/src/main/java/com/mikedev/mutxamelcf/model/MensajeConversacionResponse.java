@@ -11,6 +11,9 @@ public class MensajeConversacionResponse {
     private String contenido;
     private LocalDateTime fecha;
     private Long autorId;
+
+    /** true si lo firma el club (sin autor): autorNombre "Mutxamel CF", autorRol "CLUB" y autorId 0. */
+    private boolean delClub;
     private boolean esMia;
     private boolean leida;
 
@@ -39,6 +42,14 @@ public class MensajeConversacionResponse {
 
     public void setFecha(LocalDateTime fecha) {
         this.fecha = fecha;
+    }
+
+    public boolean isDelClub() {
+        return delClub;
+    }
+
+    public void setDelClub(boolean delClub) {
+        this.delClub = delClub;
     }
 
     public Long getAutorId() {

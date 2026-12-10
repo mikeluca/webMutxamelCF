@@ -1132,18 +1132,41 @@ public class ComunicacionServiceImpl
 
         @Override
         @Transactional
+        public Comunicacion crearPrivadaDelClub(
+                        Comunicacion comunicacion,
+                        List<Long> usuariosDestino,
+                        OpcionesPushComunicacion opcionesPush) {
+
+                return crearPrivadaCon(comunicacion, usuariosDestino, null, opcionesPush);
+        }
+
+        @Override
+        @Transactional
         public Comunicacion crearPrivada(
                         Comunicacion comunicacion,
                         List<Long> usuariosDestino,
                         Long usuarioId,
                         OpcionesPushComunicacion opcionesPush) {
 
-                validarDatosBasicos(comunicacion);
-
                 if (usuarioId == null) {
                         throw new SecurityException(
                                         "Usuario no autenticado");
                 }
+
+                return crearPrivadaCon(comunicacion, usuariosDestino, usuarioId, opcionesPush);
+        }
+
+        /**
+         * Crea la privada. {@code usuarioId} nulo solo llega desde {@link #crearPrivadaDelClub}: el aviso se guarda
+         * sin autor.
+         */
+        private Comunicacion crearPrivadaCon(
+                        Comunicacion comunicacion,
+                        List<Long> usuariosDestino,
+                        Long usuarioId,
+                        OpcionesPushComunicacion opcionesPush) {
+
+                validarDatosBasicos(comunicacion);
 
                 if (usuariosDestino == null
                                 || usuariosDestino.isEmpty()) {
@@ -1345,7 +1368,10 @@ public class ComunicacionServiceImpl
                                         "Falta el otro usuario de la conversación");
                 }
 
-                validarDestinatariosDirectos(usuarioId, List.of(otroUsuarioId));
+                // El hilo del club (id 0) es de lectura: no es ninguna cuenta ni se le puede escribir
+                if (otroUsuarioId != Comunicacion.ID_CLUB) {
+                        validarDestinatariosDirectos(usuarioId, List.of(otroUsuarioId));
+                }
 
                 int limiteEfectivo = limite == null
                                 ? LIMITE_MENSAJES_POR_DEFECTO
@@ -1382,7 +1408,8 @@ public class ComunicacionServiceImpl
                         response.setId(mensaje.getId());
                         response.setContenido(mensaje.getContenido());
                         response.setFecha(fechaOrden(mensaje));
-                        response.setAutorId(mensaje.getUsuarioAutorId());
+                        response.setAutorId(mensaje.autorIdParaApi());
+                        response.setDelClub(mensaje.isDelClub());
                         response.setEsMia(usuarioId.equals(mensaje.getUsuarioAutorId()));
                         response.setLeida(!idsNoLeidos.contains(mensaje.getId()));
 
@@ -1407,7 +1434,7 @@ public class ComunicacionServiceImpl
 
                 List<Long> idsDelOtro = comunicacionDao.obtenerConversacion(usuarioId, otroUsuarioId)
                                 .stream()
-                                .filter(mensaje -> otroUsuarioId.equals(mensaje.getUsuarioAutorId()))
+                                .filter(mensaje -> otroUsuarioId.longValue() == mensaje.autorIdParaApi())
                                 .map(Comunicacion::getId)
                                 .toList();
 
@@ -1459,9 +1486,10 @@ public class ComunicacionServiceImpl
                         response.setTitulo(null);
                         response.setContenido(ultimo.getContenido());
                         response.setFecha(fechaOrden(ultimo));
-                        response.setAutorId(ultimo.getUsuarioAutorId());
+                        response.setAutorId(ultimo.autorIdParaApi());
+                        response.setDelClub(ultimo.isDelClub());
 
-                        NombreRol autor = resolverNombreYRol(ultimo.getUsuarioAutorId());
+                        NombreRol autor = autorDe(ultimo);
                         response.setAutorNombre(autor.nombre());
                         response.setAutorRol(autor.rol());
 
@@ -1490,9 +1518,10 @@ public class ComunicacionServiceImpl
                 response.setTitulo(grupal.getTitulo());
                 response.setContenido(grupal.getContenido());
                 response.setFecha(fechaOrden(grupal));
-                response.setAutorId(grupal.getUsuarioAutorId());
+                response.setAutorId(grupal.autorIdParaApi());
+                response.setDelClub(grupal.isDelClub());
 
-                NombreRol autor = resolverNombreYRol(grupal.getUsuarioAutorId());
+                NombreRol autor = autorDe(grupal);
                 response.setAutorNombre(autor.nombre());
                 response.setAutorRol(autor.rol());
 
@@ -1519,10 +1548,23 @@ public class ComunicacionServiceImpl
         private record NombreRol(String nombre, String rol) {
         }
 
+        /** El autor de una comunicación: la persona, o "Mutxamel CF" (rol CLUB) si la firma el club. */
+        private NombreRol autorDe(Comunicacion comunicacion) {
+
+                return comunicacion.isDelClub()
+                                ? new NombreRol(Comunicacion.NOMBRE_CLUB, Comunicacion.ROL_CLUB)
+                                : resolverNombreYRol(comunicacion.getUsuarioAutorId());
+        }
+
         private NombreRol resolverNombreYRol(Long usuarioId) {
 
                 if (usuarioId == null) {
                         return new NombreRol(null, null);
+                }
+
+                // El hilo del club (contraparte 0): no es ninguna cuenta
+                if (usuarioId == Comunicacion.ID_CLUB) {
+                        return new NombreRol(Comunicacion.NOMBRE_CLUB, Comunicacion.ROL_CLUB);
                 }
 
                 List<VinculoUsuarioApp> vinculos = usuarioAppVinculoDao.obtenerVinculos(usuarioId.intValue());

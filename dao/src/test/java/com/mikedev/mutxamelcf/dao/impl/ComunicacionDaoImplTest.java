@@ -42,8 +42,10 @@ class ComunicacionDaoImplTest {
 
         assertThat(id).isEqualTo(10L);
         assertThat(comunicacion.getId()).isEqualTo(10L);
-        verify(jdbcTemplate).update(anyString(), eq(10L), eq("Titulo"), eq("Contenido"), any(), any(), any(),
-                eq("GRUPAL"));
+        ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
+
+        verify(jdbcTemplate).update(anyString(), args.capture(), any(int[].class));
+        assertThat(args.getValue()).containsExactly(10L, "Titulo", "Contenido", null, null, null, "GRUPAL");
     }
 
     @Test
@@ -59,7 +61,11 @@ class ComunicacionDaoImplTest {
 
         dao.guardar(comunicacion);
 
-        verify(jdbcTemplate).update(anyString(), eq(11L), any(), any(), any(), any(), any(), eq("PRIVADA"));
+        ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
+
+        verify(jdbcTemplate).update(anyString(), args.capture(), any(int[].class));
+        assertThat(args.getValue()[0]).isEqualTo(11L);
+        assertThat(args.getValue()[6]).isEqualTo("PRIVADA");
     }
 
     @Test
@@ -450,13 +456,13 @@ class ComunicacionDaoImplTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void obtenerConversacionPasaLosCuatroParametrosEnElOrdenCorrecto() {
+    void obtenerConversacionPasaLosCincoParametrosEnElOrdenCorrecto() {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         RolAppDao rolAppDao = mock(RolAppDao.class);
         ComunicacionDaoImpl dao = new ComunicacionDaoImpl(jdbcTemplate, rolAppDao);
 
         List<Comunicacion> esperado = List.of(new Comunicacion());
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(1L)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(2L), eq(1L)))
                 .thenReturn(esperado);
 
         assertThat(dao.obtenerConversacion(1L, 2L)).isSameAs(esperado);
@@ -470,7 +476,7 @@ class ComunicacionDaoImplTest {
         ComunicacionDaoImpl dao = new ComunicacionDaoImpl(jdbcTemplate, rolAppDao);
 
         List<Comunicacion> esperado = List.of(new Comunicacion());
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(1L), eq(20)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(2L), eq(1L), eq(20)))
                 .thenReturn(esperado);
 
         assertThat(dao.obtenerConversacionPagina(1L, 2L, null, 20)).isSameAs(esperado);
@@ -484,7 +490,7 @@ class ComunicacionDaoImplTest {
         ComunicacionDaoImpl dao = new ComunicacionDaoImpl(jdbcTemplate, rolAppDao);
 
         List<Comunicacion> esperado = List.of(new Comunicacion());
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(1L), eq(99L), eq(20)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(2L), eq(1L), eq(99L), eq(20)))
                 .thenReturn(esperado);
 
         assertThat(dao.obtenerConversacionPagina(1L, 2L, 99L, 20)).isSameAs(esperado);
@@ -498,7 +504,7 @@ class ComunicacionDaoImplTest {
         ComunicacionDaoImpl dao = new ComunicacionDaoImpl(jdbcTemplate, rolAppDao);
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        when(jdbcTemplate.query(sqlCaptor.capture(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(1L), eq(20)))
+        when(jdbcTemplate.query(sqlCaptor.capture(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(2L), eq(1L), eq(20)))
                 .thenReturn(List.of());
 
         dao.obtenerConversacionPagina(1L, 2L, null, 20);
@@ -514,7 +520,7 @@ class ComunicacionDaoImplTest {
         ComunicacionDaoImpl dao = new ComunicacionDaoImpl(jdbcTemplate, rolAppDao);
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        when(jdbcTemplate.query(sqlCaptor.capture(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(1L), eq(99L),
+        when(jdbcTemplate.query(sqlCaptor.capture(), any(RowMapper.class), eq(1L), eq(2L), eq(2L), eq(2L), eq(1L), eq(99L),
                 eq(20))).thenReturn(List.of());
 
         dao.obtenerConversacionPagina(1L, 2L, 99L, 20);

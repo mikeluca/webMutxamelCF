@@ -159,7 +159,9 @@ public class ImagenesRedesServiceImpl implements ImagenesRedesService {
 		LocalDate domingo = viernes.plusDays(2);
 		LocalDateTime ahora = LocalDateTime.now(clock);
 
-		List<PartidoImagen> partidos = imagenRedesDao.partidosEntre(viernes, domingo);
+		// Rival retirado: el partido no se juega, ni cartel de próximo partido ni de resultado
+		List<PartidoImagen> partidos = imagenRedesDao.partidosEntre(viernes, domingo).stream()
+				.filter(p -> !p.rivalRetirado()).toList();
 		Map<String, List<PartidoImagen>> seleccion = SeleccionImagenesRedes.seleccionar(partidos, tipo, excluidos);
 
 		int version = imagenRedesDao.versionMaxima(tipo, viernes) + 1;

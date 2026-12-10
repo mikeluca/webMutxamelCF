@@ -80,6 +80,13 @@ public class AppReporteComunicacionController {
             // Solo se puede reportar lo que el usuario puede ver.
             Comunicacion comunicacion = comunicacionService.obtenerPorId(id, reportanteId);
 
+            // Un aviso del club no tiene autor al que reportar
+            if (comunicacion.isDelClub()) {
+                return ResponseEntity
+                        .badRequest()
+                        .body("Los avisos del club no se pueden reportar");
+            }
+
             if (reportanteId.equals(comunicacion.getUsuarioAutorId())) {
                 return ResponseEntity
                         .badRequest()

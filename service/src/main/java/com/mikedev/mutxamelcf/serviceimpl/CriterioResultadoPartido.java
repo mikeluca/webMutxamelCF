@@ -62,6 +62,8 @@ final class CriterioResultadoPartido {
 		return dia != null
 				&& !partido.isCancelado()
 				&& !tieneResultado(partido)
+				// Rival retirado: el partido no se juega, no hay resultado que pedir (RivalRetirado)
+				&& !partido.isRivalRetirado()
 				&& haTerminado(dia, partido.getHora(), ahora);
 	}
 

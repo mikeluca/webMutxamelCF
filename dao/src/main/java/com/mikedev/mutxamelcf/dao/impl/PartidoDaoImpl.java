@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.mikedev.mutxamelcf.dao.PartidoDao;
 import com.mikedev.mutxamelcf.model.Partido;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.model.ResumenBorradoPartido;
 
 @Repository
@@ -311,13 +312,15 @@ public class PartidoDaoImpl implements PartidoDao {
 				  AND (C.ID IS NULL OR P.ID = ?)
 				  AND (P.CANCELADO = 0 OR P.ID = ?)
 				  AND (P.DIA >= TRUNC(SYSDATE) OR P.ID = ?)
+				  -- Rival retirado: el partido no se juega, no se ofrece para convocar (misma regla que RivalRetirado.es)
+				  AND (P.RIVAL IS NULL OR UPPER(P.RIVAL) NOT LIKE '%RETIRAD%' OR P.ID = ?)
 				ORDER BY P.DIA ASC, P.ID ASC
 				""";
 
 		long incluirId = incluirPartidoId != null ? incluirPartidoId : -1L;
 
 		List<Partido> partidos = jdbcTemplate.query(
-				sql, PARTIDO_ROW_MAPPER, equipoId, incluirId, incluirId, incluirId);
+				sql, PARTIDO_ROW_MAPPER, equipoId, incluirId, incluirId, incluirId, incluirId);
 
 		logger.debug("Fin obtenerPartidosSinConvocatoria: equipoId={}, total={}", equipoId, partidos.size());
 
@@ -735,6 +738,8 @@ public class PartidoDaoImpl implements PartidoDao {
 
 		String sql = "SELECT " + CAMPOS_SELECT + " FROM PARTIDOS P WHERE P.CANCELADO = 0 AND "
 				+ CONDICION_PENDIENTE_DE_AVISO
+				// Rival retirado: el partido no se juega, no se recuerda el resultado (misma regla que RivalRetirado.es)
+				+ " AND " + RivalRetirado.sqlNoRetirado("P.RIVAL")
 				+ " AND " + INICIO_PARTIDO + " >= ? AND " + INICIO_PARTIDO + " <= ?"
 				+ " ORDER BY P.DIA ASC, P.ID ASC";
 

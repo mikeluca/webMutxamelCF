@@ -259,4 +259,17 @@ class ConvocatoriaServiceImplTest {
         orden.verify(convocatoriaJugadorDao).eliminarPorConvocatoria(50L);
         orden.verify(convocatoriaDao).eliminar(50L);
     }
+
+    @Test
+    void crearConElRivalRetiradoDa400ConSuMensajeYNoGuardaNada() {
+        Partido retirado = partidoValido();
+        retirado.setRival("C.D. Ejemplo (Retirado)");
+        when(partidoDao.obtenerPorId(PARTIDO_ID)).thenReturn(retirado);
+
+        assertThatThrownBy(() -> service.crear(USUARIO_ID, requestValido()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("El rival se ha retirado: este partido no se juega.");
+
+        Mockito.verify(convocatoriaDao, Mockito.never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
 }

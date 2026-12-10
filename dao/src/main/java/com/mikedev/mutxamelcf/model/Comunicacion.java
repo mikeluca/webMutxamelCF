@@ -4,6 +4,15 @@ import java.time.LocalDateTime;
 
 public class Comunicacion {
 
+    /** Cómo se llama en la app el autor de un aviso del club (sin autor: USUARIO_AUTOR_ID NULL). Igual en los tres idiomas. */
+    public static final String NOMBRE_CLUB = "Mutxamel CF";
+
+    /** El "rol" del autor de un aviso del club. */
+    public static final String ROL_CLUB = "CLUB";
+
+    /** El id con el que la API (y el hilo de chat) representa al club: no es ninguna cuenta. */
+    public static final long ID_CLUB = 0L;
+
     private Long id;
     private String titulo;
     private String contenido;
@@ -86,6 +95,16 @@ public class Comunicacion {
 
     public void setTipo(String tipo) {
         this.tipo = tipo;
+    }
+
+    /** Un aviso firmado por el club, sin autor (USUARIO_AUTOR_ID NULL). */
+    public boolean isDelClub() {
+        return usuarioAutorId == null;
+    }
+
+    /** El id del autor tal como lo da la API: 0 si lo firma el club. */
+    public long autorIdParaApi() {
+        return usuarioAutorId == null ? ID_CLUB : usuarioAutorId;
     }
 
     public Long getContraparteId() {

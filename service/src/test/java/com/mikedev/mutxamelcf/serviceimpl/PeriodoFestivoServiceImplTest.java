@@ -223,11 +223,14 @@ class PeriodoFestivoServiceImplTest {
         // Una sola comunicación para el equipo (todos en castellano), sin repetir destinatarios
         ArgumentCaptor<Comunicacion> captor = ArgumentCaptor.forClass(Comunicacion.class);
         ArgumentCaptor<List<Long>> destinatarios = ArgumentCaptor.forClass(List.class);
-        verify(comunicacionService, times(1)).crearPrivada(captor.capture(), destinatarios.capture(), eq(COORDINADOR));
+        verify(comunicacionService, times(1)).crearPrivadaDelClub(captor.capture(), destinatarios.capture(), any());
         assertThat(destinatarios.getValue()).containsExactlyInAnyOrder(500L, 501L, 502L);
         assertThat(captor.getValue().getTitulo()).isEqualTo("Sin entrenamiento");
         assertThat(captor.getValue().getContenido())
                 .isEqualTo("Alevín A: no hay entrenamiento del 09/12 al 27/12 (Navidad).");
+        // Firma el club: nunca por un coordinador, ni por la vía normal con autor
+        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong());
+        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong(), any());
     }
 
     @Test
@@ -240,7 +243,7 @@ class PeriodoFestivoServiceImplTest {
                 request("Navidad", HOY.plusDays(8), HOY.plusDays(20), true));
 
         assertThat(r.resumen().equiposAvisados()).isZero();
-        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong());
+        verify(comunicacionService, never()).crearPrivadaDelClub(any(), any(), any());
     }
 
     @Test
@@ -260,7 +263,7 @@ class PeriodoFestivoServiceImplTest {
         service.crear(COORDINADOR, null, request("Inmaculada", dia, dia, true));
 
         ArgumentCaptor<Comunicacion> captor = ArgumentCaptor.forClass(Comunicacion.class);
-        verify(comunicacionService, times(3)).crearPrivada(captor.capture(), anyList(), eq(COORDINADOR));
+        verify(comunicacionService, times(3)).crearPrivadaDelClub(captor.capture(), anyList(), any());
         assertThat(captor.getAllValues()).extracting(Comunicacion::getContenido).containsExactlyInAnyOrder(
                 "Alevín A: no hay entrenamiento el 08/12 (Inmaculada).",
                 "Alevín A: no hi ha entrenament el 08/12 (Inmaculada).",
@@ -370,5 +373,27 @@ class PeriodoFestivoServiceImplTest {
             assertThat(p.categorias()).containsExactly("Alevín");
         });
         verify(dao, never()).crear(any());
+    }
+
+    @Test
+    void elAvisoLoFirmaElClubTambienSiElFestivoSeCreaDesdeElPanel() {
+        LocalDate dia = HOY.plusDays(1);
+
+        when(dao.obtenerEquiposAfectados(eq(true), any())).thenReturn(List.of(10L));
+        when(sesiones.quitarPorFestivo(anyList(), any(), any(), any()))
+                .thenReturn(new SesionesQuitadasPorFestivo(1, 0, Map.of(10L, List.of(dia))));
+        when(equipoGestionDao.obtenerNombreEquipo(10L)).thenReturn("Alevín A");
+        when(equipoGestionDao.obtenerJugadoresPorEquipo(10L)).thenReturn(List.of(100L));
+        when(equipoGestionDao.obtenerUsuariosPorJugador(100L)).thenReturn(List.of(500L));
+        when(equipoGestionDao.obtenerUsuariosFamiliaresPorJugador(100L)).thenReturn(List.of());
+
+        // Desde el panel: sin usuario de la app
+        PeriodoFestivoOperacionResponse r = service.crear(null, "admin", request("Inmaculada", dia, dia, true));
+
+        assertThat(r.resumen().equiposAvisados()).isEqualTo(1);
+        verify(comunicacionService).crearPrivadaDelClub(any(Comunicacion.class), eq(List.of(500L)), any());
+        verify(comunicacionService, never()).crearPrivada(any(), any(), anyLong());
+        // Ya no se busca "el primer coordinador" para que figure como autor
+        verify(equipoGestionDao, never()).obtenerCoordinadores();
     }
 }

@@ -18,6 +18,7 @@ import com.mikedev.mutxamelcf.dao.ConvocatoriaDao;
 import com.mikedev.mutxamelcf.dao.EquipoGestionDao;
 import com.mikedev.mutxamelcf.dao.PartidoDao;
 import com.mikedev.mutxamelcf.model.Partido;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.service.ComunicacionService;
 import com.mikedev.mutxamelcf.service.RecordatorioEntrenadorService;
 
@@ -81,6 +82,11 @@ public class RecordatorioEntrenadorServiceImpl implements RecordatorioEntrenador
 
 		if (partido == null) {
 			throw new IllegalArgumentException("El partido no existe");
+		}
+
+		// Rival retirado: no se pide convocatoria ni resultado
+		if (partido.isRivalRetirado()) {
+			throw new IllegalArgumentException(RivalRetirado.MENSAJE);
 		}
 
 		LocalDateTime ahora = LocalDateTime.now(clock);

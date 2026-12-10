@@ -164,7 +164,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
 
         periodo = periodoFestivoDao.crear(periodo);
 
-        ResumenFestivo resumen = alEntrar(periodo, usuarioAppId);
+        ResumenFestivo resumen = alEntrar(periodo);
 
         return new PeriodoFestivoOperacionResponse(PeriodoFestivoResponse.de(periodo), resumen);
     }
@@ -192,7 +192,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         periodoFestivoDao.actualizar(despues);
 
         // Las fechas que entran, como al crear; las que salen, como al borrar (lo que sigue siendo festivo se salta solo)
-        ResumenFestivo resumen = alEntrar(despues, usuarioAppId)
+        ResumenFestivo resumen = alEntrar(despues)
                 .mas(alSalir(antes, equiposAntes));
 
         return new PeriodoFestivoOperacionResponse(PeriodoFestivoResponse.de(despues), resumen);
@@ -213,7 +213,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     }
 
     /** Quita los entrenamientos de las fechas del periodo y prepara el aviso, que sale cuando se confirma la transacción. */
-    private ResumenFestivo alEntrar(PeriodoFestivo periodo, Long usuarioAppId) {
+    private ResumenFestivo alEntrar(PeriodoFestivo periodo) {
 
         SesionesQuitadasPorFestivo quitadas = sesionEntrenamientoService.quitarPorFestivo(equiposAfectados(periodo),
                 periodo.getFechaInicio(), periodo.getFechaFin(), periodo.getNombre());
@@ -231,7 +231,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         }
 
         if (!aAvisar.isEmpty()) {
-            despuesDelCommit(() -> avisar(aAvisar, periodo, usuarioAppId));
+            despuesDelCommit(() -> avisar(aAvisar, periodo));
         }
 
         return new ResumenFestivo(quitadas.borradas(), quitadas.canceladas(), aAvisar.size(), 0);
@@ -265,19 +265,11 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         }
     }
 
-    /** Una comunicación por equipo (y por idioma, con el texto de cada usuario) a sus jugadores y familias. */
-    private void avisar(List<Long> equipoIds, PeriodoFestivo periodo, Long usuarioAppId) {
+    /** Una comunicación por equipo (y por idioma, con el texto de cada usuario) a sus jugadores y familias. La firma el club
+     * (sin autor), lo haya creado quien lo haya creado y tanto desde la app como desde el panel. */
+    private void avisar(List<Long> equipoIds, PeriodoFestivo periodo) {
 
         try {
-
-            Long autor = usuarioAppId != null ? usuarioAppId
-                    : equipoGestionDao.obtenerCoordinadores().stream().findFirst().orElse(null);
-
-            if (autor == null) {
-                logger.warn("Festivo '{}': no hay ningún usuario que figure como autor del aviso; no se avisa",
-                        periodo.getNombre());
-                return;
-            }
 
             for (Long equipoId : equipoIds) {
 
@@ -295,7 +287,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
                 String equipo = equipoGestionDao.obtenerNombreEquipo(equipoId);
                 boolean unDia = periodo.getFechaInicio().equals(periodo.getFechaFin());
 
-                idiomas.crearPrivadaPorIdioma(comunicacionService, destinatarios, autor, null, idioma -> {
+                idiomas.crearPrivadaDelClubPorIdioma(comunicacionService, destinatarios, null, idioma -> {
 
                     String texto = unDia
                             ? textos.texto(idioma, "festivo.textoUnDia", "equipo", equipo, "fecha",

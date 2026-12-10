@@ -195,7 +195,7 @@ abstract class CartelPartidoServiceBase {
         LocalDate ayer = ahora.toLocalDate().minusDays(1);
 
         Partido siguiente = partidoDao.obtenerPorEquipo(equipo.getId()).stream()
-                .filter(p -> !p.isCancelado() && p.getDia() != null && !aLocalDate(p.getDia()).isBefore(ayer))
+                .filter(p -> !p.isCancelado() && !p.isRivalRetirado() && p.getDia() != null && !aLocalDate(p.getDia()).isBefore(ayer))
                 .sorted(Comparator.comparing(CartelPartidoServiceBase::inicio)
                         .thenComparing(Partido::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .filter(p -> !terminado(p, ahora)).findFirst().orElse(null);

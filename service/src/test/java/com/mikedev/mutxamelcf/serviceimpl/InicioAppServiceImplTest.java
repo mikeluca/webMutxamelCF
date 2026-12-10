@@ -448,4 +448,18 @@ class InicioAppServiceImplTest {
         assertThatThrownBy(() -> service.obtenerProximosPartidos(null)).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> service.obtenerProximosPartidos(0L)).isInstanceOf(SecurityException.class);
     }
+
+    @Test
+    void unPartidoConElRivalRetiradoNoEsElProximoYSePasaAlSiguiente() {
+        roles("JUGADOR");
+        when(perfilAppDao.obtenerJugadoresPropiosActivos(7)).thenReturn(List.of(jugador(100, "Leo", 10, "Alevín A")));
+
+        PartidoDTO retirado = partido(40, 10, "Alevín A", HOY.plusDays(1), "11:00");
+        retirado.setRival("C.D. Ejemplo (Retirado)");
+        PartidoDTO siguiente = partido(41, 10, "Alevín A", HOY.plusDays(8), "11:00");
+        when(partidoService.obtenerPorEquipoYRangoFechas(10L, HOY, HOY.plusDays(14), 100L))
+                .thenReturn(List.of(retirado, siguiente));
+
+        assertThat(service.obtenerProximosPartidos(USUARIO).entradas().get(0).partido().getId()).isEqualTo(41L);
+    }
 }

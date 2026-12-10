@@ -216,7 +216,7 @@ public class PendientesServiceImpl implements PendientesService {
         List<PartidoCoordinacion> partidos = coordinacionDao.partidosEntre(
                 c.hoy().minusDays(CoordinacionServiceImpl.DIAS_RESULTADOS_PENDIENTES), c.hoy().plusDays(DIAS_CONVOCATORIAS))
                 .stream()
-                .filter(p -> misEquipos.containsKey(p.equipoId()) && !p.cancelado())
+                .filter(p -> misEquipos.containsKey(p.equipoId()) && !p.cancelado() && !p.rivalRetirado())
                 .toList();
 
         List<Elemento> sinConvocatoria = new ArrayList<>();

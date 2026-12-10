@@ -19,4 +19,9 @@ public record PartidoImagen(
         Integer golesFavor,
         Integer golesContra,
         String resultado) {
+
+    /** El rival se ha retirado: el partido no se juega (ver {@link RivalRetirado}). */
+    public boolean rivalRetirado() {
+        return RivalRetirado.es(rival);
+    }
 }

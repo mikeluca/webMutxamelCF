@@ -451,4 +451,75 @@ class ComunicacionServiceImplTest {
         org.mockito.Mockito.verify(notificacionAppService)
                 .marcarLeidasPorReferencias(USUARIO_ID, List.of(2L));
     }
+
+    // ---------- avisos firmados por el club (sin autor) ----------
+
+    private Comunicacion avisoDelClub() {
+        Comunicacion aviso = new Comunicacion();
+        aviso.setId(50L);
+        aviso.setTitulo("Sin entrenamiento");
+        aviso.setContenido("Alevín A: no hay entrenamiento el 08/12 (Inmaculada).");
+        aviso.setUsuarioAutorId(null);
+        aviso.setContraparteId(Comunicacion.ID_CLUB);
+        aviso.setTipo("PRIVADA");
+        return aviso;
+    }
+
+    @Test
+    void elHiloDelClubSalePropioConNombreMutxamelCfRolClubYAutorCero() {
+        when(comunicacionDao.obtenerPrivadasDeUsuario(USUARIO_ID)).thenReturn(List.of(avisoDelClub()));
+        when(notificacionAppService.obtenerNoLeidas(USUARIO_ID)).thenReturn(List.of());
+
+        com.mikedev.mutxamelcf.model.ComunicacionResponse hilo = service.listarConversacionesParaUsuario(USUARIO_ID).get(0);
+
+        assertThat(hilo.getAutorNombre()).isEqualTo("Mutxamel CF");
+        assertThat(hilo.getAutorRol()).isEqualTo("CLUB");
+        assertThat(hilo.getAutorId()).isZero();
+        assertThat(hilo.isDelClub()).isTrue();
+        assertThat(hilo.getContraparteId()).isZero();
+        assertThat(hilo.getContraparteNombre()).isEqualTo("Mutxamel CF");
+    }
+
+    @Test
+    void unaComunicacionNormalNoLlevaDelClubYConservaSuAutor() {
+        com.mikedev.mutxamelcf.model.ComunicacionResponse hilo = conversacionCon(99L);
+
+        assertThat(hilo.isDelClub()).isFalse();
+        assertThat(hilo.getAutorId()).isEqualTo(USUARIO_ID);
+        assertThat(hilo.getAutorRol()).isNotEqualTo("CLUB");
+    }
+
+    @Test
+    void losMensajesDelHiloDelClubNoSonMiosYLlevanAutorCero() {
+        when(comunicacionDao.obtenerConversacionPagina(USUARIO_ID, 0L, null, 20)).thenReturn(List.of(avisoDelClub()));
+        when(notificacionAppService.obtenerNoLeidas(USUARIO_ID)).thenReturn(List.of());
+
+        com.mikedev.mutxamelcf.model.MensajeConversacionResponse mensaje = service
+                .obtenerConversacionPagina(USUARIO_ID, 0L, null, null).get(0);
+
+        assertThat(mensaje.getAutorId()).isZero();
+        assertThat(mensaje.isDelClub()).isTrue();
+        assertThat(mensaje.isEsMia()).isFalse();
+    }
+
+    @Test
+    void crearPrivadaDelClubGuardaSinAutorYNoSeAceptaSinAutorPorElCaminoNormal() {
+        when(comunicacionDao.guardar(org.mockito.ArgumentMatchers.any())).thenReturn(60L);
+        when(notificacionAppService.puedeRecibir(7L, "MENSAJE")).thenReturn(true);
+
+        Comunicacion aviso = comunicacionValida();
+
+        service.crearPrivadaDelClub(aviso, List.of(7L), null);
+
+        assertThat(aviso.getUsuarioAutorId()).isNull();
+        org.mockito.Mockito.verify(comunicacionDao).guardarUsuario(60L, 7L);
+
+        // Y a "Mutxamel CF" no se le puede escribir: el club (id 0) no es un destinatario permitido
+        assertThatThrownBy(() -> service.crear(comunicacionValida(), List.of(), List.of(), List.of(0L), USUARIO_ID))
+                .isInstanceOf(SecurityException.class);
+
+        // Una comunicación normal sin usuario sigue sin poder crearse
+        assertThatThrownBy(() -> service.crearPrivada(comunicacionValida(), List.of(7L), null))
+                .isInstanceOf(SecurityException.class);
+    }
 }

@@ -39,7 +39,9 @@ class PartidoDaoImplAvisoResultadoTest {
                 .contains("P.CANCELADO = 0")
                 .contains("P.GOLES_FAVOR IS NULL")
                 .contains("(P.RESULTADO IS NULL OR TRIM(REPLACE(P.RESULTADO, '-', '')) IS NULL)")
-                .contains("P.AVISO_RESULTADO_ENVIADO = 0");
+                .contains("P.AVISO_RESULTADO_ENVIADO = 0")
+                // Rival retirado: el partido no se juega, no se recuerda el resultado
+                .contains("UPPER(P.RIVAL) NOT LIKE '%RETIRAD%'");
     }
 
     @Test

@@ -53,6 +53,7 @@ import com.mikedev.mutxamelcf.model.JugadorBasico;
 import com.mikedev.mutxamelcf.model.JustificacionFaltaPartido;
 import com.mikedev.mutxamelcf.model.IdiomaApp;
 import com.mikedev.mutxamelcf.model.Partido;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.model.TextoDifusion;
 import com.mikedev.mutxamelcf.model.PartidoEstadisticaJugador;
 import com.mikedev.mutxamelcf.model.PartidoLiveEvento;
@@ -313,7 +314,7 @@ public class PartidoEnVivoServiceImpl implements PartidoEnVivoService {
         LocalDate hoy = LocalDate.now(clock);
 
         return partidoDao.obtenerPorEquipoYRangoFechas(primerEquipo.getId(), hoy, hoy).stream()
-                .filter(partido -> !partido.isCancelado())
+                .filter(partido -> !partido.isCancelado() && !partido.isRivalRetirado())
                 .sorted(Comparator
                         .comparing(Partido::getHora, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Partido::getId))
@@ -1489,6 +1490,11 @@ public class PartidoEnVivoServiceImpl implements PartidoEnVivoService {
 
             if (partido.isCancelado()) {
                 throw new IllegalArgumentException("El partido está cancelado");
+            }
+
+            // Rival retirado: el partido no se juega, no hay directo ni resultado
+            if (partido.isRivalRetirado()) {
+                throw new IllegalArgumentException(RivalRetirado.MENSAJE);
             }
 
             if (partido.getDia() == null || !aLocalDate(partido.getDia()).equals(LocalDate.now(clock))) {

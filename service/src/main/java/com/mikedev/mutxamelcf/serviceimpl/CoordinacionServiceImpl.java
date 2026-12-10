@@ -100,13 +100,13 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 		List<PartidoCoordinacion> delFinDeSemana = coordinacionDao.partidosEntre(viernes, domingo);
 
 		List<PartidoSinConvocatoria> sinConvocatoria = delFinDeSemana.stream()
-				.filter(p -> !p.cancelado() && !p.conConvocatoria())
+				.filter(p -> !p.cancelado() && !p.rivalRetirado() && !p.conConvocatoria())
 				.map(p -> new PartidoSinConvocatoria(
 						p.equipoId(), p.equipo(), p.partidoId(), p.rival(), p.dia(), p.hora(), p.local()))
 				.toList();
 
 		List<ResultadoPendiente> pendientes = coordinacionDao.partidosEntre(desdePendientes, hoy).stream()
-				.filter(p -> !p.cancelado()
+				.filter(p -> !p.cancelado() && !p.rivalRetirado()
 						&& !CriterioResultadoPartido.tieneResultado(p.golesFavor(), p.resultado())
 						&& CriterioResultadoPartido.haTerminado(p.dia(), p.hora(), ahora))
 				.map(p -> new ResultadoPendiente(

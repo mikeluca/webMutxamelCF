@@ -500,4 +500,24 @@ class PendientesServiceImplTest {
 
         verify(solicitudFamiliaService).pendientes(eq(Revisor.app(7L)));
     }
+
+    @Test
+    void unPartidoConElRivalRetiradoNoSePideNiConvocatoriaNiResultado() {
+        when(perfilAppDao.obtenerEquiposPorUsuario(7)).thenReturn(List.of(equipo(10, "Alevín A")));
+        when(coordinacionDao.partidosEntre(HOY.minusDays(10), HOY.plusDays(7))).thenReturn(List.of(
+                // Sin convocatoria y dentro de 3 días, pero el rival se ha retirado: no sale
+                new PartidoCoordinacion(40L, 10L, "Alevín A", "C.D. Ejemplo (Retirado)", HOY.plusDays(3), "11:00", true,
+                        false, null, null, false),
+                // Jugado hace 3 días sin resultado, rival retirado: no hay resultado que poner
+                new PartidoCoordinacion(41L, 10L, "Alevín A", "RETIRADO", HOY.minusDays(3), "11:00", true, false, null,
+                        null, false),
+                // Uno normal sin convocatoria: sale
+                new PartidoCoordinacion(42L, 10L, "Alevín A", "Rival 42", HOY.plusDays(2), "11:00", true, false, null,
+                        null, false)));
+
+        PendientesResponse r = obtener("ENTRENADOR");
+
+        assertThat(grupo(r, "CONVOCATORIAS_SIN_PUBLICAR").elementos()).extracting(e -> e.id()).containsExactly(42L);
+        assertThat(r.grupos()).extracting(g -> g.codigo()).doesNotContain("RESULTADOS_PENDIENTES");
+    }
 }

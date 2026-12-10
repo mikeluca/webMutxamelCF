@@ -90,6 +90,11 @@ public class PartidoDTO {
 		this.deporte = deporte;
 	}
 
+	/** El rival se ha retirado de la competición: el partido no se juega (la app pone "Rival retirado"). */
+	public boolean isRivalRetirado() {
+		return com.mikedev.mutxamelcf.model.RivalRetirado.es(rival);
+	}
+
 	public String getRival() {
 		return rival;
 	}

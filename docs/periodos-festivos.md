@@ -38,6 +38,8 @@ mano, se quita el `ENTRENAMIENTO` automático.
 
 ### Aviso
 
+> **Lo firma el club.** El aviso se guarda sin autor (`COMUNICACIONES.USUARIO_AUTOR_ID` NULL, `sql/2026-12-10_comunicaciones_autor_club.sql`), sea quien sea quien creó el festivo y tanto desde la app como desde el panel. La app lo muestra como "Mutxamel CF" (ver [api-app-comunicaciones-club.md](api-app-comunicaciones-club.md)).
+
 Al crear o ampliar un festivo, si alguna sesión quitada era **en los próximos 7 días**, se avisa a los jugadores y familias de ese equipo:
 **una sola notificación por equipo** (no una por sesión), por el mismo canal que la cancelación de una sesión y en el idioma de cada
 usuario (es, ca, en): «No hay entrenamiento de Alevín A del 22/12 al 06/01 (Navidad)» o «…el 08/12 (Inmaculada)». Las de más de 7 días se

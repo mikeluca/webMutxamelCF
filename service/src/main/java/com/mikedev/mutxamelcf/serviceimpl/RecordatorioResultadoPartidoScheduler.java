@@ -103,7 +103,7 @@ public class RecordatorioResultadoPartidoScheduler {
             Partido actual = partidoDao.obtenerPorId(partido.getId());
 
             if (actual == null || actual.isCancelado() || actual.isAvisoResultadoEnviado()
-                    || tieneResultado(actual)) {
+                    || tieneResultado(actual) || actual.isRivalRetirado()) {
                 return;
             }
 

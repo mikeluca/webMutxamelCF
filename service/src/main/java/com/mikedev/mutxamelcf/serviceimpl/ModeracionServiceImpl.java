@@ -93,6 +93,10 @@ public class ModeracionServiceImpl implements ModeracionService {
 				? comunicacion.getFechaPublicacion()
 				: comunicacion.getFechaCreacion();
 
+		if (comunicacion.isDelClub()) {
+			throw new IllegalArgumentException("Los avisos del club no se pueden reportar");
+		}
+
 		Long reporteId;
 
 		try {

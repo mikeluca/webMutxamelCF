@@ -229,6 +229,27 @@ public class AppComunicacionController {
                                         id,
                                         usuarioId);
 
+                        // Un aviso del club (sin autor) lleva "Mutxamel CF", rol CLUB e id de autor 0
+                        if (comunicacion.isDelClub()) {
+
+                                java.util.Map<String, Object> aviso = new java.util.LinkedHashMap<>();
+
+                                aviso.put("id", comunicacion.getId());
+                                aviso.put("titulo", comunicacion.getTitulo());
+                                aviso.put("contenido", comunicacion.getContenido());
+                                aviso.put("usuarioAutorId", Comunicacion.ID_CLUB);
+                                aviso.put("autorNombre", Comunicacion.NOMBRE_CLUB);
+                                aviso.put("autorRol", Comunicacion.ROL_CLUB);
+                                aviso.put("delClub", true);
+                                aviso.put("fechaCreacion", comunicacion.getFechaCreacion());
+                                aviso.put("fechaPublicacion", comunicacion.getFechaPublicacion());
+                                aviso.put("activa", comunicacion.getActiva());
+                                aviso.put("tipo", comunicacion.getTipo());
+                                aviso.put("contraparteId", comunicacion.getContraparteId());
+
+                                return ResponseEntity.ok(aviso);
+                        }
+
                         return ResponseEntity.ok(
                                         comunicacion);
 
