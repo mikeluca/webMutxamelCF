@@ -388,7 +388,7 @@ public class ComunicacionesService implements AvisosCuentaEmail {
         logger.debug("Inicio enviarEmail: destinatario={}, asunto={}", destinatario, asunto);
         try {
             MimeMessage mensaje = emailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true);
+            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, "UTF-8");
             helper.setFrom(remitente);
             helper.setTo(destinatario);
             if (emailRespuesta != null && !emailRespuesta.isBlank()) {

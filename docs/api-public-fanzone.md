@@ -48,6 +48,8 @@ fanzone.cancion.spotify=https://open.spotify.com/track/060mTPvQzevgxY2BhnpWO8
 fanzone.cancion.youtube=https://youtu.be/yTXycnKQuAk
 ```
 
+> **Tildes en el título o el autor:** `application.properties` se lee como **ISO-8859-1**, así que una tilde literal guardada en UTF-8 sale rota en la app ("CanciÃ³n"). Escribe los caracteres no ASCII con escapes `\uXXXX`, por ejemplo `fanzone.cancion.titulo=Canci\u00f3n del Mutxamel CF` (`\u00f3` = ó, `\u00e1` = á, `\u00e9` = é, `\u00ed` = í, `\u00fa` = ú, `\u00f1` = ñ). Un test (`PropiedadesAsciiTest`) falla si algún valor de `application*.properties` lleva caracteres no ASCII; solo los comentarios pueden llevar tildes.
+
 **Para cambiar la canción:** sustituir el `.mp3` **con el mismo nombre** (y la letra, si cambia), desplegar; la versión (`v`) cambia sola.
 
 Formato recomendado: **MP3 de 192 kbps** o AAC, de **3 a 6 MB** (se transmite en streaming por datos móviles).

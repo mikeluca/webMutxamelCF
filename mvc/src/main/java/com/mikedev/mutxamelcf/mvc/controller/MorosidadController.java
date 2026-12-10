@@ -101,7 +101,7 @@ public class MorosidadController {
 		} catch (IllegalArgumentException e) {
 			logger.warn("No se puede exportar la morosidad: {}", e.getMessage());
 
-			return ResponseEntity.badRequest().contentType(MediaType.TEXT_PLAIN)
+			return ResponseEntity.badRequest().contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
 					.body(e.getMessage().getBytes(StandardCharsets.UTF_8));
 		}
 	}
