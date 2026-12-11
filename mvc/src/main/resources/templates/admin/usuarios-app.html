@@ -69,7 +69,7 @@
 						<th>Rol</th>
 						<th>Vínculo</th>
 						<th>Estado</th>
-						<th>Último acceso</th>
+						<th>Última vez en la app</th>
 						<th></th>
 					</tr>
 				</thead>
@@ -105,7 +105,7 @@
 								class="badge text-bg-secondary">Desactivada</span>
 						</td>
 						<td class="align-middle"
-							th:text="${usuario.fechaUltimoAcceso} != null ? ${#dates.format(usuario.fechaUltimoAcceso, 'dd/MM/yyyy HH:mm')} : 'Nunca'">
+							th:text="${@fechaAccesoFormateador.formatear(usuario.fechaUltimoAcceso)}">
 						</td>
 						<td class="align-middle">
 							<div class="d-flex justify-content-center align-items-center gap-2">

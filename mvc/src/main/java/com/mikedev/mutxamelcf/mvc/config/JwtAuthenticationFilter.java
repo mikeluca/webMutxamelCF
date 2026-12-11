@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -41,15 +42,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final RequestMatcher API_PUBLIC_EQUIPOS_MATCHER = PathPatternRequestMatcher.withDefaults()
             .matcher("/api/public/equipos/**");
 
+    /*
+     * El registro del token de notificaciones lo hace la app sola (al abrirla y al refrescarse el token de FCM):
+     * no es "uso" del usuario, no cuenta para la última vez en la app.
+     */
+    private static final RequestMatcher API_APP_SEGUNDO_PLANO_MATCHER = PathPatternRequestMatcher.withDefaults()
+            .matcher("/api/app/dispositivos");
+
     private final JwtService jwtService;
     private final UsuarioAppService usuarioAppService;
+    private final UltimoAccesoRegistrador ultimoAccesoRegistrador;
 
+    @Autowired
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UsuarioAppService usuarioAppService,
+            UltimoAccesoRegistrador ultimoAccesoRegistrador) {
+
+        this.jwtService = jwtService;
+        this.usuarioAppService = usuarioAppService;
+        this.ultimoAccesoRegistrador = ultimoAccesoRegistrador;
+    }
+
+    /** Sin registro del último acceso (tests del filtro que no lo necesitan). */
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UsuarioAppService usuarioAppService) {
 
-        this.jwtService = jwtService;
-        this.usuarioAppService = usuarioAppService;
+        this(jwtService, usuarioAppService, null);
     }
 
     @Override
@@ -148,6 +168,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder
                         .getContext()
                         .setAuthentication(authentication);
+
+                /*
+                 * Petición autenticada de la app: cuenta como "última vez en la app" (con límite de frecuencia,
+                 * en segundo plano y sin poder fallar; ver UltimoAccesoRegistrador).
+                 */
+                if (ultimoAccesoRegistrador != null
+                        && API_APP_MATCHER.matches(request)
+                        && !API_APP_SEGUNDO_PLANO_MATCHER.matches(request)) {
+                    ultimoAccesoRegistrador.registrarUso(usuarioId);
+                }
             }
 
         } catch (Exception e) {

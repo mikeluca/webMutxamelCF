@@ -47,6 +47,15 @@ El mismo listado que el panel (sin las cuentas que borró su titular). Filtros o
     "ultimoAcceso": "2026-11-20T09:15:00.000+00:00" } ]
 ```
 
+`ultimoAcceso` es la **última vez que el usuario usó la app con sesión**, no la última vez que inició sesión: se anota con
+cada petición autenticada a `/api/app/**` (incluido el login), con una precisión de 10 minutos
+(`app.ultimo-acceso.intervalo-minutos`; como mucho una escritura por usuario en ese intervalo). No cuentan las rutas
+públicas, las peticiones sin token válido ni el registro del token de notificaciones (`/api/app/dispositivos`), que hace la
+app sola. `null` = nunca. Es el mismo campo (mismo nombre) en el listado, en "Estado de la app" y en el perfil; el panel lo
+muestra como "Última vez en la app" ("Nunca", "Hoy, 18:42", "Ayer, 09:10" o la fecha con hora). La fecha de último acceso
+del *dispositivo* (`USUARIOS_APP_DISPOSITIVOS`) sigue tocándose solo al registrar el token: la app no manda ninguna
+cabecera que identifique el dispositivo en el resto de peticiones.
+
 `nombre` es el que muestra el panel: el de la primera ficha vinculada o, si no tiene, el nombre propio de la cuenta (null si
 no hay).
 

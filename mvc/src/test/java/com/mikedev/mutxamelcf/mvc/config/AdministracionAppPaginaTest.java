@@ -160,6 +160,29 @@ class AdministracionAppPaginaTest {
         assertThat(html).contains("Ninguna cuenta cumple los filtros");
     }
 
+    @Test
+    void laColumnaSeLlamaUltimaVezEnLaAppYMuestraNuncaHoyYAyer() throws Exception {
+
+        when(rolAppDao.obtenerTodos()).thenReturn(List.of());
+
+        UsuarioAppAdminResponse nunca = cuenta(1, "nunca@example.com", "Nunca", true, false, false);
+        UsuarioAppAdminResponse hoy = cuenta(2, "hoy@example.com", "Hoy", true, false, false);
+        hoy.setFechaUltimoAcceso(Timestamp.valueOf(java.time.LocalDate.now().atTime(0, 5)));
+        UsuarioAppAdminResponse ayer = cuenta(3, "ayer@example.com", "Ayer", true, false, false);
+        ayer.setFechaUltimoAcceso(Timestamp.valueOf(java.time.LocalDate.now().minusDays(1).atTime(9, 10)));
+        UsuarioAppAdminResponse antiguo = cuenta(4, "antiguo@example.com", "Antiguo", true, false, false);
+        antiguo.setFechaUltimoAcceso(Timestamp.valueOf("2026-01-05 18:42:00"));
+        when(usuarioAppService.listarUsuariosAdmin()).thenReturn(List.of(nunca, hoy, ayer, antiguo));
+
+        String html = pagina("/admin/usuarios-app", "SUPER");
+
+        assertThat(html).contains("<th>Última vez en la app</th>").doesNotContain("Último acceso");
+        assertThat(fila(html, 1)).contains("Nunca");
+        assertThat(fila(html, 2)).contains("Hoy, 00:05");
+        assertThat(fila(html, 3)).contains("Ayer, 09:10");
+        assertThat(fila(html, 4)).contains("05/01/2026 18:42");
+    }
+
     private static String fila(String html, int id) {
         Matcher m = Pattern.compile("<tr id=\"fila-usuario-" + id + "\".*?</tr>", Pattern.DOTALL).matcher(html);
         assertThat(m.find()).as("fila " + id).isTrue();
