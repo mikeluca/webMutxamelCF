@@ -136,7 +136,6 @@
 					<tr th:each="j : ${jugadoresTabla}">
 						<td th:attr="data-orden=${#strings.toLowerCase(j.nombre)}">
 							<span th:text="${j.nombre}">Jugador</span>
-							<small class="text-muted" th:if="${j.invitado}" th:text="'(' + #{estadisticasTemporada.invitado} + ')'"></small>
 						</td>
 						<td th:attr="data-orden=${j.dorsal != null ? j.dorsal : 999}" th:text="${j.dorsal != null ? j.dorsal : '—'}">9</td>
 						<td th:attr="data-orden=${j.jugados}" th:text="${j.jugados}">0</td>

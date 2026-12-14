@@ -116,6 +116,25 @@ class EstadisticasTemporadaPaginaTest {
     }
 
     @Test
+    void unJugadorInvitadoSaleSinEtiquetaEnNingunSitio() throws Exception {
+        JugadorFila invitado = new JugadorFila(4L, "Prestado Filial", 21, "Medio", null, false, true, 5, 4, 1, 5, 400, 3, 0, 0);
+        EstadisticasTemporadaEquipoDTO dto = new EstadisticasTemporadaEquipoDTO(
+                new Resumen(1, 1, 0, 0, 3, 0, 3, 1), List.of(),
+                new Lideres(List.of(invitado), List.of(invitado), List.of()), List.of(invitado), true);
+        when(estadisticasPublicasService.estadisticasEquipo(21L)).thenReturn(dto);
+
+        for (String idioma : List.of("es", "ca", "en")) {
+            mockMvc.perform(get("/categorias/Primer Equipo").param("lang", idioma).header("Accept-Language", idioma))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Prestado Filial")))
+                    .andExpect(content().string(not(containsString("nvitado"))))
+                    .andExpect(content().string(not(containsString("onvidat"))))
+                    .andExpect(content().string(not(containsString("(guest)"))))
+                    .andExpect(content().string(not(containsString("(filial)"))));
+        }
+    }
+
+    @Test
     void siElCalculoFallaLaPaginaSeMuestraIgualSinLaSeccion() throws Exception {
         when(estadisticasPublicasService.estadisticasEquipo(21L)).thenThrow(new IllegalStateException("dato raro"));
 
