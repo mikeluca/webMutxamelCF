@@ -30,7 +30,7 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 	private static final String CAMPOS = """
 			ID, PARTIDO_ID, TIPO, JUGADOR_ID, AUTOR_TEXTO, USUARIO_APP_ID, FECHA, ANULADO, FECHA_ANULACION,
 			RESULTADO_ANTERIOR, GOLES_FAVOR_ANTERIOR, GOLES_CONTRA_ANTERIOR, AVISO_ANTERIOR, ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID,
-				RIVAL, DORSAL_RIVAL
+				RIVAL, DORSAL_RIVAL, ORIGEN
 			""";
 
 	private final JdbcTemplate jdbcTemplate;
@@ -49,15 +49,15 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 					INSERT INTO PARTIDO_LIVE_EVENTOS (
 					    PARTIDO_ID, TIPO, JUGADOR_ID, AUTOR_TEXTO, USUARIO_APP_ID, FECHA,
 					    RESULTADO_ANTERIOR, GOLES_FAVOR_ANTERIOR, GOLES_CONTRA_ANTERIOR, AVISO_ANTERIOR,
-					    ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID, RIVAL, DORSAL_RIVAL)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					    ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID, RIVAL, DORSAL_RIVAL, ORIGEN)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 					""", new String[] { "ID" });
 
 			ps.setLong(1, evento.getPartidoId());
 			ps.setString(2, evento.getTipo());
 			ponerLong(ps, 3, evento.getJugadorId());
 			ponerString(ps, 4, evento.getAutorTexto());
-			ps.setLong(5, evento.getUsuarioAppId());
+			ponerLong(ps, 5, evento.getUsuarioAppId());
 			ps.setTimestamp(6, Timestamp.valueOf(evento.getFecha()));
 			ponerString(ps, 7, evento.getResultadoAnterior());
 			ponerInteger(ps, 8, evento.getGolesFavorAnterior());
@@ -68,6 +68,7 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 			ponerLong(ps, 13, evento.getJugadorEntraId());
 			ps.setInt(14, evento.isRival() ? 1 : 0);
 			ponerInteger(ps, 15, evento.getDorsalRival());
+			ps.setString(16, evento.getOrigen() == null ? PartidoLiveEvento.ORIGEN_DIRECTO : evento.getOrigen());
 
 			return ps;
 		}, keyHolder);
@@ -218,7 +219,10 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 		evento.setJugadorId(rs.wasNull() ? null : jugadorId);
 
 		evento.setAutorTexto(rs.getString("AUTOR_TEXTO"));
-		evento.setUsuarioAppId(rs.getLong("USUARIO_APP_ID"));
+		// NULL en los eventos del acta de la FFCV: un getLong a secas lo leería como 0.
+		long usuarioAppId = rs.getLong("USUARIO_APP_ID");
+		evento.setUsuarioAppId(rs.wasNull() ? null : usuarioAppId);
+		evento.setOrigen(rs.getString("ORIGEN"));
 		evento.setFecha(rs.getTimestamp("FECHA").toLocalDateTime());
 		evento.setAnulado(rs.getInt("ANULADO") == 1);
 

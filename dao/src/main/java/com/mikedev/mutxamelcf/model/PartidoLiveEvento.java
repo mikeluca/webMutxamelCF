@@ -18,6 +18,10 @@ public class PartidoLiveEvento {
     public static final String TARJETA_AMARILLA = "TARJETA_AMARILLA";
     public static final String TARJETA_ROJA = "TARJETA_ROJA";
 
+    /** Origen de un evento: la retransmisión en directo (por defecto) o el acta oficial de la FFCV. */
+    public static final String ORIGEN_DIRECTO = "DIRECTO";
+    public static final String ORIGEN_ACTA_FFCV = "ACTA_FFCV";
+
     private Long id;
     private Long partidoId;
     private String tipo;
@@ -35,7 +39,10 @@ public class PartidoLiveEvento {
 
     /** Minuto del partido en que ocurrió (goles, cambios y tarjetas); null si no consta. */
     private Integer minuto;
+    /** Null en los eventos del acta de la FFCV (nadie de la app los registra). */
     private Long usuarioAppId;
+
+    private String origen = ORIGEN_DIRECTO;
     private LocalDateTime fecha;
     private boolean anulado;
     private LocalDateTime fechaAnulacion;
@@ -121,6 +128,14 @@ public class PartidoLiveEvento {
 
     public void setMinuto(Integer minuto) {
         this.minuto = minuto;
+    }
+
+    public String getOrigen() {
+        return origen;
+    }
+
+    public void setOrigen(String origen) {
+        this.origen = origen;
     }
 
     public Long getUsuarioAppId() {

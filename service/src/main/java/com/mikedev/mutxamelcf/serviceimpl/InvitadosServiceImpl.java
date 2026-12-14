@@ -225,6 +225,32 @@ public class InvitadosServiceImpl implements InvitadosService {
         return jugadores;
     }
 
+    /**
+     * Todos los jugadores de los equipos de los que el equipo puede invitar (las mismas reglas que la pantalla de la
+     * convocatoria), sin permisos de usuario: para emparejar los jugadores de un acta de la FFCV.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<JugadorInvitable> candidatosInvitables(Long equipoDestinoId) {
+
+        ReglaInvitados.EquipoRegla destino = reglaDelEquipo(equipoDestinoId);
+        List<CategoriaEdad> categorias = categoriaEdadDao.obtenerTodas();
+        Long temporadaId = temporadaActivaId();
+
+        List<JugadorInvitable> jugadores = new ArrayList<>();
+
+        for (Equipo equipo : equipoDao.obtenerActivos()) {
+
+            if (!equipo.getId().equals(equipoDestinoId)
+                    && regla.puedeInvitar(destino, ReglaInvitados.EquipoRegla.de(equipo, esPretemporada(equipo)),
+                            categorias)) {
+                jugadores.addAll(invitacionDao.jugadoresInvitables(equipo.getId(), temporadaId));
+            }
+        }
+
+        return jugadores;
+    }
+
     // ==================================================================
     // Altas y bajas desde la convocatoria
     // ==================================================================

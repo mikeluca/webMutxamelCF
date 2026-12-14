@@ -20,4 +20,7 @@ public interface EstadisticasPublicasService {
      * edad (404).
      */
     EstadisticasTemporadaJugadorDTO estadisticasJugador(Long jugadorId);
+
+    /** Descarta lo calculado en memoria: lo usa la importación del acta de la FFCV para que se vea al momento. */
+    void vaciarCache();
 }

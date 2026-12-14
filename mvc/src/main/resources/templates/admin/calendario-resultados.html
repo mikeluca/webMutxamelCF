@@ -47,6 +47,10 @@
 					data-bs-target="#importarFfcvModal" onclick="ffcvAbrirModal()">
 					<i class="bi bi-upload"></i> Importar partidos FFCV
 				</button>
+				<button type="button" class="btn btn-primary ms-2" data-bs-toggle="modal"
+					data-bs-target="#importarActaModal" onclick="actaAbrirModal()" id="botonImportarActa">
+					<i class="bi bi-file-earmark-text"></i> Importar acta FFCV
+				</button>
 				<a href="/admin/ffcv/clasificaciones" class="btn btn-primary ms-2">
 					<i class="bi bi-list-ol"></i> Importar clasificaciones FFCV
 				</a>
@@ -285,6 +289,94 @@
 					<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
 					<button type="button" class="btn btn-success" id="ffcvBotonConfirmar" style="display:none;"
 						onclick="ffcvConfirmar()">Confirmar importación</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Importador del acta oficial de la FFCV de un partido del Primer Equipo (SUPER y ADMIN) -->
+	<div class="modal fade lead" id="importarActaModal" tabindex="-1" aria-labelledby="importarActaLabel"
+		aria-hidden="true" sec:authorize="hasAnyRole('SUPER', 'ADMIN')">
+		<div class="modal-dialog modal-xl modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h3 class="modal-title lead" id="importarActaLabel">Importar acta FFCV</h3>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+				</div>
+				<div class="modal-body">
+					<input type="hidden" id="actaCsrf" th:value="${_csrf.token}" />
+
+					<p class="text-muted small">
+						Abre el partido en ffcv.es, guarda la página con <strong>Guardar como → «Página web, solo HTML»</strong>
+						y súbela aquí. El archivo no se guarda en el servidor y no se envía ninguna notificación.
+					</p>
+
+					<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+						<div class="flex-grow-1">
+							<label for="actaArchivo" class="form-label mb-1">Página del acta (.html)</label>
+							<input type="file" id="actaArchivo" class="form-control" accept=".html,.htm,text/html">
+						</div>
+						<button type="button" class="btn btn-primary" id="actaBotonPrevisualizar"
+							onclick="actaPrevisualizar()">Previsualizar</button>
+					</div>
+
+					<div id="actaAlerta" class="alert" style="display:none;" role="alert"></div>
+
+					<div id="actaPrevia" style="display:none;">
+						<h4 class="h6" id="actaResumen"></h4>
+						<p class="mb-2" id="actaPartido"></p>
+
+						<div id="actaSeccionElegir" class="mb-3" style="display:none;">
+							<label for="actaCandidatos" class="form-label mb-1">Partido (±7 días)</label>
+							<div class="d-flex gap-2">
+								<select id="actaCandidatos" class="form-select"></select>
+								<button type="button" class="btn btn-outline-primary" onclick="actaElegirPartido()">Usar</button>
+							</div>
+						</div>
+
+						<div id="actaSeccionErrores" class="alert alert-danger" style="display:none;">
+							<strong>No se puede importar:</strong>
+							<ul id="actaErrores" class="mb-0"></ul>
+						</div>
+						<div id="actaSeccionAvisos" class="alert alert-warning" style="display:none;">
+							<strong>Avisos:</strong>
+							<ul id="actaAvisos" class="mb-0"></ul>
+						</div>
+
+						<div id="actaSeccionDiferencias" class="mb-3" style="display:none;">
+							<h4 class="h6">Diferencias con lo que hay ahora</h4>
+							<div id="actaDiferencias"></div>
+						</div>
+
+						<h4 class="h6">Alineación del Mutxamel</h4>
+						<p class="small text-muted mb-1">Revisa el emparejamiento de cada jugador. Hay que decidir todos
+							antes de confirmar.</p>
+						<div class="table-responsive mb-3">
+							<table class="table table-sm align-middle">
+								<thead>
+									<tr><th>Dorsal</th><th>Jugador del acta</th><th></th><th>Jugador en la base de datos</th></tr>
+								</thead>
+								<tbody id="actaJugadores"></tbody>
+							</table>
+						</div>
+
+						<h4 class="h6">Cronología</h4>
+						<div class="table-responsive">
+							<table class="table table-sm">
+								<thead>
+									<tr><th>Min.</th><th>Evento</th><th></th></tr>
+								</thead>
+								<tbody id="actaCronologia"></tbody>
+							</table>
+						</div>
+					</div>
+
+					<div id="actaResultado" style="display:none;"></div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+					<button type="button" class="btn btn-success" id="actaBotonConfirmar" style="display:none;"
+						onclick="actaConfirmar()">Confirmar importación</button>
 				</div>
 			</div>
 		</div>
@@ -641,6 +733,282 @@
 			});
 		}
 	</script>
+	<script>
+		/* Importador del acta de la FFCV. Todo el texto del acta se pinta con textContent. */
+		let actaPrevia = null;
+		let actaImportada = false;
+
+		function actaEl(id) {
+			return document.getElementById(id);
+		}
+
+		function actaCrear(etiqueta, texto, clase) {
+			const el = document.createElement(etiqueta);
+			if (texto !== undefined && texto !== null) el.textContent = texto;
+			if (clase) el.className = clase;
+			return el;
+		}
+
+		function actaAlerta(mensaje, tipo) {
+			const alerta = actaEl('actaAlerta');
+			if (!mensaje) {
+				alerta.style.display = 'none';
+				return;
+			}
+			alerta.className = 'alert alert-' + (tipo || 'danger');
+			alerta.textContent = mensaje;
+			alerta.style.display = '';
+		}
+
+		function actaAbrirModal() {
+			if (actaImportada) {
+				window.location.reload();
+				return;
+			}
+			actaPrevia = null;
+			actaEl('actaArchivo').value = '';
+			actaEl('actaPrevia').style.display = 'none';
+			actaEl('actaResultado').style.display = 'none';
+			actaEl('actaBotonConfirmar').style.display = 'none';
+			actaAlerta(null);
+		}
+
+		async function actaLlamar(url, opciones) {
+			let respuesta;
+			try {
+				respuesta = await fetch(url, opciones);
+			} catch (e) {
+				throw new Error('No se ha podido conectar con el servidor');
+			}
+			if (respuesta.status === 403 || respuesta.redirected) {
+				throw new Error('Tu sesión ha caducado, recarga la página');
+			}
+			const tipo = respuesta.headers.get('content-type') || '';
+			if (!tipo.includes('application/json')) {
+				throw new Error('Error inesperado del servidor (código ' + respuesta.status + ')');
+			}
+			const cuerpo = await respuesta.json();
+			if (!respuesta.ok) {
+				throw new Error(cuerpo.error || 'Error inesperado');
+			}
+			return cuerpo;
+		}
+
+		function actaJson(cuerpo) {
+			return {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': actaEl('actaCsrf').value },
+				body: JSON.stringify(cuerpo)
+			};
+		}
+
+		async function actaPrevisualizar() {
+			actaAlerta(null);
+			actaEl('actaResultado').style.display = 'none';
+
+			const archivo = actaEl('actaArchivo').files[0];
+			if (!archivo) {
+				actaAlerta('Selecciona la página del acta guardada desde ffcv.es');
+				return;
+			}
+
+			const datos = new FormData();
+			datos.append('archivo', archivo);
+
+			const boton = actaEl('actaBotonPrevisualizar');
+			boton.disabled = true;
+			try {
+				actaPrevia = await actaLlamar('/admin/ffcv/acta/previsualizar', {
+					method: 'POST',
+					headers: { 'X-CSRF-TOKEN': actaEl('actaCsrf').value },
+					body: datos
+				});
+				actaPintar(actaPrevia);
+			} catch (e) {
+				actaPrevia = null;
+				actaEl('actaPrevia').style.display = 'none';
+				actaEl('actaBotonConfirmar').style.display = 'none';
+				actaAlerta(e.message);
+			} finally {
+				boton.disabled = false;
+			}
+		}
+
+		async function actaElegirPartido() {
+			const id = actaEl('actaCandidatos').value;
+			if (!id || !actaPrevia) return;
+			try {
+				actaPrevia = await actaLlamar('/admin/ffcv/acta/partido',
+					actaJson({ acta: actaPrevia.acta, partidoId: Number(id), jugadores: {} }));
+				actaAlerta(null);
+				actaPintar(actaPrevia);
+			} catch (e) {
+				actaAlerta(e.message);
+			}
+		}
+
+		function actaLista(idUl, textos, mostrarId) {
+			const ul = actaEl(idUl);
+			ul.replaceChildren();
+			(textos || []).forEach(function (t) { ul.appendChild(actaCrear('li', t)); });
+			actaEl(mostrarId).style.display = (textos && textos.length) ? '' : 'none';
+		}
+
+		const ACTA_EMPAREJAMIENTO = {
+			CODIGO: 'Por código FFCV',
+			NOMBRE_DORSAL: 'Nombre y dorsal',
+			NOMBRE: 'Solo por nombre: revísalo',
+			NINGUNO: 'Sin emparejar'
+		};
+
+		function actaPintar(previa) {
+			const acta = previa.acta;
+			actaEl('actaPrevia').style.display = '';
+			actaEl('actaResumen').textContent = previa.resultadoActa + ' · '
+				+ acta.competicion + ' ' + acta.grupo + ' · jornada ' + (acta.jornada === null ? '?' : acta.jornada)
+				+ ' · ' + acta.fecha.split('-').reverse().join('/') + ' ' + acta.hora
+				+ (acta.cerrada ? '' : ' · ACTA SIN CERRAR');
+
+			const p = previa.partido;
+			const textoPartido = actaEl('actaPartido');
+			if (p) {
+				let t = 'Partido: ' + p.equipo + ' – ' + p.rival + ' (' + p.fecha.split('-').reverse().join('/')
+					+ (p.jornada !== null ? ', jornada ' + p.jornada : '') + ').';
+				const nuestro = previa.nuestroLado;
+				t += ' Resultado en el acta: ' + previa.resultadoActa + '.';
+				if (p.resultadoActual) t += ' Resultado actual: ' + p.resultadoActual + '.';
+				if (p.tieneDirecto) t += ' El partido ya tiene goles, cambios o tarjetas del directo: se anularán.';
+				textoPartido.textContent = t;
+			} else {
+				textoPartido.textContent = 'No se ha encontrado el partido.';
+			}
+
+			// Elegir partido
+			const elegir = actaEl('actaSeccionElegir');
+			const select = actaEl('actaCandidatos');
+			select.replaceChildren();
+			if (!p && previa.candidatos && previa.candidatos.length) {
+				previa.candidatos.forEach(function (c) {
+					select.appendChild(actaCrear('option',
+						c.fecha.split('-').reverse().join('/') + ' ' + (c.hora || '') + ' · ' + c.rival
+						+ (c.jornada !== null ? ' · J' + c.jornada : ''), null)).value = c.id;
+				});
+				elegir.style.display = '';
+			} else {
+				elegir.style.display = 'none';
+			}
+
+			actaLista('actaErrores', previa.errores, 'actaSeccionErrores');
+			actaLista('actaAvisos', previa.avisos, 'actaSeccionAvisos');
+
+			// Diferencias
+			const dif = previa.diferencias;
+			const contDif = actaEl('actaDiferencias');
+			contDif.replaceChildren();
+			let hayDif = false;
+			[ ['Se anularán', dif.seAnularan], ['Eventos nuevos', dif.nuevos],
+				['Cambios de minuto', dif.cambiosDeMinuto], ['Alineación distinta', dif.alineacion] ].forEach(function (par) {
+				if (par[1] && par[1].length) {
+					hayDif = true;
+					contDif.appendChild(actaCrear('div', par[0], 'fw-bold small mt-1'));
+					const ul = actaCrear('ul', null, 'small mb-1');
+					par[1].forEach(function (t) { ul.appendChild(actaCrear('li', t)); });
+					contDif.appendChild(ul);
+				}
+			});
+			actaEl('actaSeccionDiferencias').style.display = hayDif ? '' : 'none';
+
+			// Jugadores
+			const cuerpo = actaEl('actaJugadores');
+			cuerpo.replaceChildren();
+			previa.jugadores.forEach(function (j) {
+				const tr = actaCrear('tr', null, j.seguro ? '' : 'table-warning');
+				tr.appendChild(actaCrear('td', j.dorsal === null ? '' : j.dorsal));
+				tr.appendChild(actaCrear('td', j.nombre + (j.titular ? '' : (j.suplente ? ' (suplente)' : ' (no convocado)'))
+					, null));
+				tr.appendChild(actaCrear('td', ACTA_EMPAREJAMIENTO[j.emparejamiento] || '', 'small text-muted'));
+
+				const td = actaCrear('td');
+				const sel = actaCrear('select', null, 'form-select form-select-sm');
+				sel.dataset.codigo = j.codigo;
+				const vacio = actaCrear('option', '— elegir —');
+				vacio.value = '';
+				sel.appendChild(vacio);
+				const ninguno = actaCrear('option', 'No está en la base de datos');
+				ninguno.value = 'NINGUNO';
+				sel.appendChild(ninguno);
+				previa.opciones.forEach(function (o) {
+					const op = actaCrear('option', (o.dorsal === null ? '' : o.dorsal + ' · ') + o.nombre
+						+ (o.invitado ? ' (de otro equipo)' : ''));
+					op.value = o.id;
+					sel.appendChild(op);
+				});
+				sel.value = j.jugadorId === null ? '' : String(j.jugadorId);
+				td.appendChild(sel);
+				tr.appendChild(td);
+				cuerpo.appendChild(tr);
+			});
+
+			// Cronología
+			const crono = actaEl('actaCronologia');
+			crono.replaceChildren();
+			previa.cronologia.forEach(function (e) {
+				const tr = actaCrear('tr', null, e.seGuarda ? '' : 'table-secondary text-muted');
+				tr.appendChild(actaCrear('td', e.minuto + "'" + (e.adicional ? '+' + e.adicional : '')));
+				tr.appendChild(actaCrear('td', e.descripcion));
+				tr.appendChild(actaCrear('td', e.seGuarda ? '' : 'no se guarda', 'small'));
+				crono.appendChild(tr);
+			});
+
+			actaEl('actaBotonConfirmar').style.display = previa.puedeConfirmar ? '' : 'none';
+		}
+
+		async function actaConfirmar() {
+			if (!actaPrevia || !actaPrevia.partido) return;
+
+			const jugadores = {};
+			let sinDecidir = 0;
+			document.querySelectorAll('#actaJugadores select').forEach(function (sel) {
+				if (sel.value === '') {
+					sinDecidir++;
+				} else {
+					jugadores[sel.dataset.codigo] = sel.value === 'NINGUNO' ? null : Number(sel.value);
+				}
+			});
+			if (sinDecidir > 0) {
+				actaAlerta('Faltan ' + sinDecidir + ' jugadores por decidir: elige uno o «No está en la base de datos»');
+				return;
+			}
+
+			const boton = actaEl('actaBotonConfirmar');
+			boton.disabled = true;
+			try {
+				const r = await actaLlamar('/admin/ffcv/acta/confirmar',
+					actaJson({ acta: actaPrevia.acta, partidoId: actaPrevia.partido.id, jugadores: jugadores }));
+				actaImportada = true;
+				actaAlerta(null);
+				actaEl('actaPrevia').style.display = 'none';
+				boton.style.display = 'none';
+				const res = actaEl('actaResultado');
+				res.replaceChildren();
+				res.style.display = '';
+				res.appendChild(actaCrear('div', 'Acta importada: resultado ' + r.resultado + '. ' + r.eventosCreados
+					+ ' eventos nuevos, ' + r.eventosAnulados + ' anulados, ' + r.jugadoresAlineados
+					+ ' jugadores en la alineación, ' + r.estadisticasGuardadas + ' con estadísticas y '
+					+ r.codigosAsignados + ' códigos de la FFCV asignados.', 'alert alert-success'));
+				if (r.avisos && r.avisos.length) {
+					const ul = actaCrear('ul', null, 'small');
+					r.avisos.forEach(function (t) { ul.appendChild(actaCrear('li', t)); });
+					res.appendChild(ul);
+				}
+			} catch (e) {
+				actaAlerta(e.message);
+			} finally {
+				boton.disabled = false;
+			}
+		}
+	</script>
+
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 </body>
 

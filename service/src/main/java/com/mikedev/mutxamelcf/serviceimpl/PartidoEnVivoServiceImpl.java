@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Objects;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -960,53 +959,9 @@ public class PartidoEnVivoServiceImpl implements PartidoEnVivoService {
          * estadísticas. Una expulsión por doble amarilla es 1 roja y 0 amarillas: sus dos amarillas no computan (ni
          * para las estadísticas ni para el ciclo de acumulación que usan los avisos de sanción).
          */
-        Map<Long, PartidoEstadisticaJugador> porJugador = new LinkedHashMap<>();
-
-        Set<Long> dobles = TarjetasEventos.dobles(eventos);
-        Map<Long, Integer> amarillasQueCuentan = TarjetasEventos.amarillasQueCuentan(eventos);
-        boolean hayTarjetas = false;
-
-        for (PartidoLiveEvento hecho : eventos) {
-
-            if (hecho.getJugadorId() == null) {
-                continue;
-            }
-
-            boolean gol = PartidoLiveEvento.GOL_FAVOR.equals(hecho.getTipo());
-            boolean amarilla = PartidoLiveEvento.TARJETA_AMARILLA.equals(hecho.getTipo());
-            boolean roja = PartidoLiveEvento.TARJETA_ROJA.equals(hecho.getTipo()) || dobles.contains(hecho.getId());
-
-            if (!gol && !amarilla && !roja) {
-                continue;
-            }
-
-            PartidoEstadisticaJugador estadistica = porJugador.computeIfAbsent(hecho.getJugadorId(), id -> {
-                PartidoEstadisticaJugador nueva = new PartidoEstadisticaJugador();
-                nueva.setPartidoId(partido.getId());
-                nueva.setJugadorId(id);
-                nueva.setGoles(0);
-                nueva.setAsistencias(0);
-                nueva.setTarjetasAmarillas(0);
-                nueva.setTarjetaRoja(false);
-                return nueva;
-            });
-
-            if (gol) {
-                estadistica.setGoles(estadistica.getGoles() + 1);
-            }
-
-            // Las amarillas de una doble amarilla no cuentan: ese jugador solo suma la roja.
-            estadistica.setTarjetasAmarillas(amarillasQueCuentan.getOrDefault(hecho.getJugadorId(), 0));
-
-            if (amarilla) {
-                hayTarjetas = true;
-            }
-
-            if (roja) {
-                estadistica.setTarjetaRoja(true);
-                hayTarjetas = true;
-            }
-        }
+        EstadisticasDeEventos.Resultado calculo = EstadisticasDeEventos.calcular(partido.getId(), eventos);
+        Map<Long, PartidoEstadisticaJugador> porJugador = calculo.porJugador();
+        boolean hayTarjetas = calculo.hayTarjetas();
 
         if (!porJugador.isEmpty() && equipoGestionDao.equipoAdmiteEstadisticas(partido.getEquipoId())
                 && estadisticaJugadorDao.obtenerPorPartido(partido.getId()).isEmpty()) {

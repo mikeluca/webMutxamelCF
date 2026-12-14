@@ -9,6 +9,7 @@ la app (solo `ADMIN_APP`). El servidor nunca descarga nada por su cuenta. Detall
 | Partidos de la FFCV | `LstPartidos.csv` | intranet de la FFCV | Calendario/Resultados › Importar partidos FFCV | `/api/app/admin/ffcv/partidos/**` |
 | Clasificaciones de la FFCV | `ListadoClasificaciones.xlsx` | intranet de la FFCV | `/admin/ffcv/clasificaciones` | `/api/app/admin/ffcv/clasificaciones/**` |
 | Clasificación de veteranos (LVCA) | página `.html` guardada | https://ligaveteranosalicante.es/scoretable/ con **Guardar como… → Página web** | bloque "Clasificación de veteranos (LVCA)" de `/admin/ffcv/clasificaciones` | `/api/app/admin/ffcv/veteranos/**` |
+| Acta oficial de un partido (FFCV) | página `.html` guardada | partido en ffcv.es › **Guardar como… → «Página web, solo HTML»** | Calendario/Resultados › Importar acta FFCV | — (por ahora) |
 
 ## Clasificación de veteranos (LVCA)
 
@@ -24,3 +25,68 @@ la app (solo `ADMIN_APP`). El servidor nunca descarga nada por su cuenta. Detall
 - No hace falta SQL: un equipo ya podía tener varias clasificaciones (la tabla no restringe por equipo).
 - La clasificación pública del equipo trae todas sus competiciones (`competiciones`); la principal sigue en los campos de
   siempre.
+
+## Acta oficial de la FFCV de un partido del Primer Equipo
+
+Deja el partido con los datos **oficiales**: resultado, alineación, goles, cambios, tarjetas y estadísticas. Pasa por una
+vista previa y, al confirmar, lo guarda todo en una sola transacción. SQL: `sql/2026-12-15_acta_ffcv.sql`
+(`JUGADORES.CODIGO_FFCV`, `PARTIDOS.CODACTA_FFCV` y `FECHA_ACTA_FFCV`, `PARTIDO_LIVE_EVENTOS.USUARIO_APP_ID` admite NULL y
+`PARTIDO_LIVE_EVENTOS.ORIGEN` = `DIRECTO` | `ACTA_FFCV`).
+
+### Cómo guardar la página
+
+1. Abre el partido en ffcv.es (la ficha "partido.php?cod_partido=…").
+2. **Guardar como…** → tipo **«Página web, solo HTML»**.
+3. En el panel: Calendario/Resultados › **Importar acta FFCV** › sube ese `.html`.
+
+El servidor **nunca** descarga nada de ffcv.es: solo procesa el archivo que subes (y no lo guarda). La página lleva todo
+el acta en un JSON (`window.__FFCV_BOOTSTRAP_JSON`); el HTML visible no se usa y las fotos no se leen ni se guardan.
+
+### Qué partido y qué equipo
+
+- Solo equipos de la propiedad `actas.ffcv.equipos` (por defecto `Primer Equipo`).
+- Nuestro lado: el equipo local o visitante cuyo nombre (normalizado como los clubes) empieza por `MUTXAMEL`; si no,
+  «Este acta no es de un partido del Mutxamel».
+- El partido se busca en la temporada activa por **fecha** del acta y, si hay varios ese día, por **jornada**. Si no se
+  encuentra, la vista previa ofrece los partidos de ±7 días para elegir uno.
+- Error si el partido está cancelado, tiene el rival retirado, ya tiene **otro** acta o el acta ya está en otro partido.
+- Acta sin cerrar: aviso («los datos pueden cambiar»), se puede importar. Partido suspendido: error.
+
+### Qué se importa
+
+- **Resultado** (`GOLES_FAVOR`, `GOLES_CONTRA`, `RESULTADO`, `CODACTA_FFCV`, `FECHA_ACTA_FFCV`) desde nuestro lado. No toca
+  `AVISO_RESULTADO_ENVIADO` ni se envía ningún aviso o push.
+- **Alineación**: `PARTIDO_ALINEACION` se sustituye por titulares y suplentes del acta (orden por dorsal). La convocatoria
+  no se toca.
+- **Eventos** (`ORIGEN = 'ACTA_FFCV'`, `USUARIO_APP_ID` NULL): goles (a favor con jugador; del rival como `GOL_CONTRA` con
+  `DORSAL_RIVAL`), cambios del Mutxamel, amarillas, segundas amarillas (como `TARJETA_AMARILLA`: `TarjetasEventos` ya las
+  cuenta como expulsión) y rojas directas, de los dos equipos (las del rival con `RIVAL = 1` y dorsal). `MINUTO` es el del
+  acta (45+3 → 45). `FECHA` = hora del partido + minuto (+1 s por evento del mismo minuto).
+- **Estadísticas**: `PARTIDO_ESTADISTICAS_JUGADOR` se recalcula con la misma lógica del directo (`EstadisticasDeEventos`),
+  a partir de los eventos no anulados, y se vacía la caché de estadísticas públicas.
+- **Códigos de la FFCV**: se guarda `CODIGO_FFCV` en los jugadores emparejados.
+
+### Qué se anula y qué se conserva
+
+- Los eventos `GOL_FAVOR`, `GOL_CONTRA`, `CAMBIO`, `TARJETA_AMARILLA` y `TARJETA_ROJA` no anulados del partido
+  (del directo o de un acta anterior) quedan `ANULADO = 1` con `FECHA_ANULACION`: no se borran.
+- `INICIO`, `DESCANSO`, `SEGUNDA_PARTE` y `FINAL` se conservan. Si faltan, se crean con origen `ACTA_FFCV` para que el
+  partido quede como un directo terminado.
+- **Reimportar** el mismo acta en el mismo partido sustituye lo anterior (sin duplicar).
+
+### Emparejar jugadores
+
+Para cada jugador del acta de nuestro equipo: 1) por `CODIGO_FFCV`; 2) si no, por nombre normalizado (sin tildes ni
+mayúsculas, «APELLIDOS, NOMBRE») entre los jugadores activos del equipo y los que se pueden invitar; si coincide también
+el dorsal, queda como seguro; 3) si no, sin emparejar. En la vista previa se corrige con un desplegable o se marca «No está
+en la base de datos». No se confirma con jugadores sin decidir. Si un código ya lo tiene otro jugador, error.
+
+Un jugador que no está en la base de datos: su gol cuenta en el marcador (con su nombre), pero sus tarjetas, cambios y
+alineación no se pueden guardar (la vista previa lo avisa).
+
+### Qué NO se guarda
+
+Árbitros, delegados, técnicos (sus tarjetas se descartan: solo cuentan las de `jugadores_equipo_*`), motivos de las
+tarjetas, observaciones, fotos ni los cambios del rival. El **penalti** no se guarda: `PARTIDO_LIVE_EVENTOS` no tiene dónde
+(`AUTOR_TEXTO` no admite texto junto a un jugador y, en el rival, saldría como autor del gol). Solo se ve en la vista previa.
+Un tipo de gol que no sea 100 (gol) ni 101 (penalti) se avisa como «tipo de gol desconocido» y se guarda como gol normal.

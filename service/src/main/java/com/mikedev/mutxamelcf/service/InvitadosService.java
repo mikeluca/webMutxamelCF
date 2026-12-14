@@ -31,6 +31,12 @@ public interface InvitadosService {
     /** Jugadores activos de un equipo de origen permitido, con los que ya no se pueden invitar marcados. */
     List<JugadorInvitableResponse> jugadoresInvitables(Long usuarioAppId, Long partidoId, Long equipoOrigenId);
 
+    /**
+     * Los jugadores activos de los equipos de los que el equipo puede invitar, sin permisos de usuario (para emparejar
+     * los de un acta de la FFCV con los de la base de datos).
+     */
+    List<com.mikedev.mutxamelcf.model.JugadorInvitable> candidatosInvitables(Long equipoDestinoId);
+
     // ------------------------------------------------------------------ coordinación
 
     /** Pendientes de coordinación o de su entrenador. Solo COORDINADOR y ADMIN_APP. */

@@ -167,6 +167,7 @@ public class EstadisticasPublicasServiceImpl implements EstadisticasPublicasServ
     }
 
     /** Descarta lo guardado en memoria (lo usan los tests; en producción caduca solo a los 5 minutos). */
+    @Override
     public void vaciarCache() {
         cache.clear();
     }

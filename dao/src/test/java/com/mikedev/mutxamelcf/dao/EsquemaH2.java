@@ -61,6 +61,7 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/ficha_partido.sql");
         ejecutar(jdbc, "/h2/eventos_rival.sql");
         ejecutar(jdbc, "/h2/escudos_rivales.sql");
+        ejecutar(jdbc, "/h2/acta_ffcv.sql");
     }
 
     /**
