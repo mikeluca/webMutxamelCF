@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+	Estadisticas de la temporada de un equipo con estadisticas publicas (docs/estadisticas-publicas.md).
+	Se incluye desde plantilla.html; sin el modelo "estadisticas" no pinta nada.
+-->
+<section id="estadisticas-temporada" class="est-temporada" th:fragment="estadisticas" th:if="${estadisticas != null}">
+
+	<style>
+		.est-temporada { max-width: 1100px; margin: 0 auto; color: #18252b; }
+		.est-temporada h3 { margin: 32px 0 14px; font-size: 1.3rem; font-weight: 700; color: #0b3d5c; }
+		.est-fichas { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+		.est-ficha { min-width: 78px; padding: 10px 14px; text-align: center; background: rgba(255, 255, 255, .82);
+			border: 1px solid rgba(11, 61, 92, .12); border-radius: 4px; box-shadow: 0 6px 16px rgba(11, 61, 92, .08); }
+		.est-ficha strong { display: block; font-size: 1.6rem; line-height: 1.1; color: #0b3d5c; }
+		.est-ficha span { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+		.est-racha { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+		.est-racha-item { width: 34px; height: 34px; line-height: 34px; text-align: center; font-weight: 700; color: #fff;
+			border-radius: 4px; cursor: default; }
+		.est-g { background: #2e8b57; }
+		.est-e { background: #8a949a; }
+		.est-p { background: #c0392b; }
+		.est-lideres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 15px; }
+		.est-lider { padding: 14px; background: rgba(255, 255, 255, .82); border: 1px solid rgba(11, 61, 92, .12);
+			border-radius: 4px; box-shadow: 0 10px 26px rgba(11, 61, 92, .08); }
+		.est-lider h4 { margin: 0 0 10px; font-size: 1rem; font-weight: 700; text-transform: uppercase; color: #1976b8; }
+		.est-lider ol { margin: 0; padding: 0; list-style: none; }
+		.est-lider li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(11, 61, 92, .08); }
+		.est-lider li:first-child { border-top: 0; }
+		.est-avatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #b8e7fa;
+			color: #0b3d5c; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+		.est-lider .est-nombre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.est-lider .est-valor { font-weight: 700; color: #0b3d5c; white-space: nowrap; }
+		.est-tabla-wrap { overflow-x: auto; background: rgba(255, 255, 255, .82); border: 1px solid rgba(11, 61, 92, .12);
+			border-radius: 4px; }
+		.est-tabla { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .95rem; }
+		.est-tabla th, .est-tabla td { padding: 8px 10px; text-align: center; white-space: nowrap; border-top: 1px solid rgba(11, 61, 92, .08); }
+		.est-tabla thead th { background: #0b3d5c; color: #fff; cursor: pointer; user-select: none; border-top: 0; }
+		.est-tabla thead th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; }
+		.est-tabla thead th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; }
+		.est-tabla th:first-child, .est-tabla td:first-child { position: sticky; left: 0; text-align: left; z-index: 1; background: #fffdf8; }
+		.est-tabla thead th:first-child { background: #0b3d5c; z-index: 2; }
+		.est-tabla tbody tr:hover td { background: #d5f3fd; }
+		.est-nota { margin-top: 8px; font-size: .85rem; color: #5b6b73; }
+	</style>
+
+	<h2 class="section-title" th:text="#{estadisticasTemporada.titulo}">Estadísticas de la temporada</h2>
+
+	<!-- 1. Resumen -->
+	<div class="est-fichas">
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.jugados}">0</strong><span th:text="#{estadisticasTemporada.pj}">PJ</span></div>
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.ganados}">0</strong><span th:text="#{estadisticasTemporada.g}">G</span></div>
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.empatados}">0</strong><span th:text="#{estadisticasTemporada.e}">E</span></div>
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.perdidos}">0</strong><span th:text="#{estadisticasTemporada.p}">P</span></div>
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.golesFavor}">0</strong><span th:text="#{estadisticasTemporada.gf}">GF</span></div>
+		<div class="est-ficha"><strong th:text="${estadisticas.resumen.golesContra}">0</strong><span th:text="#{estadisticasTemporada.gc}">GC</span></div>
+		<div class="est-ficha" th:if="${estadisticas.resumen.posicion != null}"><strong th:text="${estadisticas.resumen.posicion} + 'º'">1º</strong><span th:text="#{estadisticasTemporada.posicion}">Posición</span></div>
+		<div class="est-ficha" th:if="${estadisticas.resumen.puntos != null}"><strong th:text="${estadisticas.resumen.puntos}">0</strong><span th:text="#{estadisticasTemporada.puntos}">Puntos</span></div>
+	</div>
+
+	<!-- 2. Racha -->
+	<div th:if="${!#lists.isEmpty(estadisticas.racha)}">
+		<h3 class="text-center" th:text="#{estadisticasTemporada.racha}">Racha</h3>
+		<div class="est-racha">
+			<span class="est-racha-item"
+				th:each="partido : ${estadisticas.racha}"
+				th:classappend="${partido.letra == 'G'} ? 'est-g' : (${partido.letra == 'E'} ? 'est-e' : 'est-p')"
+				th:title="${partido.resultado + ' · ' + partido.rival}"
+				th:text="#{'estadisticasTemporada.letra' + ${partido.letra}}">G</span>
+		</div>
+	</div>
+
+	<!-- 3. Lideres -->
+	<div th:if="${!#lists.isEmpty(lideresGoles) or !#lists.isEmpty(lideresMinutos) or !#lists.isEmpty(lideresTarjetas)}">
+		<h3 class="text-center" th:text="#{estadisticasTemporada.lideres}">Líderes</h3>
+		<div class="est-lideres">
+
+			<div class="est-lider" th:if="${!#lists.isEmpty(lideresGoles)}">
+				<h4 th:text="#{estadisticasTemporada.goles}">Goles</h4>
+				<ol>
+					<li th:each="j : ${lideresGoles}">
+						<img class="est-avatar" th:if="${j.fotoBase64 != null}" th:src="'data:image/jpeg;base64,' + ${j.fotoBase64}" alt="">
+						<span class="est-avatar" th:if="${j.fotoBase64 == null}" th:text="${#strings.toUpperCase(iniciales[j.jugadorId])}">AB</span>
+						<span class="est-nombre" th:text="${j.nombre}">Jugador</span>
+						<span class="est-valor" th:text="${j.goles}">0</span>
+					</li>
+				</ol>
+			</div>
+
+			<div class="est-lider" th:if="${estadisticas.minutosCompletos and !#lists.isEmpty(lideresMinutos)}">
+				<h4 th:text="#{estadisticasTemporada.minutos}">Minutos</h4>
+				<ol>
+					<li th:each="j : ${lideresMinutos}">
+						<img class="est-avatar" th:if="${j.fotoBase64 != null}" th:src="'data:image/jpeg;base64,' + ${j.fotoBase64}" alt="">
+						<span class="est-avatar" th:if="${j.fotoBase64 == null}" th:text="${#strings.toUpperCase(iniciales[j.jugadorId])}">AB</span>
+						<span class="est-nombre" th:text="${j.nombre}">Jugador</span>
+						<span class="est-valor" th:text="${j.minutos} + '\''">0'</span>
+					</li>
+				</ol>
+			</div>
+
+			<div class="est-lider" th:if="${!#lists.isEmpty(lideresTarjetas)}">
+				<h4 th:text="#{estadisticasTemporada.tarjetas}">Tarjetas</h4>
+				<ol>
+					<li th:each="j : ${lideresTarjetas}">
+						<img class="est-avatar" th:if="${j.fotoBase64 != null}" th:src="'data:image/jpeg;base64,' + ${j.fotoBase64}" alt="">
+						<span class="est-avatar" th:if="${j.fotoBase64 == null}" th:text="${#strings.toUpperCase(iniciales[j.jugadorId])}">AB</span>
+						<span class="est-nombre" th:text="${j.nombre}">Jugador</span>
+						<span class="est-valor" th:text="${j.amarillas} + ' ' + #{estadisticasTemporada.ta} + ' · ' + ${j.rojas} + ' ' + #{estadisticasTemporada.tr}">0 TA · 0 TR</span>
+					</li>
+				</ol>
+			</div>
+		</div>
+	</div>
+
+	<!-- 4. Tabla de la plantilla -->
+	<div th:if="${!#lists.isEmpty(estadisticas.jugadores)}">
+		<h3 class="text-center" th:text="#{estadisticasTemporada.plantilla}">Plantilla</h3>
+		<div class="est-tabla-wrap">
+			<table class="est-tabla" id="est-tabla">
+				<thead>
+					<tr>
+						<th data-tipo="texto" th:text="#{estadisticasTemporada.jugador}">Jugador</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.dorsal}">Dorsal</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.pj}">PJ</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.tit}">Tit.</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.min}">Min.</th>
+						<th data-tipo="num" aria-sort="descending" th:text="#{estadisticasTemporada.goles}">Goles</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.ta}" th:title="#{estadisticasTemporada.taTitulo}">TA</th>
+						<th data-tipo="num" th:text="#{estadisticasTemporada.tr}" th:title="#{estadisticasTemporada.trTitulo}">TR</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="j : ${jugadoresTabla}">
+						<td th:attr="data-orden=${#strings.toLowerCase(j.nombre)}">
+							<span th:text="${j.nombre}">Jugador</span>
+							<small class="text-muted" th:if="${j.invitado}" th:text="'(' + #{estadisticasTemporada.invitado} + ')'"></small>
+						</td>
+						<td th:attr="data-orden=${j.dorsal != null ? j.dorsal : 999}" th:text="${j.dorsal != null ? j.dorsal : '—'}">9</td>
+						<td th:attr="data-orden=${j.jugados}" th:text="${j.jugados}">0</td>
+						<td th:attr="data-orden=${j.titular}" th:text="${j.titular}">0</td>
+						<td th:attr="data-orden=${estadisticas.minutosCompletos ? j.minutos : 0}"
+							th:text="${estadisticas.minutosCompletos ? j.minutos : '—'}">0</td>
+						<td th:attr="data-orden=${j.goles}" th:text="${j.goles}">0</td>
+						<td th:attr="data-orden=${j.amarillas}" th:text="${j.amarillas}">0</td>
+						<td th:attr="data-orden=${j.rojas}" th:text="${j.rojas}">0</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<p class="est-nota" th:unless="${estadisticas.minutosCompletos}" th:text="#{estadisticasTemporada.notaMinutos}">Minutos no disponibles.</p>
+	</div>
+
+	<script>
+		(function () {
+			var tabla = document.getElementById('est-tabla');
+			if (!tabla) { return; }
+			var cabeceras = tabla.tHead.rows[0].cells;
+			Array.prototype.forEach.call(cabeceras, function (cabecera, columna) {
+				cabecera.addEventListener('click', function () {
+					var descendente = cabecera.getAttribute('aria-sort') === 'ascending'
+						|| (!cabecera.hasAttribute('aria-sort') && cabecera.getAttribute('data-tipo') === 'num');
+					var numerico = cabecera.getAttribute('data-tipo') === 'num';
+					var filas = Array.prototype.slice.call(tabla.tBodies[0].rows);
+					filas.sort(function (a, b) {
+						var x = a.cells[columna].getAttribute('data-orden');
+						var y = b.cells[columna].getAttribute('data-orden');
+						var cmp = numerico ? (parseFloat(x) - parseFloat(y)) : x.localeCompare(y);
+						return descendente ? -cmp : cmp;
+					});
+					filas.forEach(function (fila) { tabla.tBodies[0].appendChild(fila); });
+					Array.prototype.forEach.call(cabeceras, function (c) { c.removeAttribute('aria-sort'); });
+					cabecera.setAttribute('aria-sort', descendente ? 'descending' : 'ascending');
+				});
+			});
+		})();
+	</script>
+</section>
+
+</body>
+</html>

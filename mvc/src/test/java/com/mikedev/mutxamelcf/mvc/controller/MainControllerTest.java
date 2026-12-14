@@ -51,7 +51,8 @@ class MainControllerTest {
         partidoService = mock(PartidoService.class);
         equipoService = mock(EquipoService.class);
         controller = new MainController(comunicacionesService, jugadoresService, cuerpoTecnicoService, noticiaService,
-                partidoService, equipoService, new PublicFormRateLimiter());
+                partidoService, equipoService, mock(com.mikedev.mutxamelcf.service.EstadisticasPublicasService.class),
+                new PublicFormRateLimiter());
     }
 
     private static MockHttpServletRequest httpRequest() {

@@ -21,11 +21,15 @@ import com.mikedev.mutxamelcf.mvc.communication.PedidoTiendaHelper;
 import com.mikedev.mutxamelcf.mvc.config.PublicFormRateLimiter;
 import com.mikedev.mutxamelcf.model.CuerpoTecnicoDTO;
 import com.mikedev.mutxamelcf.model.EquipoDTO;
+import com.mikedev.mutxamelcf.model.EquipoEstadisticasPublicasDTO;
+import com.mikedev.mutxamelcf.model.EstadisticasTemporadaEquipoDTO;
+import com.mikedev.mutxamelcf.model.EstadisticasTemporadaEquipoDTO.JugadorFila;
 import com.mikedev.mutxamelcf.model.JugadorDTO;
 import com.mikedev.mutxamelcf.model.NoticiaDTO;
 import com.mikedev.mutxamelcf.model.ResultadoDTO;
 import com.mikedev.mutxamelcf.service.CuerpoTecnicoService;
 import com.mikedev.mutxamelcf.service.EquipoService;
+import com.mikedev.mutxamelcf.service.EstadisticasPublicasService;
 import com.mikedev.mutxamelcf.service.JugadorService;
 import com.mikedev.mutxamelcf.service.NoticiaService;
 import com.mikedev.mutxamelcf.service.PartidoService;
@@ -52,17 +56,21 @@ public class MainController {
 
 	private final EquipoService equipoService;
 
+	private final EstadisticasPublicasService estadisticasPublicasService;
+
 	private final PublicFormRateLimiter formRateLimiter;
 
 	public MainController(ComunicacionesService comunicacionesService, JugadorService jugadoresService,
 			CuerpoTecnicoService cuerpoTecnicoService, NoticiaService noticiaService,
-			PartidoService partidoService, EquipoService equipoService, PublicFormRateLimiter formRateLimiter) {
+			PartidoService partidoService, EquipoService equipoService,
+			EstadisticasPublicasService estadisticasPublicasService, PublicFormRateLimiter formRateLimiter) {
 		this.comunicacionesService = comunicacionesService;
 		this.jugadoresService = jugadoresService;
 		this.cuerpoTecnicoService = cuerpoTecnicoService;
 		this.noticiaService = noticiaService;
 		this.partidoService = partidoService;
 		this.equipoService = equipoService;
+		this.estadisticasPublicasService = estadisticasPublicasService;
 		this.formRateLimiter = formRateLimiter;
 	}
 
@@ -239,12 +247,67 @@ public class MainController {
 			model.addAttribute("staff", staff);
 
 			pantalla = "plantilla";
+
+			anadirEstadisticas(equipo, model);
 		}
 
 		model.addAttribute("categoria", equipo);
 
 		logger.debug("Fin categorias: equipo={}, pantalla={}", equipo, pantalla);
 		return pantalla;
+	}
+
+	/**
+	 * Las estadísticas de la temporada solo para los equipos con estadísticas públicas (el mismo servicio que
+	 * GET /api/public/equipos/{id}/estadisticas-temporada). Para el resto no se añade nada y la página queda como estaba.
+	 */
+	private void anadirEstadisticas(String nombreEquipo, Model model) {
+
+		EstadisticasTemporadaEquipoDTO estadisticas = estadisticasPublicasService.equipos().stream()
+				.filter(e -> e.nombre() != null && e.nombre().equalsIgnoreCase(nombreEquipo.trim()))
+				.map(EquipoEstadisticasPublicasDTO::equipoId)
+				.findFirst()
+				.map(estadisticasPublicasService::estadisticasEquipo)
+				.orElse(null);
+
+		if (estadisticas == null) {
+			return;
+		}
+
+		model.addAttribute("estadisticas", estadisticas);
+		model.addAttribute("lideresGoles", primeros(estadisticas.lideres().goles()));
+		model.addAttribute("lideresMinutos", primeros(estadisticas.lideres().minutos()));
+		model.addAttribute("lideresTarjetas", primeros(estadisticas.lideres().tarjetas()));
+
+		// La tabla sale ordenada por goles (luego minutos y nombre); el navegador la reordena al pulsar las cabeceras.
+		model.addAttribute("jugadoresTabla", estadisticas.jugadores().stream()
+				.sorted(java.util.Comparator.comparingInt(JugadorFila::goles).reversed()
+						.thenComparing(java.util.Comparator.comparingInt(JugadorFila::minutos).reversed())
+						.thenComparing(JugadorFila::nombre, String.CASE_INSENSITIVE_ORDER))
+				.toList());
+
+		// Iniciales para quien no tiene foto (los menores nunca la tienen).
+		Map<Long, String> iniciales = new java.util.HashMap<>();
+		estadisticas.jugadores().forEach(j -> iniciales.put(j.jugadorId(), iniciales(j.nombre())));
+		model.addAttribute("iniciales", iniciales);
+	}
+
+	private static List<JugadorFila> primeros(List<JugadorFila> lista) {
+		return lista.stream().limit(3).toList();
+	}
+
+	private static String iniciales(String nombre) {
+
+		String[] palabras = nombre == null ? new String[0] : nombre.trim().split("\\s+");
+		StringBuilder iniciales = new StringBuilder();
+
+		for (String palabra : palabras) {
+			if (!palabra.isEmpty() && iniciales.length() < 2) {
+				iniciales.appendCodePoint(palabra.codePointAt(0));
+			}
+		}
+
+		return iniciales.toString();
 	}
 
 	@GetMapping("/ampliarNoticia/{id}")
