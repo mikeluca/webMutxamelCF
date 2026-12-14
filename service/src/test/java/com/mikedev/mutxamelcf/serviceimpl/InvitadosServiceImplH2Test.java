@@ -872,16 +872,56 @@ class InvitadosServiceImplH2Test {
     }
 
     @Test
-    void unaCuentaSinFichaSaleIgualEnConvocaQueEnResueltaPor() {
-        // usuarioAppDao devuelve null para todas las cuentas: sin nombre, el cuerpo técnico del equipo de destino.
+    void siQuienResolvioNoTieneNombreSaleCoordinacionYElConvocaConservaSuRespaldo() {
+        // usuarioAppDao devuelve null para todas las cuentas: nadie tiene nombre.
         invitar(ENTRENADOR_DESTINO, CARLA);
         service.aprobar(COORDINADOR, fila(100, CARLA).getId());
 
         var resuelta = resueltaDe(CARLA);
 
-        assertThat(resuelta.resueltaPor()).isEqualTo("Cuerpo técnico de Cadete A");
-        assertThat(resuelta.resueltaPor()).isEqualTo(resuelta.convoca());
+        assertThat(resuelta.resueltaPor()).isEqualTo("Coordinación");
+        assertThat(resuelta.resueltaPorId()).isEqualTo(COORDINADOR);
+        // El convoca no cambia: el cuerpo técnico del equipo de destino, en resueltas y en pendientes.
+        assertThat(resuelta.convoca()).isEqualTo("Cuerpo técnico de Cadete A");
         assertThat(service.pendientes(COORDINADOR)).isEmpty();
+
+        invitar(ENTRENADOR_DESTINO, CARLA, ANA);
+
+        assertThat(service.pendientes(COORDINADOR)).extracting(InvitacionPendienteResponse::convoca)
+                .containsExactly("Cuerpo técnico de Cadete A");
+    }
+
+    @Test
+    void siQuienResolvioTieneNombreSaleSuNombre() {
+        cuenta(3, "Coral", "Dinadora");
+
+        invitar(ENTRENADOR_DESTINO, CARLA);
+        service.aprobar(COORDINADOR, fila(100, CARLA).getId());
+
+        assertThat(resueltaDe(CARLA).resueltaPor()).isEqualTo("Coral Dinadora");
+        assertThat(resueltaDe(CARLA).convoca()).isEqualTo("Cuerpo técnico de Cadete A");
+    }
+
+    @Test
+    void unaCuentaSinNombreNiApellidosTampocoTieneNombre() {
+        cuenta(3, "  ", null);
+
+        invitar(ENTRENADOR_DESTINO, CARLA);
+        service.aprobar(COORDINADOR, fila(100, CARLA).getId());
+
+        assertThat(resueltaDe(CARLA).resueltaPor()).isEqualTo("Coordinación");
+    }
+
+    @Test
+    void siFaltaQuienResolvioSaleCoordinacion() {
+        invitar(COORDINADOR, CARLA);
+        jdbc.update("UPDATE CONVOCATORIA_JUGADOR SET USUARIO_COORDINADOR_ID = NULL WHERE JUGADOR_ID = ?", CARLA);
+
+        var resuelta = resueltaDe(CARLA);
+
+        assertThat(resuelta.resueltaPorId()).isNull();
+        assertThat(resuelta.resueltaPor()).isEqualTo("Coordinación");
+        assertThat(resuelta.automatica()).isFalse();
     }
 
     @Test

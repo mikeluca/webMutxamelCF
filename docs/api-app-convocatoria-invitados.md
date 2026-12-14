@@ -159,7 +159,7 @@ Las ya resueltas por coordinación (`AUTORIZADO` o `RECHAZADO`) con quién las r
     "automatica": false, "liberadoPorEntrenador": false, "desestimadoPorFamilia": false
 } ]
 ```
-- `convoca`: igual que en `pendientes` (mismo método). `resueltaPor`: el nombre de la cuenta de `resueltaPorId`, resuelto igual que `convoca`: si la cuenta no tiene nombre sale "Cuerpo técnico de {equipo de destino}" en las dos.
+- `convoca`: igual que en `pendientes` (mismo método; si la cuenta no tiene nombre, "Cuerpo técnico de {equipo de destino}"). `resueltaPor`: el nombre de la cuenta de `resueltaPorId`; si no tiene nombre (o `resueltaPorId` es `null`) sale "Coordinación", porque quien resuelve es coordinación y no el cuerpo técnico de ese equipo.
 - `fechaCoordinacion`: cuándo la resolvió coordinación. `fechaAutorizacion`: cuándo quedó autorizada (`null` en `RECHAZADO`, y puede ser posterior a `fechaCoordinacion` si esperó a su entrenador). `motivoRechazo`: solo en `RECHAZADO`.
 - `automatica`: `true` si `resueltaPorId` es quien invitó (invitó un COORDINADOR o ADMIN_APP y se aprobó sola).
 - `liberadoPorEntrenador`: `true` si antes de autorizarse pasó por `PENDIENTE_ENTRENADOR` (la liberó su entrenador o coordinación).

@@ -467,10 +467,12 @@ public class InvitadosServiceImpl implements InvitadosService {
                     invitacion.hora(),
                     invitacion.estado().name(),
                     invitacion.usuarioInvitaId(),
-                    nombreDeUsuario(invitacion.usuarioInvitaId(), invitacion, nombres),
+                    nombreDeUsuario(invitacion.usuarioInvitaId(), nombres)
+                            .orElse("Cuerpo técnico de " + invitacion.equipoDestino()),
                     invitacion.fechaSolicitud(),
                     resuelta.usuarioCoordinadorId(),
-                    nombreDeUsuario(resuelta.usuarioCoordinadorId(), invitacion, nombres),
+                    // Quien resuelve es coordinación, no el cuerpo técnico del equipo de destino.
+                    nombreDeUsuario(resuelta.usuarioCoordinadorId(), nombres).orElse("Coordinación"),
                     resuelta.fechaCoordinacion(),
                     resuelta.fechaAutorizacion(),
                     invitacion.estado() == EstadoInvitacion.RECHAZADO ? invitacion.motivoRechazo() : null,
@@ -1548,30 +1550,30 @@ public class InvitadosServiceImpl implements InvitadosService {
     /* El nombre de quien invitó o, si su cuenta no lo tiene, el cuerpo técnico del equipo de destino. */
     private String quienConvoca(InvitacionDetalle invitacion) {
 
-        return nombreDeUsuario(invitacion.usuarioInvitaId(), invitacion, new HashMap<>());
+        return nombreDeUsuario(invitacion.usuarioInvitaId(), new HashMap<>())
+                .orElse("Cuerpo técnico de " + invitacion.equipoDestino());
     }
 
     /*
-     * El nombre de la cuenta o, si no lo tiene, el cuerpo técnico del equipo de destino de la invitación. Con la caché
-     * de la lista, cada cuenta se lee una sola vez (el nombre vacío marca las que no lo tienen).
+     * El nombre de la cuenta, si lo tiene (vacío si la cuenta no existe, no tiene nombre ni apellidos o el id es nulo).
+     * El respaldo lo pone quien llama, porque depende de qué se pregunta: a quien convocó, el cuerpo técnico del equipo
+     * de destino; a quien resolvió, "Coordinación". Con la caché de la lista, cada cuenta se lee una sola vez (el
+     * nombre vacío marca las que no lo tienen).
      */
-    private String nombreDeUsuario(Long usuarioId, InvitacionDetalle invitacion, Map<Long, String> cache) {
+    private java.util.Optional<String> nombreDeUsuario(Long usuarioId, Map<Long, String> cache) {
 
-        if (usuarioId != null) {
-
-            String nombre = cache.computeIfAbsent(usuarioId, id -> {
-
-                UsuarioApp usuario = usuarioAppDao.obtenerPorId(id.intValue());
-
-                return usuario == null ? "" : nombreCompleto(usuario.getNombre(), usuario.getApellidos());
-            });
-
-            if (!nombre.isBlank()) {
-                return nombre;
-            }
+        if (usuarioId == null) {
+            return java.util.Optional.empty();
         }
 
-        return "Cuerpo técnico de " + invitacion.equipoDestino();
+        String nombre = cache.computeIfAbsent(usuarioId, id -> {
+
+            UsuarioApp usuario = usuarioAppDao.obtenerPorId(id.intValue());
+
+            return usuario == null ? "" : nombreCompleto(usuario.getNombre(), usuario.getApellidos());
+        });
+
+        return nombre.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(nombre);
     }
 
     private static String nombreCompleto(String nombre, String apellidos) {
