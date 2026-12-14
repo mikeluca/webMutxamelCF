@@ -142,6 +142,29 @@ Pendientes de coordinación **y** pendientes de su entrenador, de partidos no ca
 - `convoca`: nombre de quien invitó o, si su cuenta no lo tiene, "Cuerpo técnico de {equipo de destino}" (`usuarioInvitaId` lo identifica).
 - `otraInvitacion`: **su otra invitación ese día** en otro partido (`null` si no hay); la app la marca como "tiene otra invitación ese día" con el equipo. Si esa otra está `AUTORIZADO`, esta ya no se puede aprobar (409 `JUGADOR_YA_INVITADO_ESE_DIA`).
 
+### GET `/api/app/invitaciones/resueltas`
+Las ya resueltas por coordinación (`AUTORIZADO` o `RECHAZADO`) con quién las resolvió. Solo COORDINADOR y ADMIN_APP (403 para el resto). De partidos **no cancelados de hoy en adelante** (los partidos sin fecha no salen), por fecha y hora del partido y, dentro de un partido, la resuelta más recientemente primero (`fechaCoordinacion` descendente). Las `PENDIENTE_COORDINACION` y `PENDIENTE_ENTRENADOR` no salen: están en `pendientes`.
+```json
+[ {
+    "id": 31, "partidoId": 10, "jugadorId": 1, "jugador": "Ana Pérez",
+    "equipoOrigenId": 2, "equipoOrigen": "Cadete B",
+    "equipoDestinoId": 1, "equipoDestino": "Cadete A",
+    "rival": "Pego", "fechaPartido": "2026-11-14", "horaPartido": "11:00",
+    "estado": "AUTORIZADO",
+    "usuarioInvitaId": 7, "convoca": "Teo Entrenador",
+    "fechaSolicitud": "2026-11-12T10:00:00",
+    "resueltaPorId": 3, "resueltaPor": "Coral Dinadora",
+    "fechaCoordinacion": "2026-11-12T10:30:00", "fechaAutorizacion": "2026-11-12T10:30:00",
+    "motivoRechazo": null,
+    "automatica": false, "liberadoPorEntrenador": false, "desestimadoPorFamilia": false
+} ]
+```
+- `convoca`: igual que en `pendientes` (mismo método). `resueltaPor`: el nombre de la cuenta de `resueltaPorId`, resuelto igual que `convoca`: si la cuenta no tiene nombre sale "Cuerpo técnico de {equipo de destino}" en las dos.
+- `fechaCoordinacion`: cuándo la resolvió coordinación. `fechaAutorizacion`: cuándo quedó autorizada (`null` en `RECHAZADO`, y puede ser posterior a `fechaCoordinacion` si esperó a su entrenador). `motivoRechazo`: solo en `RECHAZADO`.
+- `automatica`: `true` si `resueltaPorId` es quien invitó (invitó un COORDINADOR o ADMIN_APP y se aprobó sola).
+- `liberadoPorEntrenador`: `true` si antes de autorizarse pasó por `PENDIENTE_ENTRENADOR` (la liberó su entrenador o coordinación).
+- `desestimadoPorFamilia`: `true` si la familia o el jugador la desestimaron (justificación de ausencia en ese partido). **El motivo no se envía**: solo lo ve el entrenador que convocó.
+
 ### POST `/api/app/invitaciones/{id}/aprobar`
 Sin cuerpo. Vale el de cualquier coordinador. 200 con la invitación, ya en su estado final (`AUTORIZADO` o `PENDIENTE_ENTRENADOR`):
 ```json

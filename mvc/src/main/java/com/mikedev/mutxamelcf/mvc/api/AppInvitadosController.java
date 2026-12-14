@@ -53,6 +53,13 @@ public class AppInvitadosController {
         return ejecutar(authentication, HttpStatus.OK, invitadosService::pendientes);
     }
 
+    /** GET /api/app/invitaciones/resueltas: autorizadas y rechazadas, con quién las resolvió (COORDINADOR, ADMIN_APP). */
+    @GetMapping("/invitaciones/resueltas")
+    public ResponseEntity<?> resueltas(Authentication authentication) {
+
+        return ejecutar(authentication, HttpStatus.OK, invitadosService::resueltas);
+    }
+
     /** POST /api/app/invitaciones/{id}/aprobar */
     @PostMapping("/invitaciones/{id}/aprobar")
     public ResponseEntity<?> aprobar(@PathVariable Long id, Authentication authentication) {

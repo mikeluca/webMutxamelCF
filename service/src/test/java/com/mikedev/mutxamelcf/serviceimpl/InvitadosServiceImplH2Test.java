@@ -95,6 +95,7 @@ class InvitadosServiceImplH2Test {
     /** El idioma de cada cuenta (las que no salen aquí, castellano). */
     private final Map<Long, String> idiomasPorUsuario = new java.util.HashMap<>();
     private EquipoGestionDao gestion;
+    private UsuarioAppDao usuarioAppDao;
     private JustificacionFaltaPartidoService justificacionService;
     private final List<Aviso> avisos = new ArrayList<>();
     private final Map<Long, Partido> partidos = new HashMap<>();
@@ -201,7 +202,7 @@ class InvitadosServiceImplH2Test {
         TemporadaDao temporadaDao = mock(TemporadaDao.class);
         when(temporadaDao.obtenerTemporadaActiva()).thenReturn(new Temporada(5L, "2026/27", null, null, 1));
 
-        UsuarioAppDao usuarioAppDao = mock(UsuarioAppDao.class);
+        usuarioAppDao = mock(UsuarioAppDao.class);
 
         ComunicacionService comunicacionService = mock(ComunicacionService.class);
         when(comunicacionService.crearPrivada(any(Comunicacion.class), any(), anyLong(),
@@ -815,6 +816,149 @@ class InvitadosServiceImplH2Test {
         service.rechazar(COORDINADOR, fila(100, ANA).getId(), null);
 
         assertThat(service.pendientes(COORDINADOR)).isEmpty();
+    }
+
+    // ------------------------------------------------------------------ resueltas
+
+    private void cuenta(long id, String nombre, String apellidos) {
+        com.mikedev.mutxamelcf.model.UsuarioApp usuario = new com.mikedev.mutxamelcf.model.UsuarioApp();
+        usuario.setNombre(nombre);
+        usuario.setApellidos(apellidos);
+        when(usuarioAppDao.obtenerPorId((int) id)).thenReturn(usuario);
+    }
+
+    private com.mikedev.mutxamelcf.model.InvitacionResueltaResponse resueltaDe(Long jugador) {
+        return service.resueltas(COORDINADOR).stream().filter(r -> r.jugadorId().equals(jugador)).findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void resueltasSoloLasVenCoordinadorYAdminApp() {
+        assertThat(service.resueltas(COORDINADOR)).isEmpty();
+        assertThat(service.resueltas(ADMIN)).isEmpty();
+        assertThatThrownBy(() -> service.resueltas(ENTRENADOR_DESTINO)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.resueltas(21L)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.resueltas(null)).isInstanceOf(SecurityException.class);
+    }
+
+    @Test
+    void siInvitaUnCoordinadorLaAprobacionEsAutomaticaYSiNoLaHaceCoordinacion() {
+        cuenta(3, "Coral", "Dinadora");
+        cuenta(7, "Teo", "Entrenador");
+
+        invitar(ENTRENADOR_DESTINO, DANI);
+        invitar(COORDINADOR, DANI, CARLA);   // Dani sigue pendiente; Carla la convoca un coordinador
+        service.aprobar(COORDINADOR, fila(100, DANI).getId());
+
+        var automatica = resueltaDe(CARLA);
+        var manual = resueltaDe(DANI);
+
+        assertThat(automatica.automatica()).isTrue();
+        assertThat(automatica.convoca()).isEqualTo("Coral Dinadora");
+        assertThat(automatica.resueltaPor()).isEqualTo("Coral Dinadora");
+        assertThat(automatica.estado()).isEqualTo("AUTORIZADO");
+        assertThat(automatica.fechaAutorizacion()).isNotNull();
+
+        assertThat(manual.automatica()).isFalse();
+        assertThat(manual.convoca()).isEqualTo("Teo Entrenador");
+        assertThat(manual.resueltaPor()).isEqualTo("Coral Dinadora");
+        assertThat(manual.resueltaPorId()).isEqualTo(COORDINADOR);
+        assertThat(manual.fechaCoordinacion()).isEqualTo(ahora);
+        assertThat(manual.jugador()).isEqualTo("Dani Prueba");
+        assertThat(manual.equipoOrigen()).isEqualTo("Cadete B");
+        assertThat(manual.equipoDestino()).isEqualTo("Cadete A");
+        assertThat(manual.rival()).isEqualTo("Pego");
+        assertThat(manual.liberadoPorEntrenador()).isFalse();
+    }
+
+    @Test
+    void unaCuentaSinFichaSaleIgualEnConvocaQueEnResueltaPor() {
+        // usuarioAppDao devuelve null para todas las cuentas: sin nombre, el cuerpo técnico del equipo de destino.
+        invitar(ENTRENADOR_DESTINO, CARLA);
+        service.aprobar(COORDINADOR, fila(100, CARLA).getId());
+
+        var resuelta = resueltaDe(CARLA);
+
+        assertThat(resuelta.resueltaPor()).isEqualTo("Cuerpo técnico de Cadete A");
+        assertThat(resuelta.resueltaPor()).isEqualTo(resuelta.convoca());
+        assertThat(service.pendientes(COORDINADOR)).isEmpty();
+    }
+
+    @Test
+    void leeCadaCuentaUnaSolaVezAunqueHayaVariasInvitaciones() {
+        cuenta(3, "Coral", "Dinadora");
+
+        invitar(COORDINADOR, CARLA, ANA, BIEL);
+
+        assertThat(service.resueltas(COORDINADOR)).hasSize(3);
+        verify(usuarioAppDao, org.mockito.Mockito.times(1)).obtenerPorId(3);
+    }
+
+    @Test
+    void unaRechazadaTraeElMotivoYNoFechaDeAutorizacion() {
+        invitar(ENTRENADOR_DESTINO, ANA);
+        service.rechazar(COORDINADOR, fila(100, ANA).getId(), "Juega ese día");
+
+        var rechazada = resueltaDe(ANA);
+
+        assertThat(rechazada.estado()).isEqualTo("RECHAZADO");
+        assertThat(rechazada.motivoRechazo()).isEqualTo("Juega ese día");
+        assertThat(rechazada.fechaAutorizacion()).isNull();
+        assertThat(rechazada.automatica()).isFalse();
+        assertThat(rechazada.liberadoPorEntrenador()).isFalse();
+        assertThat(rechazada.desestimadoPorFamilia()).isFalse();
+    }
+
+    @Test
+    void lasPendientesDeCoordinacionYDeSuEntrenadorNoSalenEnResueltas() {
+        convocarEnOrigen(ANA);
+        invitar(ENTRENADOR_DESTINO, ANA, BIEL);
+        service.aprobar(COORDINADOR, fila(100, ANA).getId());     // queda pendiente de su entrenador
+
+        assertThat(fila(100, ANA).getEstadoInvitacion()).isEqualTo(EstadoInvitacion.PENDIENTE_ENTRENADOR);
+        assertThat(service.resueltas(COORDINADOR)).isEmpty();
+        assertThat(service.pendientes(COORDINADOR)).hasSize(2);
+    }
+
+    @Test
+    void siSuEntrenadorLoLiberoSaleMarcadoComoLiberado() {
+        convocarEnOrigen(ANA);
+        invitar(ENTRENADOR_DESTINO, ANA);
+        service.aprobar(COORDINADOR, fila(100, ANA).getId());
+        service.liberar(ENTRENADOR_ORIGEN, fila(100, ANA).getId());
+
+        var resuelta = resueltaDe(ANA);
+
+        assertThat(resuelta.estado()).isEqualTo("AUTORIZADO");
+        assertThat(resuelta.liberadoPorEntrenador()).isTrue();
+        assertThat(resuelta.automatica()).isFalse();
+    }
+
+    @Test
+    void desestimadoPorFamiliaSeMarcaSinEnviarElMotivo() {
+        invitar(COORDINADOR, CARLA, ANA);
+        jdbc.update("INSERT INTO JUSTIFICACIONES_FALTA_PARTIDO (PARTIDO_ID, JUGADOR_ID, USUARIO_APP_ID, MOTIVO,"
+                + " FECHA_CREACION) VALUES (10, ?, 31, 'Tiene cumpleaños', ?)", CARLA,
+                java.sql.Timestamp.valueOf(ahora));
+
+        var desestimada = resueltaDe(CARLA);
+
+        assertThat(desestimada.desestimadoPorFamilia()).isTrue();
+        assertThat(resueltaDe(ANA).desestimadoPorFamilia()).isFalse();
+        // El motivo no está en la respuesta: ni como campo ni en ningún texto.
+        assertThat(desestimada.toString()).doesNotContain("cumpleaños");
+        assertThat(java.util.Arrays.stream(
+                com.mikedev.mutxamelcf.model.InvitacionResueltaResponse.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName)).noneMatch(n -> n.toLowerCase().contains("motivodes")
+                        || n.equalsIgnoreCase("motivo"));
+    }
+
+    @Test
+    void losPartidosYaJugadosNoSalenEnResueltas() {
+        invitar(COORDINADOR, CARLA);
+        jdbc.update("UPDATE PARTIDOS SET DIA = ? WHERE ID = 10", Date.valueOf(ahora.toLocalDate().minusDays(1)));
+
+        assertThat(service.resueltas(COORDINADOR)).isEmpty();
     }
 
     // ------------------------------------------------------------------ plazo de 12 horas

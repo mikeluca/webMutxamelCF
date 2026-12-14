@@ -16,6 +16,7 @@ import com.mikedev.mutxamelcf.dao.EsquemaH2;
 import com.mikedev.mutxamelcf.model.ConvocatoriaJugador;
 import com.mikedev.mutxamelcf.model.EstadoInvitacion;
 import com.mikedev.mutxamelcf.model.InvitacionDetalle;
+import com.mikedev.mutxamelcf.model.InvitacionResuelta;
 import com.mikedev.mutxamelcf.model.JugadorInvitable;
 
 /**
@@ -237,6 +238,104 @@ class InvitacionDaoH2Test {
         jdbc.update("UPDATE PARTIDOS SET CANCELADO = 1 WHERE ID = 10");
 
         assertThat(dao.pendientes(DIA)).isEmpty();
+    }
+
+    // ------------------------------------------------------------------ resueltas
+
+    private ConvocatoriaJugador resuelta(long convocatoria, long jugador, EstadoInvitacion estado, Long coordinador,
+            LocalDateTime fechaCoordinacion) {
+        ConvocatoriaJugador cj = new ConvocatoriaJugador(null, convocatoria, jugador);
+        cj.setEquipoOrigenId(2L);
+        cj.setEstadoInvitacion(estado);
+        cj.setFechaSolicitud(LocalDateTime.of(2026, 11, 10, 9, 0));
+        cj.setUsuarioInvitaId(7L);
+        cj.setUsuarioCoordinadorId(coordinador);
+        cj.setFechaCoordinacion(fechaCoordinacion);
+
+        if (estado == EstadoInvitacion.AUTORIZADO) {
+            cj.setFechaAutorizacion(fechaCoordinacion);
+        }
+
+        if (estado == EstadoInvitacion.RECHAZADO) {
+            cj.setMotivoRechazo("Juega ese día");
+        }
+
+        return convocatoriaJugadorDao.guardar(cj);
+    }
+
+    @Test
+    void resueltasSoloTraeAutorizadasYRechazadas() {
+        invitado(100, 1, 2, EstadoInvitacion.PENDIENTE_COORDINACION);
+        invitado(100, 2, 2, EstadoInvitacion.PENDIENTE_ENTRENADOR);
+        resuelta(100, 3, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 10, 0));
+        resuelta(100, 4, EstadoInvitacion.RECHAZADO, 3L, LocalDateTime.of(2026, 11, 10, 11, 0));
+
+        List<InvitacionResuelta> resultado = dao.resueltas(DIA);
+
+        assertThat(resultado).extracting(r -> r.detalle().jugadorId()).containsExactlyInAnyOrder(3L, 4L);
+
+        InvitacionResuelta rechazada = resultado.stream().filter(r -> r.detalle().jugadorId() == 4L).findFirst()
+                .orElseThrow();
+
+        assertThat(rechazada.detalle().estado()).isEqualTo(EstadoInvitacion.RECHAZADO);
+        assertThat(rechazada.detalle().motivoRechazo()).isEqualTo("Juega ese día");
+        assertThat(rechazada.usuarioCoordinadorId()).isEqualTo(3L);
+        assertThat(rechazada.usuarioInvitaFilaId()).isEqualTo(7L);
+        assertThat(rechazada.fechaCoordinacion()).isEqualTo(LocalDateTime.of(2026, 11, 10, 11, 0));
+        assertThat(rechazada.fechaAutorizacion()).isNull();
+    }
+
+    @Test
+    void resueltasNoTraePartidosPasadosSinFechaNiCancelados() {
+        LocalDateTime coord = LocalDateTime.of(2026, 11, 10, 10, 0);
+
+        resuelta(100, 1, EstadoInvitacion.AUTORIZADO, 3L, coord);                 // hoy: sale
+
+        partido(13, 1, DIA.minusDays(1), "11:00", "Alcoy", false);                 // ayer: no sale
+        jdbc.update("INSERT INTO CONVOCATORIAS (ID, EQUIPO_ID, PARTIDO_ID, USUARIO_ENTRENADOR_ID) VALUES (103, 1, 13, 7)");
+        resuelta(103, 2, EstadoInvitacion.AUTORIZADO, 3L, coord);
+
+        jdbc.update("INSERT INTO PARTIDOS (ID, EQUIPO_ID, DIA, HORA, RIVAL, CANCELADO) VALUES (14, 1, NULL, NULL, 'X', 0)");
+        jdbc.update("INSERT INTO CONVOCATORIAS (ID, EQUIPO_ID, PARTIDO_ID, USUARIO_ENTRENADOR_ID) VALUES (104, 1, 14, 7)");
+        resuelta(104, 3, EstadoInvitacion.AUTORIZADO, 3L, coord);                  // sin fecha: no sale
+
+        jdbc.update("INSERT INTO CONVOCATORIAS (ID, EQUIPO_ID, PARTIDO_ID, USUARIO_ENTRENADOR_ID) VALUES (102, 1, 12, 7)");
+        resuelta(102, 4, EstadoInvitacion.AUTORIZADO, 3L, coord);
+        jdbc.update("UPDATE PARTIDOS SET CANCELADO = 1 WHERE ID = 12");            // cancelado: no sale
+
+        assertThat(dao.resueltas(DIA)).extracting(r -> r.detalle().jugadorId()).containsExactly(1L);
+        assertThat(dao.resueltas(DIA.plusDays(1))).isEmpty();
+    }
+
+    @Test
+    void resueltasVanPorFechaYHoraDelPartidoYDespuesPorCoordinacionDescendente() {
+        jdbc.update("INSERT INTO CONVOCATORIAS (ID, EQUIPO_ID, PARTIDO_ID, USUARIO_ENTRENADOR_ID) VALUES (102, 1, 12, 7)");
+
+        // Mismo partido (10): la más reciente primero. Partido 12 (una semana después) al final.
+        resuelta(102, 1, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 18, 0));
+        resuelta(100, 2, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 10, 0));
+        resuelta(100, 3, EstadoInvitacion.RECHAZADO, 3L, LocalDateTime.of(2026, 11, 11, 10, 0));
+        resuelta(100, 4, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 12, 0));
+
+        assertThat(dao.resueltas(DIA)).extracting(r -> r.detalle().jugadorId()).containsExactly(3L, 4L, 2L, 1L);
+    }
+
+    @Test
+    void resueltasMarcanLasDesestimadasPorLaFamiliaSinLeerElMotivo() {
+        resuelta(100, 1, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 10, 0));
+        resuelta(100, 2, EstadoInvitacion.AUTORIZADO, 3L, LocalDateTime.of(2026, 11, 10, 9, 0));
+        jdbc.update("INSERT INTO JUSTIFICACIONES_FALTA_PARTIDO (PARTIDO_ID, JUGADOR_ID, USUARIO_APP_ID, MOTIVO,"
+                + " FECHA_CREACION) VALUES (10, 2, 21, 'Cumpleaños', ?)",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 11, 11, 9, 0)));
+        // La de otro partido de ese jugador no cuenta.
+        jdbc.update("INSERT INTO JUSTIFICACIONES_FALTA_PARTIDO (PARTIDO_ID, JUGADOR_ID, USUARIO_APP_ID, MOTIVO,"
+                + " FECHA_CREACION) VALUES (12, 1, 21, 'Otra', ?)",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 11, 11, 9, 0)));
+
+        assertThat(dao.resueltas(DIA)).extracting(r -> r.detalle().jugadorId(), InvitacionResuelta::desestimada)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(1L, false),
+                        org.assertj.core.groups.Tuple.tuple(2L, true));
     }
 
     @Test

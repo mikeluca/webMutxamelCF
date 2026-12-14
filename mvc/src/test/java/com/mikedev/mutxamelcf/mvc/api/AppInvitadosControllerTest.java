@@ -103,6 +103,32 @@ class AppInvitadosControllerTest {
     }
 
     @Test
+    void resueltasDevuelve200ParaCoordinadorYAdminApp() {
+        List<com.mikedev.mutxamelcf.model.InvitacionResueltaResponse> resueltas = List.of();
+        when(servicio.resueltas(3L)).thenReturn(resueltas);
+        when(servicio.resueltas(4L)).thenReturn(resueltas);
+
+        ResponseEntity<?> coordinador = controller.resueltas(autenticado("3"));
+        ResponseEntity<?> admin = controller.resueltas(autenticado("4"));
+
+        assertThat(coordinador.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(coordinador.getBody()).isEqualTo(resueltas);
+        assertThat(admin.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void resueltasEs403ParaUnEntrenadorOUnaFamiliaYAnonimoEs401() {
+        doThrow(new SecurityException("Solo coordinación puede gestionar las invitaciones")).when(servicio)
+                .resueltas(7L);
+        doThrow(new SecurityException("Solo coordinación puede gestionar las invitaciones")).when(servicio)
+                .resueltas(21L);
+
+        assertThat(controller.resueltas(autenticado("7")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(controller.resueltas(autenticado("21")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(controller.resueltas(null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void mapeaLosErroresDelServicio() {
         doThrow(new SecurityException("solo coordinación")).when(servicio).pendientes(7L);
         assertThat(controller.pendientes(autenticado("7")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.mikedev.mutxamelcf.model.ConvocatoriaJugador;
 import com.mikedev.mutxamelcf.model.InvitacionDetalle;
+import com.mikedev.mutxamelcf.model.InvitacionResuelta;
 import com.mikedev.mutxamelcf.model.JugadorInvitable;
 
 /**
@@ -24,6 +25,12 @@ public interface InvitacionDao {
      * del partido y solicitud.
      */
     List<InvitacionDetalle> pendientes(LocalDate desde);
+
+    /**
+     * Las ya resueltas (AUTORIZADO o RECHAZADO), de partidos no cancelados con fecha desde la indicada (los sin fecha no
+     * salen), por fecha y hora del partido y después por fecha de coordinación descendente.
+     */
+    List<InvitacionResuelta> resueltas(LocalDate desde);
 
     /**
      * Las invitaciones del jugador (todas menos las rechazadas) en partidos no cancelados de ese día, salvo la

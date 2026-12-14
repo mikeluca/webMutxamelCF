@@ -17,6 +17,7 @@ import com.mikedev.mutxamelcf.dao.InvitacionDao;
 import com.mikedev.mutxamelcf.model.ConvocatoriaJugador;
 import com.mikedev.mutxamelcf.model.EstadoInvitacion;
 import com.mikedev.mutxamelcf.model.InvitacionDetalle;
+import com.mikedev.mutxamelcf.model.InvitacionResuelta;
 import com.mikedev.mutxamelcf.model.JugadorInvitable;
 
 @Repository
@@ -26,13 +27,16 @@ public class InvitacionDaoImpl implements InvitacionDao {
      * Una invitación con su jugador, su equipo de origen y el partido de destino. El usuario que invitó es el de la
      * fila o, en las filas que no lo guardan, el de la convocatoria.
      */
-    private static final String DETALLE = """
+    private static final String DETALLE_COLUMNAS = """
             SELECT CJ.ID, CJ.CONVOCATORIA_ID, CJ.JUGADOR_ID, J.NOMBRE, J.APELLIDOS,
                    CJ.EQUIPO_ORIGEN_ID, EO.NOMBRE AS EQUIPO_ORIGEN, CJ.ESTADO_INVITACION,
                    C.EQUIPO_ID AS EQUIPO_DESTINO_ID, ED.NOMBRE AS EQUIPO_DESTINO,
                    C.PARTIDO_ID, P.DIA, P.HORA, P.RIVAL, P.CANCELADO,
                    COALESCE(CJ.USUARIO_INVITA_ID, C.USUARIO_ENTRENADOR_ID) AS USUARIO_INVITA_ID,
-                   CJ.FECHA_SOLICITUD, CJ.FECHA_PETICION_ENTRENADOR, CJ.AVISO_12H_ENVIADO, CJ.MOTIVO_RECHAZO
+                   CJ.FECHA_SOLICITUD, CJ.FECHA_PETICION_ENTRENADOR, CJ.AVISO_12H_ENVIADO, CJ.MOTIVO_RECHAZO""";
+
+    private static final String DETALLE_DESDE = """
+
             FROM CONVOCATORIA_JUGADOR CJ
             JOIN JUGADORES J ON J.ID = CJ.JUGADOR_ID
             JOIN CONVOCATORIAS C ON C.ID = CJ.CONVOCATORIA_ID
@@ -42,13 +46,44 @@ public class InvitacionDaoImpl implements InvitacionDao {
             WHERE CJ.EQUIPO_ORIGEN_ID IS NOT NULL
             """;
 
+    private static final String DETALLE = DETALLE_COLUMNAS + DETALLE_DESDE;
+
+    /*
+     * Lo mismo más cómo se resolvió: USUARIO_INVITA_ID tal como lo guarda la fila (sin el de la convocatoria) para
+     * saber si la aprobación fue automática, y si la familia la ha desestimado (hay justificación de ausencia del
+     * jugador en ese partido; el motivo no se lee).
+     */
+    private static final String RESUELTAS = DETALLE_COLUMNAS + """
+            ,
+                   CJ.USUARIO_INVITA_ID AS USUARIO_INVITA_FILA_ID, CJ.USUARIO_COORDINADOR_ID,
+                   CJ.FECHA_COORDINACION, CJ.FECHA_AUTORIZACION,
+                   CASE WHEN EXISTS (SELECT 1 FROM JUSTIFICACIONES_FALTA_PARTIDO JF
+                                     WHERE JF.PARTIDO_ID = C.PARTIDO_ID AND JF.JUGADOR_ID = CJ.JUGADOR_ID)
+                        THEN 1 ELSE 0 END AS DESESTIMADA""" + DETALLE_DESDE;
+
     private final JdbcTemplate jdbcTemplate;
 
     public InvitacionDaoImpl(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    private static final RowMapper<InvitacionDetalle> DETALLE_ROW_MAPPER = (rs, n) -> {
+    private static final RowMapper<InvitacionDetalle> DETALLE_ROW_MAPPER = (rs, n) -> detalle(rs);
+
+    private static final RowMapper<InvitacionResuelta> RESUELTA_ROW_MAPPER = (rs, n) -> {
+
+        Timestamp coordinacion = rs.getTimestamp("FECHA_COORDINACION");
+        Timestamp autorizacion = rs.getTimestamp("FECHA_AUTORIZACION");
+
+        return new InvitacionResuelta(
+                detalle(rs),
+                largoONulo(rs, "USUARIO_INVITA_FILA_ID"),
+                largoONulo(rs, "USUARIO_COORDINADOR_ID"),
+                coordinacion != null ? coordinacion.toLocalDateTime() : null,
+                autorizacion != null ? autorizacion.toLocalDateTime() : null,
+                rs.getInt("DESESTIMADA") == 1);
+    };
+
+    private static InvitacionDetalle detalle(ResultSet rs) throws SQLException {
 
         Date dia = rs.getDate("DIA");
         Timestamp solicitud = rs.getTimestamp("FECHA_SOLICITUD");
@@ -74,7 +109,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                 peticion != null ? peticion.toLocalDateTime() : null,
                 rs.getInt("AVISO_12H_ENVIADO") == 1,
                 rs.getString("MOTIVO_RECHAZO"));
-    };
+    }
 
     private static String nombreCompleto(ResultSet rs) throws SQLException {
 
@@ -126,6 +161,20 @@ public class InvitacionDaoImpl implements InvitacionDao {
                         ORDER BY P.DIA, P.HORA, CJ.FECHA_SOLICITUD, CJ.ID
                         """,
                 DETALLE_ROW_MAPPER,
+                dia(desde));
+    }
+
+    @Override
+    public List<InvitacionResuelta> resueltas(LocalDate desde) {
+
+        return jdbcTemplate.query(
+                RESUELTAS + """
+                          AND CJ.ESTADO_INVITACION IN ('AUTORIZADO', 'RECHAZADO')
+                          AND P.CANCELADO = 0
+                          AND P.DIA >= ?
+                        ORDER BY P.DIA, P.HORA, CJ.FECHA_COORDINACION DESC NULLS LAST, CJ.ID
+                        """,
+                RESUELTA_ROW_MAPPER,
                 dia(desde));
     }
 

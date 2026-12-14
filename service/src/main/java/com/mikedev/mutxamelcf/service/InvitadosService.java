@@ -8,6 +8,7 @@ import com.mikedev.mutxamelcf.model.Convocatoria;
 import com.mikedev.mutxamelcf.model.ConvocatoriaJugadorResponse;
 import com.mikedev.mutxamelcf.model.EquipoInvitableResponse;
 import com.mikedev.mutxamelcf.model.InvitacionPendienteResponse;
+import com.mikedev.mutxamelcf.model.InvitacionResueltaResponse;
 import com.mikedev.mutxamelcf.model.InvitacionResponse;
 import com.mikedev.mutxamelcf.model.JugadorInvitableResponse;
 import com.mikedev.mutxamelcf.model.JustificacionFaltaPartidoResponse;
@@ -34,6 +35,12 @@ public interface InvitadosService {
 
     /** Pendientes de coordinación o de su entrenador. Solo COORDINADOR y ADMIN_APP. */
     List<InvitacionPendienteResponse> pendientes(Long usuarioAppId);
+
+    /**
+     * Las ya resueltas (autorizadas o rechazadas) de partidos no cancelados de hoy en adelante, con quién las resolvió.
+     * Solo COORDINADOR y ADMIN_APP.
+     */
+    List<InvitacionResueltaResponse> resueltas(Long usuarioAppId);
 
     InvitacionResponse aprobar(Long usuarioAppId, Long convocatoriaJugadorId);
 

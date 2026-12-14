@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,6 +45,8 @@ import com.mikedev.mutxamelcf.model.EquipoInvitableResponse;
 import com.mikedev.mutxamelcf.model.EstadoInvitacion;
 import com.mikedev.mutxamelcf.model.InvitacionDetalle;
 import com.mikedev.mutxamelcf.model.InvitacionPendienteResponse;
+import com.mikedev.mutxamelcf.model.InvitacionResuelta;
+import com.mikedev.mutxamelcf.model.InvitacionResueltaResponse;
 import com.mikedev.mutxamelcf.model.InvitacionPendienteResponse.OtraInvitacion;
 import com.mikedev.mutxamelcf.model.InvitacionPendienteResponse.PartidoSolapado;
 import com.mikedev.mutxamelcf.model.InvitacionResponse;
@@ -430,6 +433,53 @@ public class InvitadosServiceImpl implements InvitadosService {
                     convocadoEnOrigen,
                     solapamiento,
                     otra));
+        }
+
+        return respuesta;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InvitacionResueltaResponse> resueltas(Long usuarioAppId) {
+
+        comprobarCoordinacion(usuarioAppId);
+
+        Map<Long, String> nombres = new HashMap<>();
+
+        List<InvitacionResueltaResponse> respuesta = new ArrayList<>();
+
+        for (InvitacionResuelta resuelta : invitacionDao.resueltas(LocalDate.now(clock))) {
+
+            InvitacionDetalle invitacion = resuelta.detalle();
+            boolean autorizada = invitacion.estado() == EstadoInvitacion.AUTORIZADO;
+
+            respuesta.add(new InvitacionResueltaResponse(
+                    invitacion.id(),
+                    invitacion.partidoId(),
+                    invitacion.jugadorId(),
+                    invitacion.jugador(),
+                    invitacion.equipoOrigenId(),
+                    invitacion.equipoOrigen(),
+                    invitacion.equipoDestinoId(),
+                    invitacion.equipoDestino(),
+                    invitacion.rival(),
+                    invitacion.dia(),
+                    invitacion.hora(),
+                    invitacion.estado().name(),
+                    invitacion.usuarioInvitaId(),
+                    nombreDeUsuario(invitacion.usuarioInvitaId(), invitacion, nombres),
+                    invitacion.fechaSolicitud(),
+                    resuelta.usuarioCoordinadorId(),
+                    nombreDeUsuario(resuelta.usuarioCoordinadorId(), invitacion, nombres),
+                    resuelta.fechaCoordinacion(),
+                    resuelta.fechaAutorizacion(),
+                    invitacion.estado() == EstadoInvitacion.RECHAZADO ? invitacion.motivoRechazo() : null,
+                    resuelta.usuarioCoordinadorId() != null
+                            && resuelta.usuarioCoordinadorId().equals(resuelta.usuarioInvitaFilaId()),
+                    // La fecha de la petición al entrenador se conserva al autorizar: solo la tienen las que
+                    // pasaron por PENDIENTE_ENTRENADOR (invitar() la borra al volver a invitar).
+                    autorizada && invitacion.fechaPeticionEntrenador() != null,
+                    autorizada && resuelta.desestimada()));
         }
 
         return respuesta;
@@ -1498,17 +1548,26 @@ public class InvitadosServiceImpl implements InvitadosService {
     /* El nombre de quien invitó o, si su cuenta no lo tiene, el cuerpo técnico del equipo de destino. */
     private String quienConvoca(InvitacionDetalle invitacion) {
 
-        if (invitacion.usuarioInvitaId() != null) {
+        return nombreDeUsuario(invitacion.usuarioInvitaId(), invitacion, new HashMap<>());
+    }
 
-            UsuarioApp usuario = usuarioAppDao.obtenerPorId(invitacion.usuarioInvitaId().intValue());
+    /*
+     * El nombre de la cuenta o, si no lo tiene, el cuerpo técnico del equipo de destino de la invitación. Con la caché
+     * de la lista, cada cuenta se lee una sola vez (el nombre vacío marca las que no lo tienen).
+     */
+    private String nombreDeUsuario(Long usuarioId, InvitacionDetalle invitacion, Map<Long, String> cache) {
 
-            if (usuario != null) {
+        if (usuarioId != null) {
 
-                String nombre = nombreCompleto(usuario.getNombre(), usuario.getApellidos());
+            String nombre = cache.computeIfAbsent(usuarioId, id -> {
 
-                if (!nombre.isBlank()) {
-                    return nombre;
-                }
+                UsuarioApp usuario = usuarioAppDao.obtenerPorId(id.intValue());
+
+                return usuario == null ? "" : nombreCompleto(usuario.getNombre(), usuario.getApellidos());
+            });
+
+            if (!nombre.isBlank()) {
+                return nombre;
             }
         }
 
