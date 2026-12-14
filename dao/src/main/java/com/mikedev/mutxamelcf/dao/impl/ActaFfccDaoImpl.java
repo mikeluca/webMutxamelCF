@@ -26,7 +26,7 @@ public class ActaFfccDaoImpl implements ActaFfccDao {
 	public Long partidoConCodacta(long codacta) {
 
 		List<Long> ids = jdbcTemplate.queryForList("SELECT ID FROM PARTIDOS WHERE CODACTA_FFCV = ?", Long.class,
-				codacta);
+				String.valueOf(codacta));
 
 		return ids.isEmpty() ? null : ids.get(0);
 	}
@@ -34,10 +34,10 @@ public class ActaFfccDaoImpl implements ActaFfccDao {
 	@Override
 	public Long codactaDelPartido(Long partidoId) {
 
-		List<Long> codigos = jdbcTemplate.queryForList("SELECT CODACTA_FFCV FROM PARTIDOS WHERE ID = ?", Long.class,
+		List<String> codigos = jdbcTemplate.queryForList("SELECT CODACTA_FFCV FROM PARTIDOS WHERE ID = ?", String.class,
 				partidoId);
 
-		return codigos.isEmpty() ? null : codigos.get(0);
+		return codigos.isEmpty() || codigos.get(0) == null ? null : Long.valueOf(codigos.get(0).trim());
 	}
 
 	@Override
@@ -49,7 +49,7 @@ public class ActaFfccDaoImpl implements ActaFfccDao {
 				SET GOLES_FAVOR = ?, GOLES_CONTRA = ?, RESULTADO = ?, CODACTA_FFCV = ?, FECHA_ACTA_FFCV = ?,
 				    FECHA_ACTUALIZACION = ?
 				WHERE ID = ?
-				""", golesFavor, golesContra, resultado, codacta, Timestamp.valueOf(fechaActa),
+				""", golesFavor, golesContra, resultado, String.valueOf(codacta), Timestamp.valueOf(fechaActa),
 				Timestamp.valueOf(fechaActa), partidoId);
 	}
 
@@ -66,8 +66,8 @@ public class ActaFfccDaoImpl implements ActaFfccDao {
 
 		jdbcTemplate.query("SELECT CODIGO_FFCV, ID FROM JUGADORES WHERE CODIGO_FFCV IN (" + marcadores + ")",
 				rs -> {
-					resultado.put(rs.getLong("CODIGO_FFCV"), rs.getLong("ID"));
-				}, codigos.toArray());
+					resultado.put(Long.valueOf(rs.getString("CODIGO_FFCV").trim()), rs.getLong("ID"));
+				}, codigos.stream().map(String::valueOf).toArray());
 
 		return resultado;
 	}
@@ -75,15 +75,15 @@ public class ActaFfccDaoImpl implements ActaFfccDao {
 	@Override
 	public Long codigoDelJugador(Long jugadorId) {
 
-		List<Long> codigos = jdbcTemplate.queryForList("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", Long.class,
+		List<String> codigos = jdbcTemplate.queryForList("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", String.class,
 				jugadorId);
 
-		return codigos.isEmpty() ? null : codigos.get(0);
+		return codigos.isEmpty() || codigos.get(0) == null ? null : Long.valueOf(codigos.get(0).trim());
 	}
 
 	@Override
 	public void asignarCodigoJugador(Long jugadorId, long codigo) {
 
-		jdbcTemplate.update("UPDATE JUGADORES SET CODIGO_FFCV = ? WHERE ID = ?", codigo, jugadorId);
+		jdbcTemplate.update("UPDATE JUGADORES SET CODIGO_FFCV = ? WHERE ID = ?", String.valueOf(codigo), jugadorId);
 	}
 }

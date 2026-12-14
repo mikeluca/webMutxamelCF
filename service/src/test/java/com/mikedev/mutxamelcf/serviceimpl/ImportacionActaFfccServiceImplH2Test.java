@@ -151,7 +151,7 @@ class ImportacionActaFfccServiceImplH2Test {
                 apellidos = "Murillo";
                 nombre = "Miguel A.";
                 jdbc.update("INSERT INTO JUGADORES (ID, DORSAL, NOMBRE, APELLIDOS, EQUIPO_ID, CODIGO_FFCV)"
-                        + " VALUES (?, ?, ?, ?, ?, ?)", ++id, dorsal, nombre, apellidos, PRIMER_EQUIPO, j.codigo());
+                        + " VALUES (?, ?, ?, ?, ?, ?)", ++id, dorsal, nombre, apellidos, PRIMER_EQUIPO, String.valueOf(j.codigo()));
                 plantilla.add(jugador(id, nombre, apellidos, dorsal));
                 continue;
             }
@@ -328,7 +328,7 @@ class ImportacionActaFfccServiceImplH2Test {
                 .containsEntry("GOLES_FAVOR", java.math.BigDecimal.valueOf(6))
                 .containsEntry("GOLES_CONTRA", java.math.BigDecimal.valueOf(1))
                 .containsEntry("RESULTADO", "6-1")
-                .containsEntry("CODACTA_FFCV", java.math.BigDecimal.valueOf(26474938L))
+                .containsEntry("CODACTA_FFCV", "26474938")
                 .containsEntry("AVISO_RESULTADO_ENVIADO", java.math.BigDecimal.ONE);
         assertThat(contar("SELECT COUNT(*) FROM PARTIDOS WHERE ID = ? AND FECHA_ACTA_FFCV IS NOT NULL", P)).isOne();
 
@@ -389,8 +389,8 @@ class ImportacionActaFfccServiceImplH2Test {
                 + " TARJETAS_AMARILLAS > 0", Integer.class, P)).isEqualTo(4);
 
         // Los códigos de la FFCV, guardados en los emparejados.
-        assertThat(jdbc.queryForObject("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", Long.class, fernandez))
-                .isEqualTo(9815471L);
+        assertThat(jdbc.queryForObject("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", String.class, fernandez))
+                .isEqualTo("9815471");
         assertThat(r.codigosAsignados()).isEqualTo(16);
 
         verify(estadisticas).vaciarCache();
@@ -462,7 +462,7 @@ class ImportacionActaFfccServiceImplH2Test {
 
         long fernandez = idDe("Fernandez Rodriguez");
         jdbc.update("INSERT INTO JUGADORES (ID, DORSAL, NOMBRE, APELLIDOS, EQUIPO_ID, CODIGO_FFCV)"
-                + " VALUES (900, 99, 'Otro', 'Jugador', ?, 9815471)", OTRO_EQUIPO);
+                + " VALUES (900, 99, 'Otro', 'Jugador', ?, '9815471')", OTRO_EQUIPO);
 
         // La vista previa propone al dueño del código; quien importa lo corrige a mano por otro jugador.
         assertThat(service.previsualizar(acta, null).jugadores()).anyMatch(j -> j.codigo() == 9815471L
@@ -475,7 +475,7 @@ class ImportacionActaFfccServiceImplH2Test {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("9815471")
                 .hasMessageContaining("Jugador");
         assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS")).isZero();
-        assertThat(jdbc.queryForObject("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", Long.class, fernandez))
+        assertThat(jdbc.queryForObject("SELECT CODIGO_FFCV FROM JUGADORES WHERE ID = ?", String.class, fernandez))
                 .isNull();
     }
 
@@ -483,7 +483,7 @@ class ImportacionActaFfccServiceImplH2Test {
     void unActaYaAsignadaAOtroPartidoOUnPartidoConOtraActaDanError() {
 
         jdbc.update("INSERT INTO PARTIDOS (ID, EQUIPO_ID, RIVAL, DIA, HORA, TIPO, JORNADA, ES_LOCAL, CODACTA_FFCV)"
-                + " VALUES (52, ?, 'Otro', ?, '12:00', 'LIGA', 2, 1, 26474938)", PRIMER_EQUIPO,
+                + " VALUES (52, ?, 'Otro', ?, '12:00', 'LIGA', 2, 1, '26474938')", PRIMER_EQUIPO,
                 Date.valueOf(DIA.minusDays(40)));
 
         PrevisualizacionActa previa = service.previsualizar(acta, null);
@@ -494,7 +494,7 @@ class ImportacionActaFfccServiceImplH2Test {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("otro partido");
 
         jdbc.update("UPDATE PARTIDOS SET CODACTA_FFCV = NULL WHERE ID = 52");
-        jdbc.update("UPDATE PARTIDOS SET CODACTA_FFCV = 111 WHERE ID = ?", P);
+        jdbc.update("UPDATE PARTIDOS SET CODACTA_FFCV = '111' WHERE ID = ?", P);
 
         assertThat(service.previsualizar(acta, null).errores()).anyMatch(e -> e.contains("otra acta"));
     }
