@@ -128,6 +128,113 @@ class ImportacionVeteranosServiceImplH2Test {
                 Integer.class, VETERANOS, competicion);
     }
 
+    // ---- formato nuevo (Liga y Copa guardadas con su pestaña activa) -------------------------------------------------
+
+    private static byte[] fichero(String nombre) {
+        try {
+            return Files.readAllBytes(Path.of("src/test/resources/lvca/" + nombre));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static byte[] ligaNueva() {
+        return fichero("clasificacion-lvca-2026-12.html");
+    }
+
+    private static byte[] copaNueva() {
+        return fichero("clasificacion-lvca-copa-2026-12.html");
+    }
+
+    @Test
+    void laLigaDelFormatoNuevoSePrevisualizaYSeConfirmaConSuJornada() {
+
+        PrevisualizacionVeteranos previa = servicio.previsualizar(ligaNueva());
+
+        assertThat(previa.competiciones()).hasSize(1);
+        assertThat(previa.competiciones().get(0).nombre()).isEqualTo(LIGA);
+        assertThat(previa.competiciones().get(0).jornada()).isEqualTo(8);
+        assertThat(previa.competiciones().get(0).posicionNuestra()).isEqualTo(6);
+
+        ResultadoImportacionVeteranos resultado = servicio.confirmar("admin", previa);
+
+        assertThat(resultado.filas()).isEqualTo(12);
+        assertThat(filas(LIGA)).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLASIFICACIONES WHERE EQUIPO_ID = ? AND JORNADA = 8",
+                Integer.class, VETERANOS)).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLASIFICACIONES WHERE COMPETICION = ?", Integer.class,
+                LIGA)).isEqualTo(12);
+    }
+
+    @Test
+    void unaSegundaImportacionDeLaLigaSustituyeYNoDuplica() {
+
+        servicio.confirmar("admin", servicio.previsualizar(ligaNueva()));
+        servicio.confirmar("admin", servicio.previsualizar(ligaNueva()));
+
+        assertThat(filas(LIGA)).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT COMPETICION) FROM CLASIFICACIONES", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void laLigaNuevaSustituyeALaGuardadaConElFormatoAntiguo() {
+
+        servicio.confirmar("admin", servicio.previsualizar(pagina()));
+        assertThat(filas(LIGA)).isEqualTo(12);
+
+        servicio.confirmar("admin", servicio.previsualizar(ligaNueva()));
+
+        assertThat(filas(LIGA)).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT MIN(JORNADA) FROM CLASIFICACIONES WHERE COMPETICION = ?", Integer.class,
+                LIGA)).isEqualTo(8);
+        // La Copa grupo C del formato antiguo no se toca.
+        assertThat(filas(COPA_C)).isEqualTo(3);
+    }
+
+    @Test
+    void laCopaNuevaConJornadaCeroSePrevisualizaYSeConfirmaSustituyendoLaCopaGrupoC() {
+
+        filaGuardada(COPA_C, 1, "FILA VIEJA 1");
+        filaGuardada(COPA_C, 2, "FILA VIEJA 2");
+        filaGuardada(LIGA, 1, "LIGA INTACTA");
+
+        PrevisualizacionVeteranos previa = servicio.previsualizar(copaNueva());
+
+        assertThat(previa.competiciones()).hasSize(1);
+        assertThat(previa.competiciones().get(0).nombre()).isEqualTo(COPA_C);
+        assertThat(previa.competiciones().get(0).jornada()).isZero();
+        assertThat(previa.competiciones().get(0).posicionNuestra()).isEqualTo(2);
+        // La vista previa no escribe nada.
+        assertThat(filas(COPA_C)).isEqualTo(2);
+
+        ResultadoImportacionVeteranos resultado = servicio.confirmar("admin", previa);
+
+        assertThat(resultado.competiciones()).isEqualTo(1);
+        assertThat(resultado.filas()).isEqualTo(3);
+        assertThat(filas(COPA_C)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLASIFICACIONES WHERE NOMBRE_EQUIPO LIKE '%VIEJA%'",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLASIFICACIONES WHERE COMPETICION = 'Grupo C'",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLASIFICACIONES WHERE COMPETICION LIKE 'Grupo%'",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT MAX(JORNADA) FROM CLASIFICACIONES WHERE COMPETICION = ?", Integer.class,
+                COPA_C)).isZero();
+        // La Liga no se toca.
+        assertThat(filas(LIGA)).isEqualTo(1);
+    }
+
+    @Test
+    void importarDespuesLaLigaNoBorraLaCopa() {
+
+        servicio.confirmar("admin", servicio.previsualizar(copaNueva()));
+        servicio.confirmar("admin", servicio.previsualizar(ligaNueva()));
+
+        assertThat(filas(COPA_C)).isEqualTo(3);
+        assertThat(filas(LIGA)).isEqualTo(12);
+    }
+
     // ---- lectura de la página ---------------------------------------------------------------------------------------
 
     @Test

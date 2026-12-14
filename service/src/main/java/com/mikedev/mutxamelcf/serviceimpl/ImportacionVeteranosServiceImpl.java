@@ -24,14 +24,18 @@ import com.mikedev.mutxamelcf.service.ClubRivalService;
 import com.mikedev.mutxamelcf.service.ImportacionVeteranosService;
 
 /**
- * Importación de la clasificación de la LVCA (ver {@link ClasificacionLvcaParser} para la estructura de la página).
+ * Importación de la clasificación de la LVCA (ver {@link ClasificacionLvcaParser} para la estructura de la página, en sus dos
+ * formatos). La página guardada trae solo la competición activa al guardarla: la Liga y la Copa se guardan e importan por
+ * separado.
  *
  * <ul>
- * <li>Solo se importan las tablas en las que aparece el Mutxamel (hoy, la de la Liga y la de "Copa grupo C"): el resto se
+ * <li>Solo se importan las tablas en las que aparece el Mutxamel (hoy, la de la Liga y, en la página de la Copa, el grupo C): el resto se
  * ignora.
- * <li>Cada una es una clasificación del equipo Veteranos, con el nombre de la pestaña como COMPETICION. Un equipo puede
+ * <li>Cada una es una clasificación del equipo Veteranos, con "Liga Veteranos Ciudad de Alicante" o "Copa grupo C" como COMPETICION
+ * (en el formato nuevo, el h2 del grupo es solo "Grupo C": el parser le antepone "Copa " para sustituir la ya guardada). Un equipo puede
  * tener varias (no hay ninguna restricción por equipo en CLASIFICACIONES).
- * <li>La web no da la jornada: se guarda como JORNADA el máximo de PJ de la tabla.
+ * <li>JORNADA es la que dice la web ("Tras la jornada 8"); si no la da (formato antiguo, o "Aún sin partidos" en la Copa),
+ * el máximo de PJ de la tabla (0 si aún no se ha jugado nada).
  * <li>Los clubes rivales se enlazan por alias (sin código de club de la FFCV): si no existe el club se crea sin escudo,
  * para subir el escudo desde "Escudos de rivales". La URL del escudo la resuelve la clasificación pública por ese alias.
  * </ul>
@@ -87,7 +91,8 @@ public class ImportacionVeteranosServiceImpl implements ImportacionVeteranosServ
 
 			clubesTodos.addAll(clubes);
 
-			int jornada = tabla.stream().mapToInt(FilaClasificacionVeteranos::pj).max().orElse(0);
+			int jornada = leida.jornada() != null ? leida.jornada()
+					: tabla.stream().mapToInt(FilaClasificacionVeteranos::pj).max().orElse(0);
 			int posicionNuestra = tabla.stream().filter(FilaClasificacionVeteranos::esNuestro).findFirst()
 					.map(FilaClasificacionVeteranos::posicion).orElse(0);
 
@@ -182,7 +187,7 @@ public class ImportacionVeteranosServiceImpl implements ImportacionVeteranosServ
 		Clasificacion c = new Clasificacion();
 		c.setEquipoId(equipoId);
 		c.setCompeticion(competicion.nombre());
-		// La web no da la jornada: el máximo de PJ de la tabla.
+		// La que dice la web o, si no la da, el máximo de PJ de la tabla.
 		c.setJornada(competicion.jornada());
 		c.setPosicion(fila.posicion());
 		c.setNombreEquipo(fila.equipo());

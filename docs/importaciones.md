@@ -12,9 +12,12 @@ la app (solo `ADMIN_APP`). El servidor nunca descarga nada por su cuenta. Detall
 
 ## Clasificación de veteranos (LVCA)
 
-- Solo se importan las tablas en las que aparece el Mutxamel (hoy, la Liga y la "Copa grupo C"); van al equipo `Veteranos`,
+- La página guardada solo trae la competición activa al guardar: **guárdala con la pestaña Liga activa y, si quieres la Copa, guárdala otra vez con la pestaña Copa activa e impórtala aparte**.
+- Dos formatos (el parser detecta cuál): el nuevo (`div.lvca-app`, `table.lvca-standings`; columnas por el texto de la cabecera) y el antiguo (`/scoretable/`, pestañas y `table.scoretable-tbl`).
+- Nombres: la Liga se guarda como "Liga Veteranos Ciudad de Alicante" y la Copa como "Copa grupo C" (el `<h2>` del grupo es solo "Grupo C"; el parser antepone "Copa " para sustituir la ya guardada y no crear otra). Esa regla está en `ClasificacionLvcaParser.nombreCompeticion`.
+- Solo se importan las tablas en las que aparece el Mutxamel (la Liga y el grupo de la Copa donde juega); van al equipo `Veteranos`,
   una clasificación por competición. Al confirmar se sustituye solo la competición importada.
-- La web no da la jornada: se guarda el máximo de PJ de la tabla.
+- Jornada: la que dice la web ("Tras la jornada 8"); si no la da (formato antiguo, o "Aún sin partidos" en la Copa) se guarda el máximo de PJ de la tabla (0 = sin partidos todavía).
 - Los rivales sin club en "Escudos de rivales" se crean sin escudo; hay que subirlo después. Los que ya existen (por nombre
   o alias) se reutilizan.
 - Si el equipo `Veteranos` no existe, la importación da un error claro: créalo antes en Equipos.

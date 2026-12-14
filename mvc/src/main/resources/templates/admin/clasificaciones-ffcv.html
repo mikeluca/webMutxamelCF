@@ -169,10 +169,13 @@
 
 		<p class="text-muted">
 			Abre <a href="https://ligaveteranosalicante.es/scoretable/" target="_blank" rel="noopener">
-			ligaveteranosalicante.es/scoretable</a>, guárdala desde el navegador (<strong>Guardar como… → Página
-			web</strong>) y sube aquí el archivo <strong>.html</strong>. Solo se importan las clasificaciones en las
-			que aparece el Mutxamel (hoy, la Liga y la Copa grupo C) y se asignan al equipo <strong>Veteranos</strong>;
-			cada una sustituye a la que hubiera de esa competición. Antes de guardar nada verás una vista previa.
+			ligaveteranosalicante.es</a>, ve a la página de <strong>Clasificación</strong> y guárdala desde el navegador
+			(<strong>Guardar como… → Página web</strong>). La página guardada solo trae la competición que estaba activa al
+			guardar: guárdala con la pestaña <strong>Liga</strong> activa y, si quieres la Copa, guárdala otra vez con la
+			pestaña <strong>Copa</strong> activa e impórtala aparte. Sube aquí el archivo <strong>.html</strong>. Solo se
+			importan las clasificaciones en las que aparece el Mutxamel (la Liga y, en la Copa, el grupo donde juega) y se
+			asignan al equipo <strong>Veteranos</strong>; cada una sustituye a la que hubiera de esa competición. Antes de
+			guardar nada verás una vista previa.
 		</p>
 
 		<div th:if="${errorVeteranos}" class="alert alert-danger" role="alert" th:text="${errorVeteranos}"></div>
@@ -211,7 +214,9 @@
 			<div th:each="c : ${previaVeteranos.competiciones()}" class="mb-4">
 				<h4 class="h6">
 					<span th:text="${c.nombre()}"></span>
-					<span class="text-muted">· jornada <span th:text="${c.jornada()}"></span> (máximo de PJ)
+					<span class="text-muted">
+						<th:block th:if="${c.jornada() > 0}">· jornada <span th:text="${c.jornada()}"></span></th:block>
+						<th:block th:unless="${c.jornada() > 0}">· Sin partidos todavía</th:block>
 						· Mutxamel, posición <span th:text="${c.posicionNuestra()}"></span></span>
 				</h4>
 				<div class="admin-list-panel">

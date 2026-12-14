@@ -84,7 +84,7 @@ Los equipos marcados (los `equipoId` del panel). Confirma la vista previa guarda
 
 ## Clasificación de veteranos (LVCA)
 
-La clasificación de la **Liga Veteranos Ciudad de Alicante** para el equipo **Veteranos** del club. La fuente es la página
+La clasificación de la **Liga Veteranos Ciudad de Alicante** y de la **Copa** para el equipo **Veteranos** del club (la página guardada trae solo la competición activa al guardar: se guarda e importa una vez con la pestaña Liga y otra con la Copa). La fuente es la página
 https://ligaveteranosalicante.es/scoretable/ **guardada desde el navegador** ("Guardar como… → Página web", un `.html`): la
 sube siempre una persona, el servidor **nunca** descarga la página. Es el mismo flujo que las clasificaciones de la FFCV
 (vista previa guardada en el servidor, una por administrador, 30 minutos) y el panel web tiene su bloque aparte
@@ -101,7 +101,7 @@ Qué se importa:
 - Al confirmar **sustituye solo esa competición** del equipo en la temporada activa: las demás no se tocan. No hay que
   cambiar el esquema: `CLASIFICACIONES` no tiene ninguna restricción por equipo, así que un equipo puede tener varias.
 - Por fila: posición, nombre del equipo tal cual, PJ, PG, PE, PP, GF, GC y puntos; `esNuestro` en la del Mutxamel;
-  `JORNADA` = el **máximo de PJ de la tabla** (la web no da la jornada); `fechaImportacion` = ahora.
+  `JORNADA` = la de la web ("Tras la jornada 8") o, si no la da ("Aún sin partidos", formato antiguo), el **máximo de PJ de la tabla** (0 = sin partidos todavía); `fechaImportacion` = ahora.
 - Valida que cada fila tiene todos los números y que hay al menos 2 equipos. Si falta algo o el fichero no es esa página:
   `No parece la clasificación de la Liga Veteranos Ciudad de Alicante` (con el detalle si es una tabla incompleta).
 
