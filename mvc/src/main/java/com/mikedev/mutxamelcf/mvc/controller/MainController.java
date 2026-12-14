@@ -263,6 +263,21 @@ public class MainController {
 	 */
 	private void anadirEstadisticas(String nombreEquipo, Model model) {
 
+		// Un fallo del cálculo (un dato raro, la base de datos lenta...) no tumba la página: se enseña la plantilla sin
+		// la sección, como la de un equipo sin estadísticas públicas.
+		try {
+			calcularEstadisticas(nombreEquipo, model);
+		} catch (RuntimeException e) {
+			logger.error("No se pudieron calcular las estadísticas de la temporada: equipo={}", nombreEquipo, e);
+			for (String atributo : new String[] { "estadisticas", "lideresGoles", "lideresMinutos", "lideresTarjetas",
+					"jugadoresTabla", "iniciales" }) {
+				model.asMap().remove(atributo);
+			}
+		}
+	}
+
+	private void calcularEstadisticas(String nombreEquipo, Model model) {
+
 		EstadisticasTemporadaEquipoDTO estadisticas = estadisticasPublicasService.equipos().stream()
 				.filter(e -> e.nombre() != null && e.nombre().equalsIgnoreCase(nombreEquipo.trim()))
 				.map(EquipoEstadisticasPublicasDTO::equipoId)

@@ -116,6 +116,17 @@ class EstadisticasTemporadaPaginaTest {
     }
 
     @Test
+    void siElCalculoFallaLaPaginaSeMuestraIgualSinLaSeccion() throws Exception {
+        when(estadisticasPublicasService.estadisticasEquipo(21L)).thenThrow(new IllegalStateException("dato raro"));
+
+        mockMvc.perform(get("/categorias/Primer Equipo"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cuerpo Técnico")))
+                .andExpect(content().string(not(containsString("estadisticas-temporada"))))
+                .andExpect(content().string(not(containsString("Estadísticas de la temporada"))));
+    }
+
+    @Test
     void laPaginaDeUnEquipoDeLaCanteraNoTieneLaSeccion() throws Exception {
         mockMvc.perform(get("/categorias/Alevín B"))
                 .andExpect(status().isOk())
