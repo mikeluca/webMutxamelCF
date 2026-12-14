@@ -69,7 +69,9 @@ Los tres llevan `Cache-Control: public, max-age=300`. 404 si el equipo o el juga
   - `jugadores [{jugadorId, nombre, dorsal, posicion, fotoBase64, menor, invitado, convocatorias, titular, suplente,
     jugados, minutos, goles, amarillas, rojas}]`, por dorsal.
   - `minutosCompletos`.
-- `GET /api/public/jugadores/{id}/estadisticas-temporada` → `jugador` (cabecera con equipo, dorsal, posición, foto),
+- `GET /api/public/jugadores/{id}/estadisticas-temporada` → `jugador` (cabecera con equipo, dorsal, posición, foto,
+  `nombre` —el de retransmisión si lo tiene, como en la tabla y los líderes— y `nombreCompleto` —nombre y apellidos de
+  JUGADORES con los espacios normalizados, siempre, aunque tenga nombre de retransmisión—),
   `totales` y `porPartido [{partidoId, jornada, fecha, rival, esLocal, resultado, convocado, titular, jugo,
   minutosConocidos, minutoEntrada, minutoSalida, minutos, goles, amarillas, roja}]` con todos los partidos que cuentan
   (también aquellos en los que no fue convocado). 404 si nunca ha estado en la alineación de un equipo con estadísticas

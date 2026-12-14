@@ -307,6 +307,7 @@ public class EstadisticasPublicasServiceImpl implements EstadisticasPublicasServ
             boolean menor = esMenor(dato, hoy, equipo.getId());
             boolean invitado = dato == null || !equipo.getId().equals(dato.equipoId());
             String nombre = ficha.jugador().nombreEnDirecto();
+            String nombreCompleto = ficha.jugador().nombreCompleto().replaceAll("\\s+", " ").trim();
             Integer dorsal = dato != null ? dato.dorsal() : ficha.jugador().dorsal();
             String posicion = dato == null ? null : dato.posicion();
             String foto = menor ? null : ImageUtils.convertirAMiniaturaBase64(ficha.foto());
@@ -372,8 +373,8 @@ public class EstadisticasPublicasServiceImpl implements EstadisticasPublicasServ
             // Un menor sale en la tabla del equipo (con su nombre, como en la ficha del partido) pero no tiene ficha.
             if (!menor) {
                 fichasJugadores.put(jugadorId, new EstadisticasTemporadaJugadorDTO(
-                        new Cabecera(jugadorId, nombre, dorsal, posicion, equipo.getId(), equipo.getNombre(), foto,
-                                invitado),
+                        new Cabecera(jugadorId, nombre, nombreCompleto, dorsal, posicion, equipo.getId(),
+                                equipo.getNombre(), foto, invitado),
                         new Totales(convocatorias, titular, convocatorias - titular, jugados, minutos, goles,
                                 amarillas, rojas, completos),
                         List.copyOf(porPartido)));

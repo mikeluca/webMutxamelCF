@@ -63,7 +63,7 @@ class PublicEstadisticasControllerTest {
     @Test
     void devuelveLaFichaDelJugadorConCachePublica() {
         EstadisticasTemporadaJugadorDTO dto = new EstadisticasTemporadaJugadorDTO(
-                new EstadisticasTemporadaJugadorDTO.Cabecera(1L, "Aguiar", 9, "Delantero", 21L, "Primer Equipo", null,
+                new EstadisticasTemporadaJugadorDTO.Cabecera(1L, "Aguiar", "Antonio Aguiar", 9, "Delantero", 21L, "Primer Equipo", null,
                         false),
                 new EstadisticasTemporadaJugadorDTO.Totales(1, 1, 0, 1, 90, 2, 0, 0, true), List.of());
         when(servicio.estadisticasJugador(1L)).thenReturn(dto);

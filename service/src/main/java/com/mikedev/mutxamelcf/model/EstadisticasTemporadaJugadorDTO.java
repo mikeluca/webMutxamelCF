@@ -6,8 +6,12 @@ import java.util.List;
 /** Ficha pública de un jugador mayor de edad con estadísticas de la temporada (docs/estadisticas-publicas.md). */
 public record EstadisticasTemporadaJugadorDTO(Cabecera jugador, Totales totales, List<PorPartido> porPartido) {
 
-    public record Cabecera(Long jugadorId, String nombre, Integer dorsal, String posicion, Long equipoId,
-            String equipo, String fotoBase64, boolean invitado) {
+    /**
+     * nombre: el de retransmisión si lo tiene (el de la tabla y los líderes). nombreCompleto: nombre y apellidos de
+     * JUGADORES con los espacios normalizados, siempre.
+     */
+    public record Cabecera(Long jugadorId, String nombre, String nombreCompleto, Integer dorsal, String posicion,
+            Long equipoId, String equipo, String fotoBase64, boolean invitado) {
     }
 
     /** minutosCompletos: false si algún partido en que fue convocado no tiene minutos fiables. */

@@ -435,7 +435,8 @@ class EstadisticasPublicasServiceImplH2Test {
         service.vaciarCache();
         EstadisticasTemporadaJugadorDTO ficha = service.estadisticasJugador(A);
 
-        assertThat(ficha.jugador().nombre()).isEqualTo("Aguiar");
+        assertThat(ficha.jugador().nombre()).isEqualTo("Aguiar"); // nombre de retransmisión
+        assertThat(ficha.jugador().nombreCompleto()).isEqualTo("Antonio Aguiar");
         assertThat(ficha.jugador().dorsal()).isEqualTo(9);
         assertThat(ficha.jugador().posicion()).isEqualTo("Delantero");
         assertThat(ficha.jugador().equipo()).isEqualTo("Primer Equipo");
