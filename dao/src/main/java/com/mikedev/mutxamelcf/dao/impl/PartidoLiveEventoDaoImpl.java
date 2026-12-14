@@ -102,6 +102,19 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 	}
 
 	@Override
+	public List<PartidoLiveEvento> obtenerNoAnuladosDePartidos(java.util.Collection<Long> partidoIds) {
+
+		if (partidoIds == null || partidoIds.isEmpty()) {
+			return List.of();
+		}
+
+		String marcadores = partidoIds.stream().map(id -> "?").collect(java.util.stream.Collectors.joining(", "));
+
+		return jdbcTemplate.query("SELECT " + CAMPOS + " FROM PARTIDO_LIVE_EVENTOS WHERE PARTIDO_ID IN (" + marcadores
+				+ ") AND ANULADO = 0 ORDER BY PARTIDO_ID, FECHA, ID", ROW_MAPPER, partidoIds.toArray());
+	}
+
+	@Override
 	public int anular(Long id, LocalDateTime fechaAnulacion) {
 
 		return jdbcTemplate.update(

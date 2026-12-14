@@ -19,6 +19,12 @@ public interface PartidoLiveEventoDao {
     /** Eventos no anulados del partido, del más antiguo al más reciente (empates por ID). */
     List<PartidoLiveEvento> obtenerNoAnuladosPorPartido(Long partidoId);
 
+    /**
+     * Eventos no anulados de varios partidos a la vez (una sola consulta), por partido y, dentro de cada uno, del más
+     * antiguo al más reciente (FECHA, ID). Para las estadísticas públicas.
+     */
+    List<PartidoLiveEvento> obtenerNoAnuladosDePartidos(java.util.Collection<Long> partidoIds);
+
     /** Marca el evento como anulado; devuelve las filas modificadas (0 si ya lo estaba). */
     int anular(Long id, LocalDateTime fechaAnulacion);
 
