@@ -2,7 +2,7 @@
 
 Una comunicación a equipos o a categorías puede llevar de 0 a 3 imágenes. Las privadas (chat) **no** admiten imágenes.
 
-SQL: `sql/2026-12-16_comunicacion_imagenes.sql` (tabla `COMUNICACION_IMAGENES`, con `ON DELETE CASCADE` desde
+SQL: `sql/2026-12-16_comunicacion_imagenes.sql` (tabla `COMUNICACION_IMAGENES`, con permisos y sinónimo, y `ON DELETE CASCADE` desde
 `COMUNICACIONES`). Ejecutarlo en DEV y en PRO **antes** de desplegar.
 
 ## Crear con imágenes
