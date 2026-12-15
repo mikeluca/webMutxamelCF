@@ -89,8 +89,9 @@
 			posiciones destacadas como campeones de Primera Regional en varias temporadas y consiguiendo en 1992 el
 			primer puesto en Preferente, lo que refleja su capacidad de superación y resiliencia. En los últimos años,
 			el club ha competido principalmente en Primera FFCV, logrando clasificaciones importantes,
-			incluyendo la segunda posición y el ascenso despues de una eliminatoria en la temporada 2025, mostrando su
-			ambición por consolidarse en categorías superiores.
+			incluyendo la segunda posición y el ascenso a la Lliga Comunitat después de una eliminatoria en la temporada 2025.
+			Tras una temporada en la Lliga Comunitat, en la que terminó en 15.ª posición, el club compite de nuevo en
+			Primera FFCV con la ambición de volver a subir.
 		</p>
 		<p class="text-center mb-5" th:text="#{estadisticas.posiciones.parrafo3}">
 			Este historial de resultados no solo evidencia el compromiso del Mutxamel C.F. con el deporte local, sino
@@ -101,9 +102,14 @@
 		<div class="timeline-container mt-5">
 			<!-- Tarjetas por cada año -->
 			<div class="timeline-card">
+				<h6>2027</h6>
+				<p th:text="#{categoria.primeraFfcv}">Primera FFCV</p>
+				<p><strong th:text="#{categoria.enCurso}">En curso</strong></p>
+			</div>
+			<div class="timeline-card descenso">
 				<h6>2026</h6>
 				<p th:text="#{categoria.ligaComunitat}">Lliga Comunitat</p>
-				<p><strong th:text="#{categoria.enCurso}">En curso</strong></p>
+				<p th:text="#{posicion.15}">15º</p>
 			</div>
 			<div class="timeline-card ascenso">
 				<h6>2025</h6>
@@ -451,6 +457,16 @@
 						<td>94</td>
 					</tr>
 					<tr>
+						<td><strong th:text="#{categoria.ligaComunitat}">Lliga Comunitat</strong></td>
+						<td>30</td>
+						<td>6</td>
+						<td>16</td>
+						<td>8</td>
+						<td>29</td>
+						<td>47</td>
+						<td>26</td>
+					</tr>
+					<tr>
 						<td><strong th:text="#{categoria.tercera}">Tercera</strong></td>
 						<td>192</td>
 						<td>49</td>
@@ -462,13 +478,13 @@
 					</tr>
 					<tr class="table-primary fw-bold">
 						<td th:text="#{estadisticas.tabla.total}">Total</td>
-						<td>1738</td>
-						<td>703</td>
-						<td>631</td>
-						<td>404</td>
-						<td>2664</td>
-						<td>2326</td>
-						<td>2050</td>
+						<td>1768</td>
+						<td>709</td>
+						<td>647</td>
+						<td>412</td>
+						<td>2693</td>
+						<td>2373</td>
+						<td>2076</td>
 					</tr>
 				</tbody>
 			</table>
@@ -659,6 +675,7 @@
 			primeraRegional: /*[[#{categoria.primeraRegional}]]*/ 'Primera Regional',
 			preferente: /*[[#{categoria.preferente}]]*/ 'Preferente',
 			primeraFfcv: /*[[#{categoria.primeraFfcv}]]*/ 'Primera FFCV',
+			ligaComunitat: /*[[#{categoria.ligaComunitat}]]*/ 'Lliga Comunitat',
 			tercera: /*[[#{categoria.tercera}]]*/ 'Tercera',
 			victorias: /*[[#{estadisticas.tabla.victorias}]]*/ 'Victorias',
 			derrotas: /*[[#{estadisticas.tabla.derrotas}]]*/ 'Derrotas',
@@ -670,29 +687,29 @@
 		new Chart(ctx, {
 			type: 'bar', // Puedes cambiarlo a 'radar' o 'line' para otros estilos
 			data: {
-				labels: [i18nEstadisticas.segundaRegional, i18nEstadisticas.primeraRegional, i18nEstadisticas.preferente, i18nEstadisticas.primeraFfcv, i18nEstadisticas.tercera],
+				labels: [i18nEstadisticas.segundaRegional, i18nEstadisticas.primeraRegional, i18nEstadisticas.preferente, i18nEstadisticas.primeraFfcv, i18nEstadisticas.ligaComunitat, i18nEstadisticas.tercera],
 				datasets: [
 					{
 						label: i18nEstadisticas.victorias,
-						data: [32, 375, 221, 26, 49],
+						data: [32, 375, 221, 26, 6, 49],
 						backgroundColor: 'rgba(13, 110, 253, 0.7)',
 						borderRadius: 6
 					},
 					{
 						label: i18nEstadisticas.derrotas,
-						data: [15, 227, 283, 18, 88],
+						data: [15, 227, 283, 18, 16, 88],
 						backgroundColor: 'rgba(220, 53, 69, 0.7)',
 						borderRadius: 6
 					},
 					{
 						label: i18nEstadisticas.empates,
-						data: [7, 154, 172, 16, 55],
+						data: [7, 154, 172, 16, 8, 55],
 						backgroundColor: 'rgba(255, 193, 7, 0.7)',
 						borderRadius: 6
 					},
 					{
 						label: i18nEstadisticas.puntosTotales,
-						data: [71, 1017, 702, 94, 166],
+						data: [71, 1017, 702, 94, 26, 166],
 						backgroundColor: 'rgba(40, 167, 69, 0.7)',
 						borderRadius: 6
 					}

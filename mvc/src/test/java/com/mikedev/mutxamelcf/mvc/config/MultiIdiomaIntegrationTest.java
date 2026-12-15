@@ -129,4 +129,26 @@ class MultiIdiomaIntegrationTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("English")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Català"))));
     }
+
+    @Test
+    void estadisticasPalmaresMuestraLaTemporada2026Y2027YElHistoricoConLligaComunitat() throws Exception {
+        String html = mockMvc.perform(get("/estadisticasPalmares"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // Tarjetas: la 2027 en curso va la primera y la 2026 es de descenso (15.º)
+        int i2027 = html.indexOf("<h6>2027</h6>");
+        int i2026 = html.indexOf("<h6>2026</h6>");
+        org.assertj.core.api.Assertions.assertThat(i2027).isPositive().isLessThan(i2026);
+        org.assertj.core.api.Assertions.assertThat(html.lastIndexOf("class=\"timeline-card", i2026))
+                .isEqualTo(html.lastIndexOf("class=\"timeline-card descenso\"", i2026));
+        org.assertj.core.api.Assertions.assertThat(html).contains("En curso").contains("15º");
+
+        // Tabla: fila de Lliga Comunitat y Total nuevo; gráfico con 6 categorías
+        org.assertj.core.api.Assertions.assertThat(html.replaceAll("\\s+", ""))
+                .contains("<td>30</td><td>6</td><td>16</td><td>8</td><td>29</td><td>47</td><td>26</td>")
+                .contains("<td>1768</td><td>709</td><td>647</td><td>412</td><td>2693</td><td>2373</td><td>2076</td>")
+                .contains("[32,375,221,26,6,49]")
+                .contains("[71,1017,702,94,26,166]");
+    }
 }
