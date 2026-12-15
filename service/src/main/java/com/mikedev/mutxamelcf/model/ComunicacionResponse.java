@@ -1,6 +1,8 @@
 package com.mikedev.mutxamelcf.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Fila del listado de comunicaciones para la app móvil. Representa
@@ -26,6 +28,9 @@ public class ComunicacionResponse {
     private String contraparteNombre;
     private String contraparteRol;
     private int noLeidos;
+
+    /** Las imágenes (hasta 3) del aviso; vacía si no tiene. Se piden aparte por su id. */
+    private List<ComunicacionImagenInfo> imagenes = new ArrayList<>();
 
     public ComunicacionResponse() {
     }
@@ -140,5 +145,13 @@ public class ComunicacionResponse {
 
     public void setNoLeidos(int noLeidos) {
         this.noLeidos = noLeidos;
+    }
+
+    public List<ComunicacionImagenInfo> getImagenes() {
+        return imagenes;
+    }
+
+    public void setImagenes(List<ComunicacionImagenInfo> imagenes) {
+        this.imagenes = imagenes == null ? new ArrayList<>() : imagenes;
     }
 }

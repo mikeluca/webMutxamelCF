@@ -1,8 +1,12 @@
 package com.mikedev.mutxamelcf.dao;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import com.mikedev.mutxamelcf.model.Comunicacion;
+import com.mikedev.mutxamelcf.model.ComunicacionImagen;
+import com.mikedev.mutxamelcf.model.ComunicacionImagenInfo;
 import com.mikedev.mutxamelcf.model.DestinatarioComunicacion;
 
 public interface ComunicacionDao {
@@ -99,5 +103,17 @@ public interface ComunicacionDao {
          */
         List<Comunicacion> obtenerPrivadasDeUsuario(
                         Long usuarioId);
+
+        /** Guarda una imagen (ya procesada) de la comunicación y devuelve su id. */
+        Long guardarImagen(Long comunicacionId, int orden, byte[] imagen, String tipoMime, int ancho, int alto);
+
+        /** Las imágenes de la comunicación, por orden, sin los bytes. */
+        List<ComunicacionImagenInfo> obtenerImagenes(Long comunicacionId);
+
+        /** Las imágenes de varias comunicaciones de una vez (sin los bytes); las que no tienen no salen en el mapa. */
+        Map<Long, List<ComunicacionImagenInfo>> obtenerImagenes(Collection<Long> comunicacionIds);
+
+        /** La imagen con sus bytes, o null si no existe o no es de esa comunicación. */
+        ComunicacionImagen obtenerImagen(Long comunicacionId, Long imagenId);
 
 }

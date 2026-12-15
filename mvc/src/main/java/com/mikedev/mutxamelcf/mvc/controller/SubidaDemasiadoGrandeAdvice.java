@@ -10,7 +10,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * Un archivo mayor que el límite de subida (6 MB) falla antes de llegar al controlador. En "Fondos de carteles" se vuelve
+ * Un archivo mayor que el límite de subida (8 MB) falla antes de llegar al controlador. En "Fondos de carteles" se vuelve
  * a la pantalla con un mensaje claro; en el resto, el 413 de siempre.
  */
 @ControllerAdvice

@@ -1,19 +1,28 @@
 package com.mikedev.mutxamelcf.dao.impl;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import com.mikedev.mutxamelcf.dao.ComunicacionDao;
 import com.mikedev.mutxamelcf.dao.RolAppDao;
 import com.mikedev.mutxamelcf.model.Comunicacion;
+import com.mikedev.mutxamelcf.model.ComunicacionImagen;
+import com.mikedev.mutxamelcf.model.ComunicacionImagenInfo;
 import com.mikedev.mutxamelcf.model.DestinatarioComunicacion;
 import com.mikedev.mutxamelcf.model.RolApp;
 
@@ -1222,6 +1231,93 @@ public class ComunicacionDaoImpl implements ComunicacionDao {
                 usuarioId,
                 usuarioId,
                 usuarioId);
+    }
+
+    @Override
+    public Long guardarImagen(Long comunicacionId, int orden, byte[] imagen, String tipoMime, int ancho, int alto) {
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO COMUNICACION_IMAGENES
+                        (COMUNICACION_ID, ORDEN, IMAGEN, TIPO_MIME, ANCHO, ALTO, TAMANO_BYTES)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, new String[] { "ID" });
+            ps.setLong(1, comunicacionId);
+            ps.setInt(2, orden);
+            ps.setBytes(3, imagen);
+            ps.setString(4, tipoMime);
+            ps.setInt(5, ancho);
+            ps.setInt(6, alto);
+            ps.setInt(7, imagen.length);
+            return ps;
+        }, keyHolder);
+
+        Number id = keyHolder.getKey();
+
+        return id == null ? null : id.longValue();
+    }
+
+    private static final RowMapper<ComunicacionImagenInfo> IMAGEN_INFO_ROW_MAPPER = (rs, n) -> new ComunicacionImagenInfo(
+            rs.getLong("ID"), rs.getInt("ORDEN"), rs.getInt("ANCHO"), rs.getInt("ALTO"));
+
+    @Override
+    public List<ComunicacionImagenInfo> obtenerImagenes(Long comunicacionId) {
+
+        return jdbcTemplate.query("""
+                SELECT ID, ORDEN, ANCHO, ALTO
+                FROM COMUNICACION_IMAGENES
+                WHERE COMUNICACION_ID = ?
+                ORDER BY ORDEN
+                """, IMAGEN_INFO_ROW_MAPPER, comunicacionId);
+    }
+
+    /** Oracle admite como mucho 1000 elementos en un IN. */
+    private static final int MAXIMO_IN = 500;
+
+    @Override
+    public Map<Long, List<ComunicacionImagenInfo>> obtenerImagenes(Collection<Long> comunicacionIds) {
+
+        Map<Long, List<ComunicacionImagenInfo>> resultado = new HashMap<>();
+
+        if (comunicacionIds == null || comunicacionIds.isEmpty()) {
+            return resultado;
+        }
+
+        List<Long> ids = comunicacionIds.stream().filter(Objects::nonNull).distinct().toList();
+
+        for (int desde = 0; desde < ids.size(); desde += MAXIMO_IN) {
+
+            List<Long> trozo = ids.subList(desde, Math.min(ids.size(), desde + MAXIMO_IN));
+
+            String marcas = String.join(",", Collections.nCopies(trozo.size(), "?"));
+
+            jdbcTemplate.query("""
+                    SELECT COMUNICACION_ID, ID, ORDEN, ANCHO, ALTO
+                    FROM COMUNICACION_IMAGENES
+                    WHERE COMUNICACION_ID IN (""" + marcas + ") ORDER BY COMUNICACION_ID, ORDEN", rs -> {
+                resultado.computeIfAbsent(rs.getLong("COMUNICACION_ID"), k -> new ArrayList<>())
+                        .add(new ComunicacionImagenInfo(rs.getLong("ID"), rs.getInt("ORDEN"), rs.getInt("ANCHO"),
+                                rs.getInt("ALTO")));
+            }, trozo.toArray());
+        }
+
+        return resultado;
+    }
+
+    @Override
+    public ComunicacionImagen obtenerImagen(Long comunicacionId, Long imagenId) {
+
+        List<ComunicacionImagen> imagenes = jdbcTemplate.query("""
+                SELECT ID, COMUNICACION_ID, ORDEN, IMAGEN, TIPO_MIME, ANCHO, ALTO, TAMANO_BYTES
+                FROM COMUNICACION_IMAGENES
+                WHERE ID = ? AND COMUNICACION_ID = ?
+                """, (rs, n) -> new ComunicacionImagen(rs.getLong("ID"), rs.getLong("COMUNICACION_ID"),
+                rs.getInt("ORDEN"), rs.getBytes("IMAGEN"), rs.getString("TIPO_MIME"), rs.getInt("ANCHO"),
+                rs.getInt("ALTO"), rs.getInt("TAMANO_BYTES")), imagenId, comunicacionId);
+
+        return imagenes.isEmpty() ? null : imagenes.get(0);
     }
 
 }

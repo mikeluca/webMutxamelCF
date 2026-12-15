@@ -38,6 +38,8 @@ class PurgaComunicacionesDaoH2Test {
         jdbc.execute("CREATE TABLE COMUNICACION_USUARIO (COMUNICACION_ID NUMBER, USUARIO_APP_ID NUMBER,"
                 + " FOREIGN KEY (COMUNICACION_ID) REFERENCES COMUNICACIONES(ID))");
         EsquemaH2.crear(jdbc);
+        // Con ON DELETE CASCADE hacia COMUNICACIONES: la purga no los borra a mano
+        EsquemaH2.crearComunicacionImagenes(jdbc);
 
         dao = new PurgaComunicacionesDaoImpl(jdbc);
     }
@@ -103,6 +105,27 @@ class PurgaComunicacionesDaoH2Test {
         assertThat(filas("COMUNICACION_EQUIPO")).isEqualTo(2);
         assertThat(filas("COMUNICACION_CATEGORIA")).isEqualTo(2);
         assertThat(filas("COMUNICACION_USUARIO")).isEqualTo(2);
+    }
+
+    private void imagenes(long comunicacionId, int cuantas) {
+        for (int orden = 1; orden <= cuantas; orden++) {
+            jdbc.update("INSERT INTO COMUNICACION_IMAGENES (COMUNICACION_ID, ORDEN, IMAGEN, ANCHO, ALTO, TAMANO_BYTES)"
+                    + " VALUES (?, ?, ?, 10, 10, 3)", comunicacionId, orden, new byte[] { 1, 2, 3 });
+        }
+    }
+
+    @Test
+    void laPurgaNoFallaConImagenesYSeLlevaLasDeLasComunicacionesAntiguas() {
+        comunicacion(1, "2025-01-10 10:00:00");
+        comunicacion(2, "2026-09-01 10:00:00");
+        imagenes(1, 3);
+        imagenes(2, 2);
+
+        var borradas = dao.purgarAnterioresA(Timestamp.valueOf("2026-07-01 00:00:00"));
+
+        assertThat(borradas).containsEntry("COMUNICACIONES", 1);
+        assertThat(jdbc.queryForList("SELECT COMUNICACION_ID FROM COMUNICACION_IMAGENES", Long.class))
+                .containsExactly(2L, 2L);
     }
 
     @Test

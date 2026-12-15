@@ -45,6 +45,14 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/periodos_festivos.sql");
     }
 
+    /**
+     * COMUNICACION_IMAGENES (sql/2026-12-16_comunicacion_imagenes.sql), con su clave ajena ON DELETE CASCADE hacia
+     * COMUNICACIONES: esa tabla tiene que existir ya (cada test define la suya), así que va aparte de {@link #crear}.
+     */
+    public static void crearComunicacionImagenes(JdbcTemplate jdbc) {
+        ejecutar(jdbc, "/h2/comunicacion_imagenes.sql");
+    }
+
     public static void crear(JdbcTemplate jdbc) {
         ejecutar(jdbc, "/h2/esquema_aplicado.sql");
         ejecutar(jdbc, "/h2/ajustes_post_revision.sql");

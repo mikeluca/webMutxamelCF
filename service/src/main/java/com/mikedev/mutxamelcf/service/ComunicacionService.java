@@ -3,6 +3,7 @@ package com.mikedev.mutxamelcf.service;
 import java.util.List;
 
 import com.mikedev.mutxamelcf.model.Comunicacion;
+import com.mikedev.mutxamelcf.model.ComunicacionImagen;
 import com.mikedev.mutxamelcf.model.ComunicacionResponse;
 import com.mikedev.mutxamelcf.model.DestinatarioComunicacionResponse;
 import com.mikedev.mutxamelcf.model.MensajeConversacionResponse;
@@ -15,6 +16,39 @@ public interface ComunicacionService {
                         List<Long> equipoIds,
                         List<String> categorias,
                         List<Long> destinatariosIds,
+                        Long usuarioId);
+
+        /** Máximo de imágenes de una comunicación. */
+        int MAX_IMAGENES = 3;
+
+        /** Tamaño máximo de cada imagen subida, antes de procesarla. */
+        int MAX_BYTES_IMAGEN = 8 * 1024 * 1024;
+
+        /**
+         * Igual que {@link #crear(Comunicacion, List, List, List, Long)} con imágenes (JPEG, PNG... tal como las sube
+         * el usuario), solo en comunicaciones a equipos o a categorías. Las imágenes se validan, se procesan (sin
+         * metadatos, orientación EXIF aplicada, 1600 px de lado mayor, JPEG) y se guardan en la misma transacción que
+         * la comunicación; si falla cualquiera, no se guarda nada ni se envía ningún push. Con imágenes el texto puede
+         * ir vacío.
+         *
+         * @throws IllegalArgumentException si hay más de {@value #MAX_IMAGENES}, alguna pesa más de 8 MB o no es una
+         *                                  imagen, o la comunicación es privada
+         */
+        Comunicacion crear(
+                        Comunicacion comunicacion,
+                        List<Long> equipoIds,
+                        List<String> categorias,
+                        List<Long> destinatariosIds,
+                        Long usuarioId,
+                        List<byte[]> imagenes);
+
+        /**
+         * La imagen de una comunicación, con sus bytes, si {@code usuarioId} puede ver la comunicación (la misma regla
+         * que {@link #obtenerPorId}); {@code null} si no existe o no puede verla (para no revelar que existe).
+         */
+        ComunicacionImagen obtenerImagen(
+                        Long comunicacionId,
+                        Long imagenId,
                         Long usuarioId);
 
         Comunicacion obtenerPorId(

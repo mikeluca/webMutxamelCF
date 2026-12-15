@@ -20,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mikedev.mutxamelcf.dao.ComunicacionDao;
 import com.mikedev.mutxamelcf.dao.UsuarioAppVinculoDao;
 import com.mikedev.mutxamelcf.model.Comunicacion;
+import com.mikedev.mutxamelcf.model.ComunicacionImagen;
+import com.mikedev.mutxamelcf.model.ComunicacionImagenInfo;
 import com.mikedev.mutxamelcf.model.ComunicacionResponse;
 import com.mikedev.mutxamelcf.model.DestinatarioComunicacion;
 import com.mikedev.mutxamelcf.model.DestinatarioComunicacionResponse;
+import com.mikedev.mutxamelcf.model.IdiomaApp;
 import com.mikedev.mutxamelcf.model.MensajeConversacionResponse;
 import com.mikedev.mutxamelcf.model.NotificacionAppResponse;
 import com.mikedev.mutxamelcf.model.OpcionesPushComunicacion;
@@ -31,10 +34,17 @@ import com.mikedev.mutxamelcf.model.VinculoUsuarioApp;
 import com.mikedev.mutxamelcf.service.ComunicacionService;
 import com.mikedev.mutxamelcf.service.NotificacionAppService;
 import com.mikedev.mutxamelcf.service.UsuarioAppService;
+import com.mikedev.mutxamelcf.util.ImageUtils;
 
 @Service
 public class ComunicacionServiceImpl
                 implements ComunicacionService {
+
+        /**
+         * Lo que se guarda como contenido de una comunicación con imágenes
+         * y sin texto (Oracle trata '' como NULL).
+         */
+        static final String TEXTO_VACIO_CON_IMAGENES = " ";
 
         private final ComunicacionDao comunicacionDao;
 
@@ -69,13 +79,42 @@ public class ComunicacionServiceImpl
                         List<Long> destinatariosIds,
                         Long usuarioId) {
 
-                validarDatosBasicos(comunicacion);
+                return crear(
+                                comunicacion,
+                                equipoIds,
+                                categorias,
+                                destinatariosIds,
+                                usuarioId,
+                                List.of());
+        }
+
+        @Override
+        @Transactional
+        public Comunicacion crear(
+                        Comunicacion comunicacion,
+                        List<Long> equipoIds,
+                        List<String> categorias,
+                        List<Long> destinatariosIds,
+                        Long usuarioId,
+                        List<byte[]> imagenes) {
+
+                List<byte[]> originales = imagenes == null ? List.of() : imagenes;
+
+                validarImagenesSubidas(originales);
+
+                validarDatosBasicos(comunicacion, !originales.isEmpty());
 
                 List<Long> equipos = normalizarEquipos(equipoIds);
 
                 List<String> categoriasNormalizadas = normalizarCategorias(categorias);
 
                 List<Long> destinatarios = normalizarDestinatarios(destinatariosIds);
+
+                if (!destinatarios.isEmpty() && !originales.isEmpty()) {
+
+                        throw new IllegalArgumentException(
+                                        "Los mensajes privados no admiten imágenes");
+                }
 
                 validarDestinatariosDirectos(
                                 usuarioId,
@@ -189,6 +228,15 @@ public class ComunicacionServiceImpl
                 comunicacion.setActiva(1);
 
                 /*
+                 * Las imágenes se procesan tras comprobar los permisos (no
+                 * gastamos CPU en quien no puede publicar) y antes de
+                 * escribir nada en la base de datos.
+                 */
+                List<ImageUtils.ImagenProcesada> procesadas = originales.stream()
+                                .map(ImageUtils::procesarImagenDeComunicacion)
+                                .toList();
+
+                /*
                  * Guardamos la comunicación principal.
                  */
                 Long comunicacionId = comunicacionDao.guardar(comunicacion);
@@ -222,6 +270,33 @@ public class ComunicacionServiceImpl
                 comunicacion.setId(comunicacionId);
 
                 /*
+                 * Las imágenes, en la misma transacción: si falla una, se
+                 * deshace todo y no se envía ningún push.
+                 */
+                List<ComunicacionImagenInfo> guardadas = new ArrayList<>();
+
+                for (int i = 0; i < procesadas.size(); i++) {
+
+                        ImageUtils.ImagenProcesada imagen = procesadas.get(i);
+
+                        Long imagenId = comunicacionDao.guardarImagen(
+                                        comunicacionId,
+                                        i + 1,
+                                        imagen.jpeg(),
+                                        "image/jpeg",
+                                        imagen.ancho(),
+                                        imagen.alto());
+
+                        guardadas.add(new ComunicacionImagenInfo(
+                                        imagenId,
+                                        i + 1,
+                                        imagen.ancho(),
+                                        imagen.alto()));
+                }
+
+                comunicacion.setImagenes(guardadas);
+
+                /*
                  * Un mensaje privado no tiene título propio, pero la
                  * notificación push del sistema operativo necesita
                  * algo que mostrar: usamos el nombre de quien escribe.
@@ -238,9 +313,63 @@ public class ComunicacionServiceImpl
                                 categoriasNormalizadas,
                                 destinatarios,
                                 esPrivada ? usuarioId : null,
-                                usuarioId);
+                                usuarioId,
+                                guardadas.size());
 
                 return comunicacion;
+        }
+
+        /**
+         * Comprueba, sin decodificar nada, cuántas imágenes llegan y lo que
+         * pesa cada una.
+         */
+        private void validarImagenesSubidas(List<byte[]> imagenes) {
+
+                if (imagenes.size() > MAX_IMAGENES) {
+
+                        throw new IllegalArgumentException(
+                                        "Una comunicación admite como máximo "
+                                                        + MAX_IMAGENES
+                                                        + " imágenes");
+                }
+
+                for (byte[] imagen : imagenes) {
+
+                        if (imagen == null || imagen.length == 0) {
+
+                                throw new IllegalArgumentException(
+                                                "Una de las imágenes está vacía");
+                        }
+
+                        if (imagen.length > MAX_BYTES_IMAGEN) {
+
+                                throw new IllegalArgumentException(
+                                                "Cada imagen puede pesar como máximo "
+                                                                + (MAX_BYTES_IMAGEN / (1024 * 1024))
+                                                                + " MB");
+                        }
+                }
+        }
+
+        @Override
+        public ComunicacionImagen obtenerImagen(
+                        Long comunicacionId,
+                        Long imagenId,
+                        Long usuarioId) {
+
+                if (comunicacionId == null || imagenId == null || usuarioId == null) {
+                        return null;
+                }
+
+                try {
+                        // Misma regla que GET /{id}: lanza si no existe o no puede verla
+                        obtenerPorIdSinImagenes(comunicacionId, usuarioId);
+
+                } catch (SecurityException | IllegalArgumentException e) {
+                        return null;
+                }
+
+                return comunicacionDao.obtenerImagen(comunicacionId, imagenId);
         }
 
         private String nombreParaNotificacion(Long usuarioId) {
@@ -281,6 +410,17 @@ public class ComunicacionServiceImpl
 
         @Override
         public Comunicacion obtenerPorId(
+                        Long id,
+                        Long usuarioId) {
+
+                Comunicacion comunicacion = obtenerPorIdSinImagenes(id, usuarioId);
+
+                comunicacion.setImagenes(comunicacionDao.obtenerImagenes(comunicacion.getId()));
+
+                return comunicacion;
+        }
+
+        private Comunicacion obtenerPorIdSinImagenes(
                         Long id,
                         Long usuarioId) {
 
@@ -627,9 +767,36 @@ public class ComunicacionServiceImpl
         private void validarDatosBasicos(
                         Comunicacion comunicacion) {
 
+                validarDatosBasicos(comunicacion, false);
+        }
+
+        /**
+         * Con {@code conImagenes} el texto puede ir vacío: se guarda como
+         * un espacio, porque Oracle trata '' como NULL y CONTENIDO puede ser
+         * obligatoria.
+         */
+        private void validarDatosBasicos(
+                        Comunicacion comunicacion,
+                        boolean conImagenes) {
+
                 if (comunicacion == null) {
                         throw new IllegalArgumentException(
                                         "La comunicación es obligatoria");
+                }
+
+                boolean sinTexto = comunicacion.getContenido() == null
+                                || comunicacion.getContenido().isBlank();
+
+                if (conImagenes && sinTexto) {
+
+                        comunicacion.setContenido(TEXTO_VACIO_CON_IMAGENES);
+
+                        if (comunicacion.getTitulo() != null) {
+                                comunicacion.setTitulo(
+                                                comunicacion.getTitulo().trim());
+                        }
+
+                        return;
                 }
 
                 if (comunicacion.getContenido() == null
@@ -888,7 +1055,8 @@ public class ComunicacionServiceImpl
                         List<String> categorias,
                         List<Long> destinatariosDirectos,
                         Long autorIdParaChatPrivado,
-                        Long usuarioAutorId) {
+                        Long usuarioAutorId,
+                        int numImagenes) {
 
                 Set<Long> usuariosDestinatarios = new HashSet<>();
 
@@ -934,6 +1102,16 @@ public class ComunicacionServiceImpl
                  */
                 Set<Long> usuariosParaPush = new HashSet<>();
 
+                /*
+                 * Con imágenes y un texto vacío o muy corto, la notificación
+                 * dice "📷 Imagen" / "📷 3 imágenes" en el idioma de cada
+                 * destinatario; con texto, el texto de siempre.
+                 */
+                boolean textoDeImagenes = numImagenes > 0
+                                && TextosImagenesComunicacion.esMuyCorto(contenido);
+
+                Map<String, Set<Long>> usuariosPorIdioma = new LinkedHashMap<>();
+
                 for (Long usuarioId : usuariosDestinatarios) {
 
                         /*
@@ -951,14 +1129,26 @@ public class ComunicacionServiceImpl
                                 continue;
                         }
 
+                        String idioma = textoDeImagenes
+                                        ? IdiomaApp.normalizar(
+                                                        usuarioAppService.obtenerIdioma(
+                                                                        usuarioId.intValue()))
+                                        : null;
+
                         notificacionAppService.crear(
                                         usuarioId,
                                         "COMUNICACION",
                                         titulo,
-                                        contenido,
+                                        textoDeImagenes
+                                                        ? TextosImagenesComunicacion.texto(idioma, numImagenes)
+                                                        : contenido,
                                         comunicacionId);
 
                         usuariosParaPush.add(usuarioId);
+
+                        usuariosPorIdioma
+                                        .computeIfAbsent(idioma, k -> new HashSet<>())
+                                        .add(usuarioId);
                 }
 
                 /*
@@ -969,7 +1159,7 @@ public class ComunicacionServiceImpl
                  * una comunicación que acabe deshaciéndose por un fallo
                  * posterior.
                  */
-                if (!usuariosParaPush.isEmpty()) {
+                if (!textoDeImagenes && !usuariosParaPush.isEmpty()) {
                         eventPublisher.publishEvent(
                                         new ComunicacionPushEvent(
                                                         comunicacionId,
@@ -977,6 +1167,24 @@ public class ComunicacionServiceImpl
                                                         contenido,
                                                         usuariosParaPush,
                                                         autorIdParaChatPrivado));
+                }
+
+                /*
+                 * Con el texto de las imágenes, un evento por idioma: cada
+                 * grupo recibe el texto en el suyo.
+                 */
+                if (textoDeImagenes) {
+
+                        usuariosPorIdioma.forEach((idioma, usuarios) -> eventPublisher.publishEvent(
+                                        new ComunicacionPushEvent(
+                                                        comunicacionId,
+                                                        titulo,
+                                                        contenido,
+                                                        usuarios,
+                                                        autorIdParaChatPrivado,
+                                                        new OpcionesPushComunicacion(
+                                                                        TextosImagenesComunicacion.texto(idioma, numImagenes),
+                                                                        Map.of()))));
                 }
         }
 
@@ -1310,6 +1518,8 @@ public class ComunicacionServiceImpl
                                 .map(this::construirResponseGrupal)
                                 .collect(Collectors.toCollection(ArrayList::new));
 
+                adjuntarImagenes(resultado);
+
                 resultado.sort(
                                 Comparator.comparing(
                                                 ComunicacionResponse::getFecha,
@@ -1343,10 +1553,39 @@ public class ComunicacionServiceImpl
                         throw new SecurityException("Usuario no autenticado");
                 }
 
-                return obtenerEnviadasPorUsuario(usuarioId)
+                List<ComunicacionResponse> resultado = obtenerEnviadasPorUsuario(usuarioId)
                                 .stream()
                                 .map(this::construirResponseGrupal)
-                                .toList();
+                                .collect(Collectors.toCollection(ArrayList::new));
+
+                adjuntarImagenes(resultado);
+
+                return resultado;
+        }
+
+        /**
+         * Rellena las imágenes de los avisos de la lista con una sola
+         * consulta (sin los bytes: se piden aparte por su id).
+         */
+        private void adjuntarImagenes(List<ComunicacionResponse> respuestas) {
+
+                if (respuestas.isEmpty()) {
+                        return;
+                }
+
+                Map<Long, List<ComunicacionImagenInfo>> imagenes = comunicacionDao.obtenerImagenes(
+                                respuestas.stream()
+                                                .map(ComunicacionResponse::getId)
+                                                .toList());
+
+                if (imagenes == null || imagenes.isEmpty()) {
+                        return;
+                }
+
+                for (ComunicacionResponse respuesta : respuestas) {
+
+                        respuesta.setImagenes(imagenes.get(respuesta.getId()));
+                }
         }
 
         private static final int LIMITE_MENSAJES_POR_DEFECTO = 20;

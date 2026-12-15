@@ -1,6 +1,8 @@
 package com.mikedev.mutxamelcf.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Comunicacion {
 
@@ -29,6 +31,9 @@ public class Comunicacion {
      * resto de consultas queda null.
      */
     private Long contraparteId;
+
+    /** Las imágenes (hasta 3) de un aviso a equipos o categorías; vacía si no tiene. Solo se rellena al servir la comunicación. */
+    private List<ComunicacionImagenInfo> imagenes = new ArrayList<>();
 
     public Comunicacion() {
     }
@@ -113,5 +118,13 @@ public class Comunicacion {
 
     public void setContraparteId(Long contraparteId) {
         this.contraparteId = contraparteId;
+    }
+
+    public List<ComunicacionImagenInfo> getImagenes() {
+        return imagenes;
+    }
+
+    public void setImagenes(List<ComunicacionImagenInfo> imagenes) {
+        this.imagenes = imagenes == null ? new ArrayList<>() : imagenes;
     }
 }

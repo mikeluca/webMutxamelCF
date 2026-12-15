@@ -522,4 +522,47 @@ class ComunicacionServiceImplTest {
         assertThatThrownBy(() -> service.crearPrivada(comunicacionValida(), List.of(7L), null))
                 .isInstanceOf(SecurityException.class);
     }
+
+    @Test
+    void listarParaUsuarioLlevaLasImagenesDeCadaAvisoConUnaSolaConsulta() {
+        when(usuarioAppService.tieneRol(1, "ADMIN_APP")).thenReturn(true);
+
+        Comunicacion con = new Comunicacion();
+        con.setId(5L);
+        con.setTitulo("Con fotos");
+        con.setContenido("Mirad");
+        con.setTipo("GRUPAL");
+
+        Comunicacion sin = new Comunicacion();
+        sin.setId(6L);
+        sin.setTitulo("Sin fotos");
+        sin.setContenido("Texto");
+        sin.setTipo("GRUPAL");
+
+        when(comunicacionDao.obtenerTodas()).thenReturn(List.of(con, sin));
+        when(comunicacionDao.obtenerImagenes(List.of(5L, 6L))).thenReturn(java.util.Map.of(5L, List.of(
+                new com.mikedev.mutxamelcf.model.ComunicacionImagenInfo(50L, 1, 1600, 900),
+                new com.mikedev.mutxamelcf.model.ComunicacionImagenInfo(51L, 2, 900, 1600))));
+
+        List<com.mikedev.mutxamelcf.model.ComunicacionResponse> resultado = service.listarParaUsuario(USUARIO_ID);
+
+        assertThat(resultado).hasSize(2);
+        assertThat(resultado.stream().filter(r -> r.getId().equals(5L)).findFirst().orElseThrow().getImagenes())
+                .extracting(i -> i.id()).containsExactly(50L, 51L);
+        assertThat(resultado.stream().filter(r -> r.getId().equals(6L)).findFirst().orElseThrow().getImagenes())
+                .isEmpty();
+        org.mockito.Mockito.verify(comunicacionDao, org.mockito.Mockito.times(1))
+                .obtenerImagenes(org.mockito.ArgumentMatchers.<java.util.Collection<Long>>any());
+    }
+
+    @Test
+    void crearConMasDeTresImagenesFallaAntesDeTocarLaBaseDeDatos() {
+        byte[] una = { 1 };
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.crear(new Comunicacion(), List.of(5L), null,
+                null, USUARIO_ID, List.of(una, una, una, una)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("3 imágenes");
+
+        org.mockito.Mockito.verifyNoInteractions(comunicacionDao);
+    }
 }

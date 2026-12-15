@@ -109,7 +109,7 @@ class FondosCartelesAdminControllerTest {
     @Test
     void demasiadoGrandeDeMasDeCincoMegasDaUnMensajeClaroYNoGuarda() throws Exception {
 
-        // 5 MB + 1 byte: dentro del límite de Spring (6 MB) pero por encima del nuestro.
+        // 5 MB + 1 byte: dentro del límite de Spring (8 MB) pero por encima del nuestro.
         byte[] enorme = new byte[5 * 1024 * 1024 + 1];
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir").file(archivo(enorme, "enorme.png", "image/png"))

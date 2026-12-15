@@ -69,7 +69,7 @@ class UsuarioAppServiceEliminarInvitacionH2Test {
                 "NOTIFICACIONES_APP (ID NUMBER, USUARIO_APP_ID NUMBER)",
                 "PREFERENCIAS_NOTIFICACION (ID NUMBER, USUARIO_APP_ID NUMBER)",
                 "USUARIOS_APP_DISPOSITIVOS (ID NUMBER, USUARIO_APP_ID NUMBER)",
-                "COMUNICACIONES (ID NUMBER, USUARIO_AUTOR_ID NUMBER)",
+                "COMUNICACIONES (ID NUMBER PRIMARY KEY, USUARIO_AUTOR_ID NUMBER)",
                 "COMUNICACION_USUARIO (COMUNICACION_ID NUMBER, USUARIO_APP_ID NUMBER)",
                 "JUSTIFICACIONES_FALTA_ENTRENAMIENTO (ID NUMBER, USUARIO_APP_ID NUMBER)",
                 "HORARIOS_ENTRENAMIENTO (ID NUMBER, USUARIO_ACTUALIZO_ID NUMBER)",
@@ -77,6 +77,9 @@ class UsuarioAppServiceEliminarInvitacionH2Test {
                 "JUGADOR_TEMPORADA (ID NUMBER, USUARIO_APP_CONTINUIDAD_ID NUMBER)" }) {
             jdbc.execute("CREATE TABLE " + tabla);
         }
+
+        // Con su ON DELETE CASCADE hacia COMUNICACIONES, como en Oracle
+        EsquemaH2.crearComunicacionImagenes(jdbc);
 
         for (int id : new int[] { 10, 11, 12, 13 }) {
             jdbc.update("INSERT INTO USUARIOS_APP (ID, EMAIL, PASSWORD_HASH, ACTIVO) VALUES (?, ?, 'h', 0)",
@@ -157,6 +160,40 @@ class UsuarioAppServiceEliminarInvitacionH2Test {
         // Lo de otras cuentas sigue ahí.
         assertThat(filas("NOTIFICACIONES_APP")).isEqualTo(1);
         assertThat(filas("COMUNICACION_USUARIO")).isEqualTo(1);
+    }
+
+    private void comunicacionConImagenes(long id, Integer autor) {
+        jdbc.update("INSERT INTO COMUNICACIONES (ID, USUARIO_AUTOR_ID) VALUES (?, ?)", id, autor);
+        jdbc.update("INSERT INTO COMUNICACION_IMAGENES (COMUNICACION_ID, ORDEN, IMAGEN, ANCHO, ALTO, TAMANO_BYTES)"
+                + " VALUES (?, 1, ?, 10, 10, 3)", id, new byte[] { 1, 2, 3 });
+        jdbc.update("INSERT INTO COMUNICACION_IMAGENES (COMUNICACION_ID, ORDEN, IMAGEN, ANCHO, ALTO, TAMANO_BYTES)"
+                + " VALUES (?, 2, ?, 10, 10, 3)", id, new byte[] { 1, 2, 3 });
+    }
+
+    @Test
+    void unDestinatarioDeUnaComunicacionConImagenesSeEliminaSinTocarLasImagenes() {
+        comunicacionConImagenes(5, 14);
+        jdbc.update("INSERT INTO COMUNICACION_USUARIO (COMUNICACION_ID, USUARIO_APP_ID) VALUES (5, 12)");
+
+        service.eliminarInvitacion(12);
+
+        assertThat(filas("USUARIOS_APP", "ID", 12)).isZero();
+        assertThat(filas("COMUNICACION_USUARIO")).isZero();
+        assertThat(filas("COMUNICACIONES")).isEqualTo(1);
+        assertThat(filas("COMUNICACION_IMAGENES")).isEqualTo(2);
+    }
+
+    @Test
+    void unaCuentaQueHaPublicadoComunicacionesConImagenesCuentaComoActividadYNoSeBorraNada() {
+        comunicacionConImagenes(6, 13);
+
+        assertThatThrownBy(() -> service.eliminarInvitacion(13))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("comunicaciones publicadas");
+
+        assertThat(filas("USUARIOS_APP", "ID", 13)).isEqualTo(1);
+        assertThat(filas("COMUNICACIONES")).isEqualTo(1);
+        assertThat(filas("COMUNICACION_IMAGENES")).isEqualTo(2);
     }
 
     @Test

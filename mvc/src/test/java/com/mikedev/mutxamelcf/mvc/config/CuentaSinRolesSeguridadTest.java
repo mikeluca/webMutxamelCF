@@ -76,6 +76,7 @@ class CuentaSinRolesSeguridadTest {
                 // Comunicaciones
                 Arguments.of("GET", "/api/app/comunicaciones"),
                 Arguments.of("GET", "/api/app/comunicaciones/1"),
+                Arguments.of("GET", "/api/app/comunicaciones/1/imagenes/1"),
                 Arguments.of("POST", "/api/app/comunicaciones"),
                 // Otros
                 Arguments.of("GET", "/api/app/continuidad"),
