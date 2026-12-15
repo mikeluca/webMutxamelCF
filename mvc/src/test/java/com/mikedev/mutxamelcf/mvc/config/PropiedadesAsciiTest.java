@@ -44,8 +44,8 @@ class PropiedadesAsciiTest {
 
     @Test
     void elTituloDeLaCancionSeLeeConSuTildeBien() {
-        assertThat(tituloDeLaCancion).isEqualTo("Canción del Mutxamel CF");
-        assertThat(entorno.getProperty("fanzone.cancion.titulo")).isEqualTo("Canción del Mutxamel CF");
+        assertThat(tituloDeLaCancion).isEqualTo("¡El Mutxamel se siente!");
+        assertThat(entorno.getProperty("fanzone.cancion.titulo")).isEqualTo("¡El Mutxamel se siente!");
     }
 
     @Test
@@ -54,7 +54,7 @@ class PropiedadesAsciiTest {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/public/fanzone/cancion"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.titulo")
-                        .value("Canción del Mutxamel CF"));
+                        .value("¡El Mutxamel se siente!"));
     }
 
     @Test

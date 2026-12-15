@@ -11,9 +11,9 @@
 | Código Java, plantillas Thymeleaf, SQL, docs | UTF-8 | `project.build.sourceEncoding` y `project.reporting.outputEncoding` = UTF-8 en el `pom.xml`. |
 | El CSV de la FFCV | windows-1252 | Es como lo exporta la FFCV (`FfcvCsvParser`, a propósito). |
 
-Escapes más usados: `á` á · `é` é · `í` í · `ó` ó · `ú` ú · `ñ` ñ · `ü` ü · `à` à · `è` è · `ò` ò · `ç` ç · `·` ·
+Escapes más usados: `á` á · `é` é · `í` í · `ó` ó · `ú` ú · `ñ` ñ · `ü` ü · `à` à · `è` è · `ò` ò · `ç` ç · `·` · · `\u00a1` ¡
 
-Ejemplo: `fanzone.cancion.titulo=Canción del Mutxamel CF`.
+Ejemplo: `fanzone.cancion.titulo=\u00a1El Mutxamel se siente!`.
 
 ## Los tests que lo guardan
 

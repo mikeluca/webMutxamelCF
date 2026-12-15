@@ -48,7 +48,7 @@ public class PublicFanZoneController {
     private Map<String, Object> cancion;
 
     public PublicFanZoneController(ResourceLoader resourceLoader,
-            @Value("${fanzone.cancion.titulo:Canción del Mutxamel CF}") String titulo,
+            @Value("${fanzone.cancion.titulo:¡El Mutxamel se siente!}") String titulo,
             @Value("${fanzone.cancion.autor:}") String autor,
             @Value("${fanzone.cancion.spotify:}") String spotify,
             @Value("${fanzone.cancion.youtube:}") String youtube,
