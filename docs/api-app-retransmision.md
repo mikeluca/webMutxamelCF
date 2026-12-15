@@ -490,6 +490,8 @@ Cada elemento de `eventos[]` de la ficha gana `rival` y `dorsalRival`:
   `"Opponent"` según `Accept-Language`. La doble amarilla del rival sale como `TARJETA_ROJA` con `dobleAmarilla: true`.
 - Gol en contra: `rival: false`, `dorsalRival` si se indicó y `jugador: null` (sin autor, como siempre).
 - Los eventos nuestros llevan `rival: false` y `dorsalRival: null`. Las tarjetas del rival no salen en la alineación.
+- `penalti` (boolean): `true` en un gol (`GOL_FAVOR` o `GOL_CONTRA`) de penalti; `false` en el resto, también en los goles del
+  directo. Por ahora solo lo marca la importación del acta de la FFCV (ver [importaciones.md](importaciones.md)).
 
 **App 1.0.9 con estos eventos** (revisado en `appMutxamelCF`, `lib/features/ficha_partido`): `EventoFicha.fromJson` lee
 `jugador` como `String?` y la ficha pinta `evento.jugador ?? ''`, así que no falla con tarjetas del rival ni con un gol

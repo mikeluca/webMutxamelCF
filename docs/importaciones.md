@@ -87,6 +87,18 @@ alineación no se pueden guardar (la vista previa lo avisa).
 ### Qué NO se guarda
 
 Árbitros, delegados, técnicos (sus tarjetas se descartan: solo cuentan las de `jugadores_equipo_*`), motivos de las
-tarjetas, observaciones, fotos ni los cambios del rival. El **penalti** no se guarda: `PARTIDO_LIVE_EVENTOS` no tiene dónde
-(`AUTOR_TEXTO` no admite texto junto a un jugador y, en el rival, saldría como autor del gol). Solo se ve en la vista previa.
+tarjetas, observaciones, fotos ni los cambios del rival.
+
+### Penaltis
+
+Los goles de penalti (tipo 101 del acta), los nuestros (`GOL_FAVOR`) y los del rival (`GOL_CONTRA`), se guardan con
+`PARTIDO_LIVE_EVENTOS.PENALTI = 1` (`sql/2026-12-17_eventos_penalti.sql`); el resto de goles, y los eventos del directo,
+quedan con 0. `AUTOR_TEXTO` no cambia: el nombre del goleador si no está en la base de datos (con jugador, nulo) y nada en
+el gol del rival. La ficha del partido lo devuelve en cada evento como `penalti` (boolean, `false` en lo que no es gol) y
+la app lo muestra como "(p)" en el Detalle y como una "P" en la barra de momentos.
+
+**Para que salgan los penaltis de partidos importados antes, vuelve a importar su acta.** La importación anula los
+eventos del acta anterior y crea los nuevos, ya con el penalti. Los goles del directo no se marcan (el retransmisor
+de momento no lo permite).
+
 Un tipo de gol que no sea 100 (gol) ni 101 (penalti) se avisa como «tipo de gol desconocido» y se guarda como gol normal.

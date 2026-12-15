@@ -108,6 +108,29 @@ class FichaPartidoServiceImplH2Test {
                 id, dorsal, nombre, apellidos, retransmision, anio, equipoId, foto);
     }
 
+    @Test
+    void losGolesLlevanPenaltiYElRestoDeEventosFalse() {
+        jugador(10, 9, "Pablo", "Garcia", "Pablito", 1995, PRIMER_EQUIPO, null);
+
+        evento("INICIO", null, null, null, null, false);
+        evento("GOL_FAVOR", 10L, null, null, 12, false); // del directo: sin marcar
+        evento("GOL_FAVOR", 10L, null, null, 24, false);
+        evento("GOL_CONTRA", null, null, null, 60, false);
+        evento("GOL_CONTRA", null, null, null, 70, false);
+        jdbc.update("UPDATE PARTIDO_LIVE_EVENTOS SET PENALTI = 1 WHERE MINUTO IN (24, 60)");
+        evento("TARJETA_AMARILLA", 10L, null, null, 75, false);
+        evento("FINAL", null, null, null, null, false);
+
+        List<FichaPartidoDTO.EventoFicha> eventos = ficha().eventos();
+
+        assertThat(eventos).filteredOn(e -> e.tipo().startsWith("GOL")).extracting(FichaPartidoDTO.EventoFicha::minuto,
+                FichaPartidoDTO.EventoFicha::penalti)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(70, false), org.assertj.core.groups.Tuple.tuple(60, true),
+                        org.assertj.core.groups.Tuple.tuple(24, true), org.assertj.core.groups.Tuple.tuple(12, false));
+        assertThat(eventos).filteredOn(e -> !e.tipo().startsWith("GOL"))
+                .allSatisfy(e -> assertThat(e.penalti()).isFalse());
+    }
+
     private void evento(String tipo, Long jugador, Long entra, String autorTexto, Integer minuto, boolean anulado) {
         reloj = reloj.plusMinutes(1);
         jdbc.update("INSERT INTO PARTIDO_LIVE_EVENTOS (PARTIDO_ID, TIPO, JUGADOR_ID, JUGADOR_ENTRA_ID, AUTOR_TEXTO,"

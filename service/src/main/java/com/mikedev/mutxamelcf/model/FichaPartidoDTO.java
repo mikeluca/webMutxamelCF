@@ -65,10 +65,13 @@ public record FichaPartidoDTO(
      * @param dobleAmarilla true en la tarjeta roja que es una expulsión por doble amarilla (también la del rival)
      * @param rival true en una tarjeta a un jugador del rival
      * @param dorsalRival dorsal del rival en una tarjeta del rival o en un gol en contra; null si no se indicó
+     * @param penalti true en un gol (a favor o en contra) de penalti; false en el resto. Solo lo marca la importación del
+     *                acta de la FFCV; los goles del directo van con false
      */
     public record EventoFicha(
             String tipo, Integer minuto, String jugador, String jugadorEntra, Integer golesFavor,
-            Integer golesContra, String texto, boolean dobleAmarilla, boolean rival, Integer dorsalRival) {
+            Integer golesContra, String texto, boolean dobleAmarilla, boolean rival, Integer dorsalRival,
+            boolean penalti) {
     }
 
     /** formacion null y listas vacías si no se ha enviado alineación. */

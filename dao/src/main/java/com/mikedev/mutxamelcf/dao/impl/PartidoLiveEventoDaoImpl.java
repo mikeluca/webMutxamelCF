@@ -30,7 +30,7 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 	private static final String CAMPOS = """
 			ID, PARTIDO_ID, TIPO, JUGADOR_ID, AUTOR_TEXTO, USUARIO_APP_ID, FECHA, ANULADO, FECHA_ANULACION,
 			RESULTADO_ANTERIOR, GOLES_FAVOR_ANTERIOR, GOLES_CONTRA_ANTERIOR, AVISO_ANTERIOR, ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID,
-				RIVAL, DORSAL_RIVAL, ORIGEN
+				RIVAL, DORSAL_RIVAL, ORIGEN, PENALTI
 			""";
 
 	private final JdbcTemplate jdbcTemplate;
@@ -49,8 +49,8 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 					INSERT INTO PARTIDO_LIVE_EVENTOS (
 					    PARTIDO_ID, TIPO, JUGADOR_ID, AUTOR_TEXTO, USUARIO_APP_ID, FECHA,
 					    RESULTADO_ANTERIOR, GOLES_FAVOR_ANTERIOR, GOLES_CONTRA_ANTERIOR, AVISO_ANTERIOR,
-					    ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID, RIVAL, DORSAL_RIVAL, ORIGEN)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					    ESTADISTICAS_GUARDADAS, MINUTO, JUGADOR_ENTRA_ID, RIVAL, DORSAL_RIVAL, ORIGEN, PENALTI)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 					""", new String[] { "ID" });
 
 			ps.setLong(1, evento.getPartidoId());
@@ -69,6 +69,7 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 			ps.setInt(14, evento.isRival() ? 1 : 0);
 			ponerInteger(ps, 15, evento.getDorsalRival());
 			ps.setString(16, evento.getOrigen() == null ? PartidoLiveEvento.ORIGEN_DIRECTO : evento.getOrigen());
+			ps.setInt(17, evento.isPenalti() ? 1 : 0);
 
 			return ps;
 		}, keyHolder);
@@ -249,6 +250,7 @@ public class PartidoLiveEventoDaoImpl implements PartidoLiveEventoDao {
 		evento.setJugadorEntraId(rs.wasNull() ? null : entra);
 
 		evento.setRival(rs.getInt("RIVAL") == 1);
+		evento.setPenalti(rs.getInt("PENALTI") == 1);
 
 		int dorsalRival = rs.getInt("DORSAL_RIVAL");
 		evento.setDorsalRival(rs.wasNull() ? null : dorsalRival);

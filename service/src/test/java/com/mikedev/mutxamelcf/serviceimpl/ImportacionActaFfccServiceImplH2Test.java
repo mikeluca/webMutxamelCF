@@ -554,6 +554,50 @@ class ImportacionActaFfccServiceImplH2Test {
         });
     }
 
+    @Test
+    void losPenaltisDelActaSeGuardanConPenaltiUnoYElRestoDeGolesConCero() {
+
+        service.confirmar("admin", confirmacion());
+
+        // Planelles (24', nuestro) y Kone (60', rival): los dos de penalti.
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 1 AND ANULADO = 0")).isEqualTo(2);
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 1 AND ANULADO = 0"
+                + " AND TIPO = 'GOL_FAVOR' AND MINUTO = 24")).isOne();
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 1 AND ANULADO = 0"
+                + " AND TIPO = 'GOL_CONTRA' AND MINUTO = 60")).isOne();
+        // Los otros 5 goles, a 0 (y ni cambios ni tarjetas llevan penalti).
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 0 AND ANULADO = 0"
+                + " AND TIPO IN ('GOL_FAVOR', 'GOL_CONTRA')")).isEqualTo(5);
+
+        // El autor sigue como estaba: el jugador o, si no está en la base de datos, su nombre; nunca los dos.
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE TIPO = 'GOL_FAVOR' AND ANULADO = 0"
+                + " AND ((JUGADOR_ID IS NULL AND AUTOR_TEXTO IS NULL) OR (JUGADOR_ID IS NOT NULL"
+                + " AND AUTOR_TEXTO IS NOT NULL))")).isZero();
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE TIPO = 'GOL_CONTRA' AND ANULADO = 0"
+                + " AND AUTOR_TEXTO IS NULL AND JUGADOR_ID IS NULL")).isOne();
+
+        // Se leen igual con el DAO.
+        List<PartidoLiveEvento> penaltis = new PartidoLiveEventoDaoImpl(jdbc).obtenerNoAnuladosPorPartido(P).stream()
+                .filter(PartidoLiveEvento::isPenalti).toList();
+
+        assertThat(penaltis).extracting(PartidoLiveEvento::getTipo, PartidoLiveEvento::getMinuto)
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("GOL_FAVOR", 24),
+                        org.assertj.core.groups.Tuple.tuple("GOL_CONTRA", 60));
+    }
+
+    @Test
+    void reimportarElActaVuelveAGuardarSusPenaltisAunqueLosEventosAnterioresNoLosTuvieran() {
+
+        service.confirmar("admin", confirmacion());
+        // Como un acta importada antes de existir la columna: todo a 0.
+        jdbc.update("UPDATE PARTIDO_LIVE_EVENTOS SET PENALTI = 0");
+
+        service.confirmar("admin", confirmacion());
+
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 1 AND ANULADO = 0")).isEqualTo(2);
+        assertThat(contar("SELECT COUNT(*) FROM PARTIDO_LIVE_EVENTOS WHERE PENALTI = 1 AND ANULADO = 1")).isZero();
+    }
+
     private void evento(String tipo, Long jugadorId, LocalDateTime fecha, Long usuario) {
         jdbc.update("INSERT INTO PARTIDO_LIVE_EVENTOS (PARTIDO_ID, TIPO, JUGADOR_ID, USUARIO_APP_ID, FECHA, MINUTO)"
                 + " VALUES (?, ?, ?, ?, ?, ?)", P, tipo, jugadorId, usuario, java.sql.Timestamp.valueOf(fecha), 10);

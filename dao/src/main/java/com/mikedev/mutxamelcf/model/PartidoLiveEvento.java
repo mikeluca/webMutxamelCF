@@ -37,6 +37,9 @@ public class PartidoLiveEvento {
     /** Dorsal del rival (0-99) en un GOL_CONTRA o en una tarjeta del rival; null si no se indicó. */
     private Integer dorsalRival;
 
+    /** true en un gol de penalti (GOL_FAVOR o GOL_CONTRA); por ahora solo lo marca la importación del acta de la FFCV. */
+    private boolean penalti;
+
     /** Minuto del partido en que ocurrió (goles, cambios y tarjetas); null si no consta. */
     private Integer minuto;
     /** Null en los eventos del acta de la FFCV (nadie de la app los registra). */
@@ -112,6 +115,14 @@ public class PartidoLiveEvento {
 
     public void setDorsalRival(Integer dorsalRival) {
         this.dorsalRival = dorsalRival;
+    }
+
+    public boolean isPenalti() {
+        return penalti;
+    }
+
+    public void setPenalti(boolean penalti) {
+        this.penalti = penalti;
     }
 
     public String getAutorTexto() {

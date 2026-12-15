@@ -422,17 +422,18 @@ public class FichaPartidoServiceImpl implements FichaPartidoService {
                 case PartidoLiveEvento.GOL_FAVOR -> {
                     favor++;
                     resultado.add(new EventoFicha(evento.getTipo(), evento.getMinuto(),
-                            autorGol(evento, jugadores, idioma), null, favor, contra, null, false, false, null));
+                            autorGol(evento, jugadores, idioma), null, favor, contra, null, false, false, null,
+                            evento.isPenalti()));
                 }
                 case PartidoLiveEvento.GOL_CONTRA -> {
                     contra++;
                     // Sin autor en "jugador" (como siempre): el dorsal va aparte, en dorsalRival.
                     resultado.add(new EventoFicha(evento.getTipo(), evento.getMinuto(), null, null, favor, contra,
-                            null, false, false, evento.getDorsalRival()));
+                            null, false, false, evento.getDorsalRival(), evento.isPenalti()));
                 }
                 case PartidoLiveEvento.CAMBIO -> resultado.add(new EventoFicha(evento.getTipo(), evento.getMinuto(),
                         nombre(jugadores, evento.getJugadorId()), nombre(jugadores, evento.getJugadorEntraId()),
-                        null, null, null, false, false, null));
+                        null, null, null, false, false, null, false));
                 case PartidoLiveEvento.TARJETA_AMARILLA, PartidoLiveEvento.TARJETA_ROJA -> {
                     boolean doble = dobles.contains(evento.getId());
                     // La doble amarilla es una expulsión: en la ficha sale como roja.
@@ -441,12 +442,12 @@ public class FichaPartidoServiceImpl implements FichaPartidoService {
                     String nombre = evento.isRival() ? nombreRival(evento, idioma)
                             : nombre(jugadores, evento.getJugadorId());
                     resultado.add(new EventoFicha(tipo, evento.getMinuto(), nombre, null, null, null, null, doble,
-                            evento.isRival(), evento.isRival() ? evento.getDorsalRival() : null));
+                            evento.isRival(), evento.isRival() ? evento.getDorsalRival() : null, false));
                 }
                 case PartidoLiveEvento.DESCANSO -> resultado.add(new EventoFicha(evento.getTipo(), null, null, null,
-                        favor, contra, textos.texto(idioma, "ficha.separador.descanso"), false, false, null));
+                        favor, contra, textos.texto(idioma, "ficha.separador.descanso"), false, false, null, false));
                 case PartidoLiveEvento.FINAL -> resultado.add(new EventoFicha(evento.getTipo(), null, null, null,
-                        favor, contra, textos.texto(idioma, "ficha.separador.final"), false, false, null));
+                        favor, contra, textos.texto(idioma, "ficha.separador.final"), false, false, null, false));
                 default -> {
                     // INICIO y SEGUNDA_PARTE no salen en la ficha
                 }

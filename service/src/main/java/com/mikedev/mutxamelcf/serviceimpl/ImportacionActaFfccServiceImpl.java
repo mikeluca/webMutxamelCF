@@ -475,6 +475,8 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
 
                 case GOL, PENALTI -> {
 
+                    e.setPenalti(h.tipo() == Tipo.PENALTI);
+
                     if (h.rival()) {
                         e.setTipo(PartidoLiveEvento.GOL_CONTRA);
                         e.setDorsalRival(dorsalValido(h.dorsal()));
