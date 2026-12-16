@@ -26,6 +26,7 @@
 		.bloque.nuevo .etq { color: #198754; }
 		.bloque.modificado .etq { color: #c25e00; }
 		.bloque .conflicto { display: inline-block; padding: 0 3px; margin-left: 3px; border-radius: 50%; background: #fff; color: #dc3545; font-size: .7rem; }
+		.bloque.fuera { outline: 2px dashed #dc3545; outline-offset: -2px; }
 		.banda-borrador { position: sticky; top: 0; z-index: 1030; }
 		.leyenda-cat { display: inline-flex; align-items: center; gap: .3rem; margin-right: .9rem; font-size: .85rem; }
 		.leyenda-cat i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
@@ -76,6 +77,10 @@
 				onsubmit="return confirm('¿Descartar el borrador? Se pierden los cambios sin cargar y los horarios de la app no cambian.');">
 				<button type="submit" class="btn btn-outline-danger btn-sm" id="btnDescartar"><i class="bi bi-x-circle"></i> Descartar borrador</button>
 			</form>
+		</div>
+
+		<div th:if="${hayFueraDeFranja}" class="alert alert-warning no-print" role="status" id="avisoFueraDeFranja">
+			<i class="bi bi-exclamation-triangle-fill"></i> Hay horarios fuera de la franja de 15:00 a 23:00 (marcados en el cuadrante). Si cambias uno, tendrá que quedar dentro de la franja.
 		</div>
 
 		<div th:if="${mensaje}" class="alert alert-success" role="status" th:text="${mensaje}"></div>
@@ -154,11 +159,11 @@
 					</div>
 					<div class="col-6">
 						<label class="form-label" for="campoHora">Hora</label>
-						<input type="time" class="form-control" id="campoHora" name="hora" required>
+						<input type="time" class="form-control" id="campoHora" name="hora" min="15:00" max="22:59" required>
 					</div>
 					<div class="col-6">
 						<label class="form-label" for="campoHoraFin">Hora de fin</label>
-						<input type="time" class="form-control" id="campoHoraFin" name="horaFin">
+						<input type="time" class="form-control" id="campoHoraFin" name="horaFin" max="23:00">
 					</div>
 					<div class="col-12">
 						<label class="form-label" for="campoLugar">Lugar</label>
@@ -170,6 +175,7 @@
 						<label class="form-check-label" for="campoActivo">Activo</label>
 					</div>
 				</div>
+				<div class="alert alert-danger mx-3 mb-0" role="alert" id="errorFranja" hidden></div>
 				<div class="modal-footer">
 					<button type="button" class="btn btn-outline-danger me-auto" id="btnBorrar" hidden><i class="bi bi-trash"></i> Borrar</button>
 					<button type="button" class="btn btn-outline-success me-auto" id="btnRecuperar" hidden><i class="bi bi-arrow-counterclockwise"></i> Recuperar</button>
@@ -200,6 +206,10 @@
 		const PALETA = ['#0d6efd', '#198754', '#d63384', '#fd7e14', '#6f42c1', '#20c997', '#dc3545', '#0aa2c0', '#795548', '#5c636a'];
 		const PASO = 15; // minutos por fila
 		const DURACION_SIN_FIN = 90;
+		// Franja del horario semanal: inicio de 15:00 a 22:59 y fin como muy tarde a las 23:00
+		const INICIO_MINIMO = 15 * 60, FIN_MAXIMO = 23 * 60;
+		const MENSAJE_FRANJA = 'Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.';
+		const fueraDeFranja = h => aMin(h.hora) < INICIO_MINIMO || aMin(h.hora) >= FIN_MAXIMO || (!!h.horaFin && aMin(h.horaFin) > FIN_MAXIMO);
 		const ETIQUETAS_ESTADO = { SIN_CAMBIOS: 'Sin cambios', NUEVO: 'Nuevo', MODIFICADO: 'Modificado', BORRADO: 'Se quitará' };
 
 		const aMin = h => { const p = (h || '').split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1] || '0', 10); };
@@ -261,7 +271,8 @@
 			const conFinde = todas.some(h => h.diaSemana >= 6);
 			const dias = conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || todas.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
 
-			let ini = 16 * 60, fin = 22 * 60;
+			// De 15:00 a 23:00; si hay un horario antiguo fuera de la franja, el cuadrante se amplía para que se vea
+			let ini = INICIO_MINIMO, fin = FIN_MAXIMO;
 			hs.forEach(h => {
 				ini = Math.min(ini, Math.floor(aMin(h.hora) / 60) * 60);
 				fin = Math.max(fin, Math.ceil((h.horaFin ? aMin(h.horaFin) : aMin(h.hora) + DURACION_SIN_FIN) / 60) * 60);
@@ -314,7 +325,7 @@
 						const estado = b.h.estado || 'SIN_CAMBIOS';
 						const btn = document.createElement('button');
 						btn.type = 'button';
-						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo')
+						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo') + (fueraDeFranja(b.h) ? ' fuera' : '')
 							+ (estado === 'NUEVO' ? ' nuevo' : estado === 'MODIFICADO' ? ' modificado' : estado === 'BORRADO' ? ' quitar' : '');
 						btn.style.background = colorDe(b.h.categoria);
 						btn.style.gridColumn = i + 2;
@@ -324,6 +335,7 @@
 						const avisos = [];
 						if (b.h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(b.h.antes));
 						if (b.h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
+						if (fueraDeFranja(b.h)) avisos.push('Fuera de la franja de 15:00 a 23:00');
 						btn.title = avisos.join('\n');
 						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong>'
 							+ (estado === 'SIN_CAMBIOS' ? '' : '<span class="etq">' + ETIQUETAS_ESTADO[estado] + '</span>')
@@ -381,6 +393,7 @@
 		}
 
 		function abrirNuevo(pre) {
+			el('errorFranja').hidden = true;
 			el('modalTitulo').textContent = 'Nuevo horario';
 			el('campoHorarioId').value = '';
 			el('campoBorradorId').value = '';
@@ -400,6 +413,7 @@
 		function abrirEdicion(h) {
 			const lectura = soloLectura();
 			const quitado = h.estado === 'BORRADO';
+			el('errorFranja').hidden = true;
 
 			el('modalTitulo').textContent = lectura ? 'Horario' : quitado ? 'Horario que se quitará' : 'Editar horario';
 			el('campoHorarioId').value = h.horarioId || '';
@@ -432,6 +446,15 @@
 			};
 			modal.show();
 		}
+
+		// Comprobación en el navegador antes de enviar: la misma franja que el servidor
+		el('formHorario').addEventListener('submit', ev => {
+			const h = el('campoHora').value, f = el('campoHoraFin').value;
+			const mal = !h || aMin(h) < INICIO_MINIMO || aMin(h) >= FIN_MAXIMO || (!!f && aMin(f) > FIN_MAXIMO);
+			el('errorFranja').textContent = MENSAJE_FRANJA;
+			el('errorFranja').hidden = !mal;
+			if (mal) ev.preventDefault();
+		});
 
 		if (el('btnNuevo')) el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
 		selCat.addEventListener('change', () => { selector.sincronizar(); pintar(); });

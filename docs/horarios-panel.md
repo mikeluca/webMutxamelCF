@@ -44,6 +44,19 @@ La app (`/api/app/horarios-entrenamiento/**` y Gestión del calendario) trabaja 
 - `POST /admin/horarios/descartar`: vacía el borrador (los horarios de la app no cambian).
 - **Cierre de temporada:** borra el borrador de la temporada que acaba (`CierreTemporadaDao.eliminarBorradorHorarios`, en el paso de horarios; queda en el log del cierre).
 
+## Franja del horario semanal: de 15:00 a 23:00
+
+El horario semanal solo admite entrenamientos **de 15:00 a 23:00**: hora de inicio entre las 15:00 y las 22:59 (sin hora de fin, como muy tarde a las 22:59) y hora de fin,
+si la hay, como muy tarde a las 23:00. Si no, 400 «Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.» (`HorasEntrenamiento.validarFinSemanal`, con
+`INICIO_MINIMO` y `FIN_MAXIMO`). Se aplica en `crear` y `actualizar` de `HorarioEntrenamientoServiceImpl` (app y panel) y al guardar en el borrador. **No** se aplica a las
+sesiones sueltas ni a editar una sesión concreta (un entrenamiento extra de sábado por la mañana tiene que poder crearse).
+
+- Un `PUT` sin `horaFin` (apps 1.0.17/1.0.18) cuya hora de fin conservada queda fuera de la franja la **borra**, como ya pasaba cuando dejaba de ser válida.
+- Los **horarios que ya existen fuera de la franja** no se tocan ni dan error mientras no se editen (tampoco al listarlos o al desactivarlos con `DELETE`); si alguien edita uno,
+  tiene que dejarlo dentro de la franja.
+- **Cuadrante:** siempre de 15:00 a 23:00; si hay un horario antiguo fuera, se amplía para verlo, sale el aviso «Hay horarios fuera de la franja de 15:00 a 23:00» y esos bloques van marcados (borde rojo discontinuo).
+- **Modal:** `min="15:00"` (y `max="22:59"`) en la hora de inicio y `max="23:00"` en la de fin, y el navegador comprueba la franja antes de enviar con el mismo mensaje.
+
 ## Qué hace
 
 - Cabecera: selector de **temporada** (la activa por defecto), filtros **Categoría** y **Equipo** (en el navegador y guardados en la URL con

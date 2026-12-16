@@ -387,6 +387,104 @@ class HorarioEntrenamientoServiceImplTest {
                 .hasMessageContaining("3 horas");
     }
 
+    // ---------- franja del horario semanal (15:00–23:00) ----------
+
+    private static final String MENSAJE_FRANJA = "Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.";
+
+    private HorarioEntrenamientoResponse crearEn(String hora, String horaFin) {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        Mockito.lenient().when(horarioEntrenamientoDao.crear(any(HorarioEntrenamiento.class))).thenAnswer(invocation -> {
+            HorarioEntrenamiento horario = invocation.getArgument(0);
+            horario.setId(HORARIO_ID);
+            return horario;
+        });
+        HorarioEntrenamientoCrearRequest request = requestCrearValido();
+        request.setHora(hora);
+        request.setHoraFin(horaFin);
+
+        return service.crear(USUARIO_ID, request);
+    }
+
+    @Test
+    void elInicioAntesDeLasQuinceDaErrorYLasQuinceEstaBien() {
+        assertThatThrownBy(() -> crearEn("14:59", null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(MENSAJE_FRANJA);
+        verify(horarioEntrenamientoDao, never()).crear(any());
+
+        assertThat(crearEn("15:00", null).getHora()).isEqualTo("15:00");
+    }
+
+    @Test
+    void sinHoraFinElInicioPuedeSerComoMuyTardeLas2259() {
+        assertThat(crearEn("22:30", null).getHora()).isEqualTo("22:30");
+        assertThat(crearEn("22:59", null).getHora()).isEqualTo("22:59");
+        assertThatThrownBy(() -> crearEn("23:00", null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(MENSAJE_FRANJA);
+    }
+
+    @Test
+    void laHoraFinPuedeSerComoMuyTardeLas2300() {
+        assertThat(crearEn("21:30", "23:00").getHoraFin()).isEqualTo("23:00");
+        assertThatThrownBy(() -> crearEn("21:30", "23:15")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(MENSAJE_FRANJA);
+    }
+
+    @Test
+    void actualizarTambienValidaLaFranja() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("14:30", "Campo Municipal")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(MENSAJE_FRANJA);
+
+        HorarioEntrenamientoActualizarRequest conFin = actualizacion("21:30", "Campo Municipal");
+        conFin.setHoraFin("23:15");
+        assertThatThrownBy(() -> service.actualizar(USUARIO_ID, HORARIO_ID, conFin))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(MENSAJE_FRANJA);
+
+        // No se ha tocado nada
+        assertThat(existente.getHora()).isEqualTo("18:00");
+        verify(horarioEntrenamientoDao, never()).actualizar(any());
+    }
+
+    @Test
+    void unPutSinHoraFinConLaFinConservadaFueraDeLaFranjaLaBorra() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setHora("22:00");
+        existente.setHoraFin("23:15");   // un horario antiguo con la fin pasada de las 23:00
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("22:00", "Campo Municipal"));
+
+        assertThat(existente.getHoraFin()).isNull();
+    }
+
+    @Test
+    void unHorarioAntiguoFueraDeLaFranjaSigueListadoEnElCuadranteYSePuedeBorrar() {
+        com.mikedev.mutxamelcf.model.TemporadaDTO temporada = new com.mikedev.mutxamelcf.model.TemporadaDTO();
+        temporada.setId(5L);
+        when(temporadaService.obtenerTemporadaActiva()).thenReturn(temporada);
+        when(horarioEntrenamientoDao.obtenerEquiposDeTemporada(5L)).thenReturn(List.of(
+                new com.mikedev.mutxamelcf.model.EquipoDeHorario(EQUIPO_ID, "Alevín A", "Alevín", "FUTBOL", "1", true)));
+        HorarioEntrenamiento antiguo = horarioExistente(2, true);
+        antiguo.setHora("14:00");
+        antiguo.setTemporadaId(5L);
+        when(horarioEntrenamientoDao.obtenerPorTemporada(5L)).thenReturn(List.of(antiguo));
+        when(horarioEntrenamientoDao.obtenerLugaresDeTemporada(5L)).thenReturn(List.of());
+
+        var cuadrante = service.cuadranteClub(null);
+
+        assertThat(cuadrante.horarios()).extracting("hora").containsExactly("14:00");
+
+        // Sin editarlo no da error: desactivarlo con DELETE no pasa por la franja
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(antiguo);
+        service.eliminar(null, "panel", HORARIO_ID);
+        assertThat(antiguo.isActivo()).isFalse();
+    }
+
     // ---------- aviso al equipo ----------
 
     @Test

@@ -102,7 +102,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         horario.setEquipoId(request.getEquipoId());
         horario.setDiaSemana(request.getDiaSemana());
         horario.setHora(hora);
-        horario.setHoraFin(HorasEntrenamiento.validarFin(hora, limpiar(request.getHoraFin())));
+        horario.setHoraFin(HorasEntrenamiento.validarFinSemanal(hora, limpiar(request.getHoraFin())));
         horario.setLugar(limpiar(request.getLugar()));
         horario.setActivo(true);
         horario.setUsuarioActualizoId(usuarioAppId);
@@ -159,10 +159,12 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
         if (request.isHoraFinIndicada()) {
             // Con valor se valida; con null explícito se borra
-            horaFinNueva = HorasEntrenamiento.validarFin(horaNueva, limpiar(request.getHoraFin()));
+            horaFinNueva = HorasEntrenamiento.validarFinSemanal(horaNueva, limpiar(request.getHoraFin()));
         } else {
             // Las apps 1.0.17 y 1.0.18 no la envían: se conserva la que tenía, salvo que con la hora nueva ya no valga
-            horaFinNueva = HorasEntrenamiento.finValido(horaNueva, horaFinAntes) ? horaFinAntes : null;
+            // o quede fuera de la franja del horario semanal
+            HorasEntrenamiento.validarFranjaSemanal(horaNueva, null);
+            horaFinNueva = HorasEntrenamiento.finValidoSemanal(horaNueva, horaFinAntes) ? horaFinAntes : null;
         }
 
         String lugarNuevo = limpiar(request.getLugar());

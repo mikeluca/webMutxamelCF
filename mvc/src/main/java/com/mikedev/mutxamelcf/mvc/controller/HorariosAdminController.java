@@ -74,6 +74,8 @@ public class HorariosAdminController {
         boolean hayActivos = cuadrante.horarios().stream().anyMatch(HorarioBorradorFila::activo);
         boolean hayInactivos = cuadrante.horarios().stream().anyMatch(h -> !h.activo());
 
+        // Horarios antiguos fuera de la franja del horario semanal (15:00-23:00): se siguen viendo, con un aviso
+        model.addAttribute("hayFueraDeFranja", cuadrante.horarios().stream().anyMatch(HorariosAdminController::fueraDeFranja));
         model.addAttribute("soloLectura", !esActiva);
         model.addAttribute("mostrarInactivosPorDefecto", !hayActivos && hayInactivos);
         model.addAttribute("hayBorrador", esActiva && cuadrante.hayBorrador());
@@ -219,6 +221,26 @@ public class HorariosAdminController {
         }
 
         return "redirect:/admin/horarios";
+    }
+
+    /** Inicio antes de las 15:00 o a las 23:00 o más tarde, o fin después de las 23:00. */
+    static boolean fueraDeFranja(HorarioBorradorFila h) {
+
+        int inicio = minutos(h.hora());
+        int fin = minutos(h.horaFin());
+
+        return inicio >= 0 && (inicio < 15 * 60 || inicio >= 23 * 60) || fin > 23 * 60;
+    }
+
+    private static int minutos(String hora) {
+
+        if (hora == null || !hora.matches("\\d{1,2}:\\d{2}.*")) {
+            return -1;
+        }
+
+        String[] partes = hora.split(":");
+
+        return Integer.parseInt(partes[0]) * 60 + Integer.parseInt(partes[1].substring(0, 2));
     }
 
     /** "Horarios cargados en la app: 2 creados, 3 cambiados, 1 quitados. Entrenamientos actualizados: ..." */

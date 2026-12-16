@@ -501,6 +501,29 @@ class SesionEntrenamientoServiceImplTest {
         verify(entrenamientoService).crearAutomaticoParaSesion(SESION_ID, EQUIPO_ID, request.getFecha(), USUARIO_ID);
     }
 
+    @Test
+    void unaSesionSueltaPuedeSerAMediaMananaFueraDeLaFranjaDelHorarioSemanal() {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.puedeGestionarEquipo(USUARIO_ID, EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.obtenerNombreEquipo(EQUIPO_ID)).thenReturn("Alevin A");
+        when(sesionEntrenamientoDao.crear(any(SesionEntrenamiento.class))).thenAnswer(invocation -> {
+            SesionEntrenamiento sesion = invocation.getArgument(0);
+            sesion.setId(SESION_ID);
+            return sesion;
+        });
+
+        SesionEntrenamientoCrearRequest request = new SesionEntrenamientoCrearRequest();
+        request.setEquipoId(EQUIPO_ID);
+        request.setFecha(LocalDate.now().plusDays(3));
+        request.setHora("10:00");
+        request.setHoraFin("11:30");
+
+        service.crear(USUARIO_ID, request);
+
+        verify(sesionEntrenamientoDao).crear(org.mockito.ArgumentMatchers.argThat(
+                s -> "10:00".equals(s.getHora()) && "11:30".equals(s.getHoraFin())));
+    }
+
     // ---------- cancelar ----------
 
     @Test

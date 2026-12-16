@@ -175,7 +175,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             throw new IllegalArgumentException("La hora no es válida (usa el formato HH:mm)");
         }
 
-        String fin = HorasEntrenamiento.validarFin(horaLimpia, limpiar(horaFin));
+        String fin = HorasEntrenamiento.validarFinSemanal(horaLimpia, limpiar(horaFin));
 
         enTransaccion(() -> {
 

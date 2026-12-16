@@ -199,6 +199,31 @@ class HorariosAdminPaginaTest {
                 .andExpect(content().string(not(containsString("solo lectura. Los horarios"))));
     }
 
+    @Test
+    void unHorarioAntiguoFueraDeLaFranjaSeSigueListandoConSuAviso() throws Exception {
+        List<HorarioBorradorFila> filas = List.of(
+                fila(null, 20L, 2, "18:00", "SIN_CAMBIOS", false, null),
+                fila(null, 21L, 3, "14:00", "SIN_CAMBIOS", false, null));
+        when(borradorService.cuadrante(5L)).thenReturn(new CuadranteBorradorResponse(5L, false, false, 0, null, null,
+                filas, filas, List.of(), List.of()));
+
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"avisoFueraDeFranja\"")))
+                .andExpect(content().string(containsString("Hay horarios fuera de la franja de 15:00 a 23:00")))
+                // El horario de las 14:00 sigue en los datos del cuadrante
+                .andExpect(content().string(containsString("hora\\\":\\\"14:00")));
+    }
+
+    @Test
+    void sinHorariosFueraDeLaFranjaNoSaleElAvisoYElModalLlevaMinYMax() throws Exception {
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(content().string(not(containsString("Hay horarios fuera de la franja"))))
+                .andExpect(content().string(containsString("name=\"hora\" min=\"15:00\"")))
+                .andExpect(content().string(containsString("name=\"horaFin\" max=\"23:00\"")))
+                .andExpect(content().string(containsString("Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.")));
+    }
+
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------
 
     @Test

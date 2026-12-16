@@ -9,6 +9,14 @@ final class HorasEntrenamiento {
 
     static final Duration DURACION_MAXIMA = Duration.ofHours(3);
 
+    /** Franja del horario semanal (no de las sesiones sueltas ni de editar una sesión): inicio desde las 15:00... */
+    static final LocalTime INICIO_MINIMO = LocalTime.of(15, 0);
+
+    /** ... y fin como muy tarde a las 23:00 (el inicio, como muy tarde a las 22:59). */
+    static final LocalTime FIN_MAXIMO = LocalTime.of(23, 0);
+
+    static final String MENSAJE_FRANJA = "Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.";
+
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     private HorasEntrenamiento() {
@@ -45,6 +53,49 @@ final class HorasEntrenamiento {
         }
 
         return HH_MM.format(fin);
+    }
+
+    /**
+     * Valida el inicio y el fin del horario semanal: fin posterior y como mucho 3 h ({@link #validarFin}) y dentro de la franja
+     * 15:00–23:00. Devuelve la hora de fin normalizada, o {@code null}. Solo para el horario semanal.
+     */
+    static String validarFinSemanal(String hora, String horaFin) {
+
+        String fin = validarFin(hora, horaFin);
+        validarFranjaSemanal(hora, fin);
+
+        return fin;
+    }
+
+    /** Inicio entre las 15:00 y las 22:59 y fin (si lo hay) como muy tarde a las 23:00; si no, IllegalArgumentException (400). */
+    static void validarFranjaSemanal(String hora, String horaFin) {
+
+        LocalTime inicio = HoraTexto.leer(hora);
+
+        if (inicio == null) {
+            throw new IllegalArgumentException("La hora no es válida (usa el formato HH:mm)");
+        }
+
+        if (inicio.isBefore(INICIO_MINIMO) || !inicio.isBefore(FIN_MAXIMO)) {
+            throw new IllegalArgumentException(MENSAJE_FRANJA);
+        }
+
+        LocalTime fin = HoraTexto.leer(horaFin);
+
+        if (fin != null && fin.isAfter(FIN_MAXIMO)) {
+            throw new IllegalArgumentException(MENSAJE_FRANJA);
+        }
+    }
+
+    /** True si la hora de fin (nula o no) es válida con ese inicio y además cabe en la franja del horario semanal. */
+    static boolean finValidoSemanal(String hora, String horaFin) {
+
+        try {
+            validarFinSemanal(hora, horaFin);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /** True si {@code horaFin} (nula o no) es válida con esa hora de inicio. */

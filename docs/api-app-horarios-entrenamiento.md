@@ -11,6 +11,12 @@ La comprobación va **antes** que cualquier otra (un entrenador recibe el 403 au
 
 **La app trabaja siempre con los horarios publicados**, directamente: lo que se cambia en Panel → Horarios queda en un borrador (`HORARIOS_BORRADOR`) que no llega aquí (ni entrenamientos, ni calendario, ni avisos) hasta pulsar «Cargar en la app» (ver [horarios-panel.md](horarios-panel.md)). El borrador no se expone en la API.
 
+## Franja del horario semanal (15:00–23:00)
+
+`POST`/`PUT` del horario semanal: la hora de inicio entre las **15:00 y las 22:59** y la de fin, si la hay, como muy tarde a las **23:00**; si no, **400** *«Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.»*
+**No** afecta a las sesiones (`/api/app/sesiones-entrenamiento`): una sesión suelta o la edición de una sesión pueden ir a cualquier hora. Un `PUT` sin `horaFin` cuya hora de fin conservada queda fuera de la franja la borra.
+Los horarios antiguos fuera de la franja se siguen listando; solo dan error si se editan sin dejarlos dentro.
+
 ## Hora de fin (`horaFin`)
 
 `horaFin` ("HH:mm", opcional) viaja en horarios, sesiones y calendario. Se valida con la hora de inicio: tiene que ser **posterior** y el

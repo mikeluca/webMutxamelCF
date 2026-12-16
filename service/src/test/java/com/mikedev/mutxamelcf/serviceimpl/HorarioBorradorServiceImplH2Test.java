@@ -205,6 +205,24 @@ class HorarioBorradorServiceImplH2Test {
         assertThat(cuenta("SELECT COUNT(*) FROM HORARIOS_BORRADOR")).isZero();
     }
 
+    @Test
+    void elBorradorValidaLaMismaFranjaDelHorarioSemanal() {
+        long h1 = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+
+        assertThatThrownBy(() -> servicio.guardar("ana", ACTIVA, null, h1, null, 2, "14:59", null, null, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.");
+        assertThatThrownBy(() -> servicio.guardar("ana", ACTIVA, null, h1, null, 2, "23:00", null, null, true))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("entre las 15:00 y las 23:00");
+        assertThatThrownBy(() -> servicio.guardar("ana", ACTIVA, null, h1, null, 2, "21:30", "23:15", null, true))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("entre las 15:00 y las 23:00");
+        assertThat(cuenta("SELECT COUNT(*) FROM HORARIOS_BORRADOR")).isZero();
+
+        guardarPublicado(h1, ALEVIN_A, 2, "20:00", "23:00", null, true);
+        assertThat(jdbc.queryForObject("SELECT HORA_FIN FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", String.class, h1))
+                .isEqualTo("23:00");
+    }
+
     // ---- guardar, borrar y recuperar -------------------------------------------------------------------------------------
 
     @Test
@@ -342,7 +360,7 @@ class HorarioBorradorServiceImplH2Test {
         servicio.guardar("ana", ACTIVA, borradorDe(cambiaHora), null, null, 4, "18:30", null, null, true);
         servicio.borrar("ana", ACTIVA, borradorDe(quitar), null);
         servicio.guardar("ana", ACTIVA, null, null, ALEVIN_A, 5, "17:00", "18:00", "Els Oms", true);
-        servicio.guardar("ana", ACTIVA, null, null, ALEVIN_B, 6, "10:00", null, null, false);
+        servicio.guardar("ana", ACTIVA, null, null, ALEVIN_B, 6, "16:00", null, null, false);
 
         ResultadoCarga r = servicio.cargar("ana", false);
 
