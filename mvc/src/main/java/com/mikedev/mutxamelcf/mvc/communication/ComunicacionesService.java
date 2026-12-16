@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,10 @@ public class ComunicacionesService implements AvisosCuentaEmail {
             "JUGADOR", "FAMILIAR", "ENTRENADOR", "COORDINADOR", "RETRANSMISION", "RRSS", "ADMIN_APP");
 
     private final JavaMailSender emailSender;
+
+    /** Mismo interruptor que PublicSolicitudFamiliaController (app.registro-familias.habilitado); sin Spring, cerrado. */
+    @Value("${app.registro-familias.habilitado:false}")
+    private boolean registroFamiliasHabilitado;
 
     public ComunicacionesService(JavaMailSender emailSender) {
         this.emailSender = emailSender;
@@ -237,8 +242,10 @@ public class ComunicacionesService implements AvisosCuentaEmail {
 
     /**
      * Avisa a la familia de que su solicitud ha caducado SIN haberse revisado y se han borrado los datos de la solicitud.
-     * Dos variantes: si el registro creó la cuenta y se ha borrado ({@code cuentaBorrada}), puede volver a pedirlo en
-     * «Soy familiar de un jugador»; si la cuenta se conserva (ya tenía roles), en «Pedir acceso a otro jugador».
+     * Tres variantes: si el registro creó la cuenta y se ha borrado ({@code cuentaBorrada}), con el registro de familias
+     * abierto puede volver a pedirlo en «Soy familiar de un jugador» y con el registro cerrado se le dice que escriba al
+     * club para recibir una invitación (mismo interruptor que PublicSolicitudFamiliaController);
+     * si la cuenta se conserva (ya tenía roles), en «Pedir acceso a otro jugador».
      */
     public boolean enviarSolicitudFamiliaCaducada(String email, String nombrePersona, String idioma,
             boolean cuentaBorrada) {
@@ -246,17 +253,19 @@ public class ComunicacionesService implements AvisosCuentaEmail {
 
         boolean enviado = enviarEmail(REMITENTE, email, null,
                 PlantillasEmail.texto(idioma, "solicitudFamiliaCaducada.asunto"),
-                construirSolicitudFamiliaCaducada(nombrePersona, idioma, cuentaBorrada));
+                construirSolicitudFamiliaCaducada(nombrePersona, idioma, cuentaBorrada, registroFamiliasHabilitado));
 
         logger.debug("Fin enviarSolicitudFamiliaCaducada: enviado={}", enviado);
         return enviado;
     }
 
-    static String construirSolicitudFamiliaCaducada(String nombrePersona, String idioma, boolean cuentaBorrada) {
+    static String construirSolicitudFamiliaCaducada(String nombrePersona, String idioma, boolean cuentaBorrada,
+            boolean registroAbierto) {
 
-        return PlantillasEmail.texto(idioma,
-                cuentaBorrada ? "solicitudFamiliaCaducada.cuerpo.cuentaBorrada"
-                        : "solicitudFamiliaCaducada.cuerpo.cuentaConservada",
+        String clave = !cuentaBorrada ? "solicitudFamiliaCaducada.cuerpo.cuentaConservada"
+                : registroAbierto ? "solicitudFamiliaCaducada.cuerpo.cuentaBorrada.registroAbierto"
+                        : "solicitudFamiliaCaducada.cuerpo.cuentaBorrada.registroCerrado";
+        return PlantillasEmail.texto(idioma, clave,
                 "saludo", saludo(idioma, nombrePersona, false));
     }
 

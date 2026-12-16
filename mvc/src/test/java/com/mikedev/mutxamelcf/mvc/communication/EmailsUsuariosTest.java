@@ -107,9 +107,9 @@ class EmailsUsuariosTest {
 
     @ParameterizedTest
     @CsvSource({
-            "es,Seguir en directo los partidos del Primer Equipo y añadir los partidos a tu calendario.",
-            "ca,Seguir en directe els partits del Primer Equip i afegir els partits al teu calendari.",
-            "en,Follow the First Team matches live and add matches to your calendar." })
+            "es,Seguir en directo los partidos del Primer Equipo, ver la ficha de cada partido con los goles, tarjetas y cambios, y añadir los partidos a tu calendario.",
+            "ca,Seguir en directe els partits del Primer Equip, veure la fitxa de cada partit amb els gols, targetes i canvis, i afegir els partits al teu calendari.",
+            "en,Follow the First Team matches live, see each match sheet with the goals, cards and substitutions, and add matches to your calendar." })
     void laListaGeneralDeLaCuentaActivadaIncluyeElDirectoYElCalendario(String idioma, String linea) {
 
         String texto = ComunicacionesService.construirCuentaActivada("Ana", List.of("JUGADOR"), idioma);
@@ -122,7 +122,7 @@ class EmailsUsuariosTest {
                         : "Check upcoming matches and results.");
 
         assertThat(texto.indexOf(linea)).isGreaterThan(resultados);
-        assertThat(texto.indexOf(linea) - resultados).isLessThan(400);
+        assertThat(texto.indexOf(linea) - resultados).isLessThan(700);
         assertThat(texto).doesNotContain("{");
     }
 
@@ -255,9 +255,9 @@ class EmailsUsuariosTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "es|En Inicio, el próximo partido de tus equipos o de tus hijos con su convocatoria: hora y lugar de citación y equipaje.|Jugar con Mutxigol, la mascota del club, y entrar en el ranking con un alias (nunca sale tu nombre).",
-            "ca|A l'Inici, el pròxim partit dels teus equips o dels teus fills amb la seua convocatòria: hora i lloc de citació i equipació.|Jugar amb Mutxigol, la mascota del club, i entrar al rànquing amb un àlies (mai no ix el teu nom).",
-            "en|On Home, the next match of your teams or your children's teams with its call-up: meeting time and place, and kit.|Play Mutxigol, the club mascot, and join the ranking with an alias (your name never appears)." })
+            "es|En Inicio, el próximo partido de tus equipos o de tus hijos con su convocatoria: hora y lugar de citación y equipaje.|En «Fan Zone», escuchar la canción del club, «¡El Mutxamel se siente!», y jugar con Mutxigol, la mascota del club, con ranking por alias (nunca sale tu nombre).",
+            "ca|A l'Inici, el pròxim partit dels teus equips o dels teus fills amb la seua convocatòria: hora i lloc de citació i equipació.|A «Fan Zone», escoltar la cançó del club, «¡El Mutxamel se siente!», i jugar amb Mutxigol, la mascota del club, amb rànquing per àlies (mai no ix el teu nom).",
+            "en|On Home, the next match of your teams or your children's teams with its call-up: meeting time and place, and kit.|In \"Fan Zone\", listen to the club song, \"¡El Mutxamel se siente!\", and play with Mutxigol, the club mascot, with a ranking by alias (your name never appears)." })
     void laCuentaActivadaMencionaElProximoPartidoYMutxigolDespuesDeLaSegundaLinea(
             String idioma, String proximo, String mutxigol) {
 
@@ -301,8 +301,11 @@ class EmailsUsuariosTest {
                     .doesNotContain("Live and social media");
         }
 
-        assertThat(cargar(idioma).getProperty("rol.COORDINADOR"))
-                .doesNotContain("imágenes").doesNotContain("imatges").doesNotContain("images");
+        // La línea de «Fin de semana» no habla de las imágenes para redes (los avisos de la coordinación sí pueden llevarlas)
+        String finDeSemana = cargar(idioma).getProperty("rol.COORDINADOR").lines()
+                .filter(l -> l.contains("Fin de semana") || l.contains("Cap de setmana") || l.contains("Weekend"))
+                .findFirst().orElseThrow();
+        assertThat(finDeSemana).doesNotContain("imágenes").doesNotContain("imatges").doesNotContain("images");
     }
 
     @Test
@@ -427,29 +430,116 @@ class EmailsUsuariosTest {
                 .isEqualTo("Sobre tu solicitud de acceso en la app del Mutxamel C.F.");
     }
 
-    @Test
-    void laCaducidadTieneDosVariantesSegunSiLaCuentaSeHaBorrado() {
 
-        String borrada = ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", true);
-        String conservada = ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", false);
+    @Test
+    void laCaducidadConElRegistroAbiertoDiceQueSePuedeVolverAPedirDesdeLaApp() {
+
+        String borrada = ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", true, true);
+        String conservada = ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", false, true);
 
         assertThat(borrada).contains("Tu solicitud de acceso a la app del Mutxamel C.F. ha caducado porque no se ha "
                 + "completado en 7 días y hemos borrado los datos de la solicitud.")
                 .contains("Si todavía quieres el acceso, puedes volver a pedirlo desde la app, en «Soy familiar de un jugador».")
-                .doesNotContain("Pedir acceso a otro jugador");
+                .doesNotContain("Pedir acceso a otro jugador").doesNotContain("te enviaremos una invitación");
         assertThat(conservada).contains("ha caducado porque no se ha completado en 7 días y hemos borrado los datos "
                 + "de la solicitud.")
                 .contains("Si todavía quieres el acceso, puedes volver a pedirlo desde la app, en «Pedir acceso a otro jugador».")
                 .doesNotContain("Soy familiar de un jugador");
 
         for (String idioma : List.of("ca", "en")) {
-            assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", idioma, true))
+            assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", idioma, true, true))
                     .contains(idioma.equals("ca") ? "Sóc familiar d'un jugador" : "I'm a relative of a player");
-            assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", idioma, false))
+            assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", idioma, false, true))
                     .contains(idioma.equals("ca") ? "Demanar accés a un altre jugador"
                             : "Ask for access to another player");
         }
     }
+
+    @Test
+    void laCaducidadConElRegistroCerradoPideEscribirAlClubEnVezDeVolverAPedirloEnLaApp() {
+
+        assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", true, false))
+                .contains("hemos borrado los datos de la solicitud.")
+                .contains("Si todavía quieres el acceso, escríbenos a mutxamelcf.gestion@gmail.com y te enviaremos "
+                        + "una invitación.")
+                .doesNotContain("Soy familiar de un jugador");
+        assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "ca", true, false))
+                .contains("Si encara vols l'accés, escriu-nos a mutxamelcf.gestion@gmail.com i t'enviarem una invitació.")
+                .doesNotContain("Sóc familiar d'un jugador");
+        assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "en", true, false))
+                .contains("If you still want access, write to us at mutxamelcf.gestion@gmail.com and we will send "
+                        + "you an invitation.")
+                .doesNotContain("I'm a relative of a player");
+
+        // Con la cuenta conservada el registro cerrado no cambia nada: «Pedir acceso a otro jugador» sigue abierto
+        assertThat(ComunicacionesService.construirSolicitudFamiliaCaducada("Ana", "es", false, false))
+                .contains("«Pedir acceso a otro jugador»");
+    }
+
+    private static String textoDe(Object contenido) throws Exception {
+        if (contenido instanceof jakarta.mail.Multipart partes) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < partes.getCount(); i++) {
+                sb.append(textoDe(partes.getBodyPart(i).getContent()));
+            }
+            return sb.toString();
+        }
+        return String.valueOf(contenido);
+    }
+
+    @Test
+    void elEnvioDeLaCaducidadUsaElInterruptorDelRegistroDeFamilias() throws Exception {
+        org.springframework.mail.javamail.JavaMailSender sender = org.mockito.Mockito.mock(
+                org.springframework.mail.javamail.JavaMailSender.class);
+        org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(
+                new org.springframework.mail.javamail.JavaMailSenderImpl().createMimeMessage());
+        ComunicacionesService servicio = new ComunicacionesService(sender);
+
+        // Sin Spring el interruptor vale false (cerrado) y el email dice que escriban al club
+        servicio.enviarSolicitudFamiliaCaducada("ana@x.es", "Ana", "es", true);
+        org.mockito.ArgumentCaptor<jakarta.mail.internet.MimeMessage> mensaje = org.mockito.ArgumentCaptor
+                .forClass(jakarta.mail.internet.MimeMessage.class);
+        org.mockito.Mockito.verify(sender).send(mensaje.capture());
+        assertThat(textoDe(mensaje.getValue().getContent())).contains("escríbenos a mutxamelcf.gestion@gmail.com");
+
+        org.springframework.test.util.ReflectionTestUtils.setField(servicio, "registroFamiliasHabilitado", true);
+        servicio.enviarSolicitudFamiliaCaducada("ana@x.es", "Ana", "es", true);
+        org.mockito.Mockito.verify(sender, org.mockito.Mockito.times(2)).send(mensaje.capture());
+        assertThat(textoDe(mensaje.getValue().getContent())).contains("«Soy familiar de un jugador»");
+    }
+
+    @Test
+    void lasTresPlantillasTienenLasMismasClaves() throws Exception {
+        java.util.Set<Object> es = cargar("es").keySet();
+        assertThat(cargar("ca").keySet()).containsExactlyInAnyOrderElementsOf(es);
+        assertThat(cargar("en").keySet()).containsExactlyInAnyOrderElementsOf(es);
+    }
+
+    @Test
+    void elEmailDeCuentaActivadaYLosRolesRecogenLasMejorasRecientes() throws Exception {
+        String es = cargar("es").getProperty("cuentaActivada.cuerpo");
+        assertThat(es).contains("• En «Fan Zone», escuchar la canción del club, «¡El Mutxamel se siente!», y jugar con "
+                + "Mutxigol, la mascota del club, con ranking por alias (nunca sale tu nombre).")
+                .contains("ver la ficha de cada partido con los goles, tarjetas y cambios")
+                .contains("• Consultar las estadísticas del Primer Equipo: líderes, racha y la ficha de cada jugador.")
+                .contains("(también con imágenes)")
+                .doesNotContain("entrar en el ranking con un alias");
+        assertThat(cargar("es").getProperty("rol.ENTRENADOR")).contains("«Gestión del calendario»")
+                .contains("El horario semanal lo fija la coordinación.").contains("con hasta 3 imágenes")
+                .doesNotContain("Gestionas los horarios");
+        assertThat(cargar("es").getProperty("rol.COORDINADOR")).contains("«Resueltas»")
+                .contains("Fijas el horario semanal de entrenamientos de cada equipo y los periodos festivos («Festivos»)")
+                .contains("con hasta 3 imágenes, a equipos o a categorías completas («Marcar todas» para todo el club)");
+        for (String idioma : List.of("ca", "en")) {
+            assertThat(cargar(idioma).getProperty("cuentaActivada.cuerpo")).contains("Fan Zone")
+                    .contains("¡El Mutxamel se siente!");
+            assertThat(cargar(idioma).getProperty("rol.ENTRENADOR")).contains(idioma.equals("ca")
+                    ? "«Gestió del calendari»" : "\"Calendar management\"").contains("3 ");
+            assertThat(cargar(idioma).getProperty("rol.COORDINADOR")).contains(idioma.equals("ca")
+                    ? "«Resoltes»" : "\"Resolved\"");
+        }
+    }
+
 
     // ---- cuenta sin jugadores --------------------------------------------------------------------------------------------
 
