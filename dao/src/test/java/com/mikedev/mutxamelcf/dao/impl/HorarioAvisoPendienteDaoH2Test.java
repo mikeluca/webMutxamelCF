@@ -58,4 +58,21 @@ class HorarioAvisoPendienteDaoH2Test {
 
         assertThat(dao.obtenerEquiposConCambioAnteriorA(a(13, 0))).isEmpty();
     }
+
+    @Test
+    void unCambioPosteriorAlLimiteNoSeBorraYElSiguientePasoLoAvisa() {
+        dao.marcar(10L, a(12, 0));
+        Timestamp limite = a(12, 10);
+
+        // Mientras se enviaba el aviso llegó otro cambio
+        dao.marcar(10L, a(12, 11));
+        dao.eliminarSiNoHayCambiosPosteriores(10L, limite);
+
+        assertThat(dao.obtenerEquiposConCambioAnteriorA(a(12, 30))).containsExactly(10L);
+
+        // Sin cambios nuevos, sí se borra
+        dao.eliminarSiNoHayCambiosPosteriores(10L, a(12, 30));
+
+        assertThat(dao.obtenerEquiposConCambioAnteriorA(a(13, 0))).isEmpty();
+    }
 }

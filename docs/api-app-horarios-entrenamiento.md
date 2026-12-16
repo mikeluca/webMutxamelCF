@@ -58,3 +58,6 @@ cambiar la hora o el lugar de una sesión concreta (`PUT /{id}`). Nada de eso ca
 
 `GET /api/app/calendario?equipoId=…` devuelve `puedeGestionarHorario` (`true` solo para coordinador y ADMIN_APP): con `false` la app
 enseña el horario sin botones de añadir, editar ni borrar. También devuelve `festivos` del equipo en el rango.
+
+El aviso se borra con `DELETE ... WHERE FECHA_ULTIMO_CAMBIO <= limite`: un cambio que llega mientras se envía el aviso deja el registro y sale otro aviso 10 minutos después.
+`PUT` y `DELETE` de un horario de otra temporada que no es la activa dan 400 («Solo se puede cambiar el horario de la temporada activa.»).

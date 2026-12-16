@@ -79,7 +79,7 @@ public class AvisosCambioHorario {
 
             } finally {
 
-                avisoPendienteDao.eliminar(equipoId);
+                avisoPendienteDao.eliminarSiNoHayCambiosPosteriores(equipoId, limite);
             }
         }
 

@@ -38,6 +38,8 @@
 
 		<div th:if="${mensaje}" class="alert alert-success" role="status" th:text="${mensaje}"></div>
 		<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+		<div th:if="${soloLectura and temporadaSeleccionada != null}" class="alert alert-warning" role="status" id="avisoSoloLectura"
+			th:text="'Estás viendo la temporada ' + ${temporadaSeleccionada.nombre} + ': solo lectura. Los horarios se cambian en la temporada activa.'"></div>
 
 		<div class="d-flex align-items-end gap-3 flex-wrap mb-3 no-print">
 			<form method="get" th:action="@{/admin/horarios}">
@@ -59,7 +61,7 @@
 				<input class="form-check-input" type="checkbox" id="filtroInactivos" th:checked="${mostrarInactivosPorDefecto}">
 				<label class="form-check-label" for="filtroInactivos">Mostrar inactivos</label>
 			</div>
-			<button type="button" class="btn btn-primary btn-sm ms-auto" id="btnNuevo"
+			<button type="button" class="btn btn-primary btn-sm ms-auto" id="btnNuevo" th:unless="${soloLectura}"
 				th:disabled="${temporadaSeleccionada == null}"><i class="bi bi-plus-lg"></i> Nuevo horario</button>
 		</div>
 
@@ -128,7 +130,7 @@
 				<div class="modal-footer">
 					<button type="button" class="btn btn-outline-danger me-auto" id="btnBorrar" hidden><i class="bi bi-trash"></i> Borrar</button>
 					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-					<button type="submit" class="btn btn-primary">Guardar</button>
+					<button type="submit" class="btn btn-primary" id="btnGuardar" th:unless="${soloLectura}">Guardar</button>
 				</div>
 			</form>
 		</div>
@@ -143,6 +145,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 	<script th:inline="javascript">
 		const DATOS = JSON.parse(/*[[${cuadranteJson}]]*/ '{}');
+		const SOLO_LECTURA = /*[[${soloLectura}]]*/ false;
 		const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 		const PALETA = ['#0d6efd', '#198754', '#d63384', '#fd7e14', '#6f42c1', '#20c997', '#dc3545', '#0aa2c0', '#795548', '#5c636a'];
 		const PASO = 15; // minutos por fila
@@ -214,8 +217,8 @@
 				g.appendChild(et);
 				dias.forEach((d, i) => {
 					const c = document.createElement('div'); c.className = 'celda'; c.style.gridColumn = i + 2; c.style.gridRow = r + 2;
-					c.title = 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
-					c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
+					c.title = SOLO_LECTURA ? '' : 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
+					if (!SOLO_LECTURA) c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
 					g.appendChild(c);
 				});
 			}
@@ -250,8 +253,8 @@
 						btn.style.gridRow = (2 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
 						btn.style.width = (100 / cols.length) + '%';
 						btn.style.marginLeft = (b.k * 100 / cols.length) + '%';
-						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong><br>' + b.h.hora
-							+ (b.h.horaFin ? '–' + b.h.horaFin : ' <em>(sin hora de fin)</em>')
+						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong><br>' + escapar(b.h.hora)
+							+ (b.h.horaFin ? '–' + escapar(b.h.horaFin) : ' <em>(sin hora de fin)</em>')
 							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '');
 						btn.addEventListener('click', () => abrirEdicion(b.h));
 						g.appendChild(btn);
@@ -262,7 +265,7 @@
 			// Tabla imprimible
 			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
 			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
-				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + h.hora + (h.horaFin ? ' – ' + h.horaFin : '')
+				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + escapar(h.hora) + (h.horaFin ? ' – ' + escapar(h.horaFin) : '')
 				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td></tr>').join('')
 				|| '<tr><td colspan="5" class="text-center text-muted">No hay horarios.</td></tr>';
 		}
@@ -275,7 +278,7 @@
 				const a = document.createElement('a');
 				a.href = '#'; a.className = 'btn btn-outline-secondary btn-sm';
 				a.textContent = e.nombre + (e.categoria ? ' (' + e.categoria + ')' : '');
-				a.addEventListener('click', ev => { ev.preventDefault(); abrirNuevo({ equipoId: e.id }); });
+				a.addEventListener('click', ev => { ev.preventDefault(); if (!SOLO_LECTURA) abrirNuevo({ equipoId: e.id }); });
 				el('sinHorario').appendChild(a);
 			});
 		}
@@ -314,7 +317,8 @@
 			el('campoHoraFin').value = h.horaFin || '';
 			el('campoLugar').value = h.lugar || '';
 			el('campoActivo').checked = h.activo;
-			el('btnBorrar').hidden = false;
+			aplicarSoloLectura();
+			el('btnBorrar').hidden = SOLO_LECTURA;
 			el('btnBorrar').onclick = () => {
 				if (confirm('¿Borrar el horario de ' + h.equipoNombre + ' (' + DIAS[h.diaSemana] + ' ' + h.hora + ')? Se retirarán sus entrenamientos futuros.')) {
 					el('borrarId').value = h.id;
@@ -324,7 +328,13 @@
 			modal.show();
 		}
 
-		el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
+		function aplicarSoloLectura() {
+			if (!SOLO_LECTURA) return;
+			el('formHorario').querySelectorAll('input, select').forEach(c => { c.disabled = true; });
+			el('btnBorrar').hidden = true;
+		}
+
+		if (el('btnNuevo')) el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
 		selCat.addEventListener('change', () => { selector.sincronizar(); pintar(); });
 		selEq.addEventListener('change', pintar);
 		chkInact.addEventListener('change', pintar);

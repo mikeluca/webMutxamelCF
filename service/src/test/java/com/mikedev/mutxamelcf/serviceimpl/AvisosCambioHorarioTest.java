@@ -113,7 +113,18 @@ class AvisosCambioHorarioTest {
         verify(comunicacionService).crearPrivadaDelClub(any(), ids.capture(), any());
         assertThat(ids.getValue()).containsExactlyInAnyOrder(100L, 200L, 8L);
 
-        verify(pendientes).eliminar(EQUIPO_ID);
+        verify(pendientes).eliminarSiNoHayCambiosPosteriores(eq(EQUIPO_ID), any(Timestamp.class));
+    }
+
+    @Test
+    void elRegistroSeBorraConElMismoLimiteDeLaConsulta() {
+        when(horarioDao.obtenerActivosPorEquipo(EQUIPO_ID)).thenReturn(ejemplo());
+
+        avisos.enviarPendientes();
+
+        verify(pendientes).eliminarSiNoHayCambiosPosteriores(EQUIPO_ID,
+                Timestamp.valueOf(LocalDateTime.of(2026, 10, 21, 11, 50)));
+        verify(pendientes, never()).eliminar(any());
     }
 
     @Test
@@ -145,7 +156,7 @@ class AvisosCambioHorarioTest {
         avisos.enviarPendientes();
 
         verify(comunicacionService, never()).crearPrivadaDelClub(any(), anyList(), any());
-        verify(pendientes).eliminar(EQUIPO_ID);
+        verify(pendientes).eliminarSiNoHayCambiosPosteriores(eq(EQUIPO_ID), any(Timestamp.class));
     }
 
     @Test
@@ -156,6 +167,6 @@ class AvisosCambioHorarioTest {
 
         avisos.enviarPendientes();
 
-        verify(pendientes).eliminar(eq(EQUIPO_ID));
+        verify(pendientes).eliminarSiNoHayCambiosPosteriores(eq(EQUIPO_ID), any(Timestamp.class));
     }
 }

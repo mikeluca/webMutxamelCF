@@ -1,6 +1,5 @@
 package com.mikedev.mutxamelcf.mvc.controller;
 
-import java.util.Date;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -18,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mikedev.mutxamelcf.model.CuadranteClubResponse;
+import com.mikedev.mutxamelcf.model.HorarioClubResponse;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamientoActualizarRequest;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamientoCrearRequest;
 import com.mikedev.mutxamelcf.model.HorarioOperacionResponse;
@@ -63,11 +63,17 @@ public class HorariosAdminController {
 
         CuadranteClubResponse cuadrante = horarioService.cuadranteClub(seleccionada != null ? seleccionada.getId() : null);
 
-        // Una temporada que todavía no ha empezado muestra también los horarios inactivos (los copiados del año anterior)
-        boolean sinEmpezar = seleccionada != null && seleccionada.getFechaInicio() != null
-                && seleccionada.getFechaInicio().after(new Date());
+        // Solo se cambian los horarios de la temporada activa; las demás se consultan
+        TemporadaDTO activa = temporadaService.obtenerTemporadaActiva();
+        boolean esActiva = seleccionada != null && activa != null && activa.getId().equals(seleccionada.getId());
 
-        model.addAttribute("mostrarInactivosPorDefecto", sinEmpezar);
+        // Se enseñan los inactivos de entrada si la temporada no tiene ninguno activo y sí alguno inactivo (los copiados
+        // al cerrar la temporada anterior)
+        boolean hayActivos = cuadrante.horarios().stream().anyMatch(HorarioClubResponse::activo);
+        boolean hayInactivos = cuadrante.horarios().stream().anyMatch(h -> !h.activo());
+
+        model.addAttribute("soloLectura", !esActiva);
+        model.addAttribute("mostrarInactivosPorDefecto", !hayActivos && hayInactivos);
         model.addAttribute("cuadranteJson", objectMapper.writeValueAsString(cuadrante));
 
         return "admin/horarios";

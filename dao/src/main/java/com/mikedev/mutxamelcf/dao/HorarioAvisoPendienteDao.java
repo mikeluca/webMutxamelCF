@@ -16,4 +16,10 @@ public interface HorarioAvisoPendienteDao {
     List<Long> obtenerEquiposConCambioAnteriorA(Timestamp limite);
 
     void eliminar(Long equipoId);
+
+    /**
+     * Borra el registro solo si no ha habido cambios después de {@code limite}: un cambio que llegó mientras se enviaba el
+     * aviso deja el registro para que salga otro aviso más tarde.
+     */
+    void eliminarSiNoHayCambiosPosteriores(Long equipoId, java.sql.Timestamp limite);
 }

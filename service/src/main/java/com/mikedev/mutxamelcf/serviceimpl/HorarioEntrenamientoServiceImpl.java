@@ -145,6 +145,8 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
             throw new IllegalArgumentException("El horario no existe");
         }
 
+        exigirTemporadaActiva(horario);
+
         // Cómo estaba antes del cambio: las sesiones sin editar a mano son las que aún tienen estos valores
         int diaAntes = horario.getDiaSemana();
         String horaAntes = horario.getHora();
@@ -242,6 +244,13 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
         if (horario == null) {
             throw new IllegalArgumentException("El horario no existe");
+        }
+
+        exigirTemporadaActiva(horario);
+
+        // Ya estaba inactivo: no hay nada que cambiar, ni sesiones que retirar ni aviso que dar
+        if (!horario.isActivo()) {
+            return new HorarioOperacionResponse(null, ResumenHorario.NINGUNO);
         }
 
         horario.setActivo(false);
@@ -357,6 +366,18 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     }
 
     // ---- Utilidades ------------------------------------------------------------------------------------------------
+
+    static final String MENSAJE_SOLO_TEMPORADA_ACTIVA = "Solo se puede cambiar el horario de la temporada activa.";
+
+    /** Los horarios de una temporada pasada (o de una futura) solo se consultan. */
+    private void exigirTemporadaActiva(HorarioEntrenamiento horario) {
+
+        TemporadaDTO activa = temporadaService.obtenerTemporadaActiva();
+
+        if (activa != null && horario.getTemporadaId() != null && !horario.getTemporadaId().equals(activa.getId())) {
+            throw new IllegalArgumentException(MENSAJE_SOLO_TEMPORADA_ACTIVA);
+        }
+    }
 
     /** Un cambio del horario semanal: el equipo recibirá un solo aviso unos minutos después del último cambio. */
     private void marcarCambio(Long equipoId) {

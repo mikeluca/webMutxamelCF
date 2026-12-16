@@ -43,4 +43,10 @@ public class HorarioAvisoPendienteDaoImpl implements HorarioAvisoPendienteDao {
     public void eliminar(Long equipoId) {
         jdbcTemplate.update("DELETE FROM HORARIO_AVISOS_PENDIENTES WHERE EQUIPO_ID = ?", equipoId);
     }
+
+    @Override
+    public void eliminarSiNoHayCambiosPosteriores(Long equipoId, Timestamp limite) {
+        jdbcTemplate.update("DELETE FROM HORARIO_AVISOS_PENDIENTES WHERE EQUIPO_ID = ? AND FECHA_ULTIMO_CAMBIO <= ?",
+                equipoId, limite);
+    }
 }

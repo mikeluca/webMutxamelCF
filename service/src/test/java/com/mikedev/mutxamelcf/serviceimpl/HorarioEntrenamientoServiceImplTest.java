@@ -450,4 +450,53 @@ class HorarioEntrenamientoServiceImplTest {
         assertThat(cuadrante.equiposSinHorario()).extracting("nombre").containsExactly("Alevín B");
         assertThat(cuadrante.lugares()).containsExactly("Campo Municipal");
     }
+    // ---------- solo la temporada activa ----------
+
+    private void haciaOtraTemporada(HorarioEntrenamiento horario) {
+        com.mikedev.mutxamelcf.model.TemporadaDTO activa = new com.mikedev.mutxamelcf.model.TemporadaDTO();
+        activa.setId(5L);
+        horario.setTemporadaId(4L);
+        when(temporadaService.obtenerTemporadaActiva()).thenReturn(activa);
+    }
+
+    @Test
+    void actualizarUnHorarioDeOtraTemporadaDaError() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        haciaOtraTemporada(existente);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("19:00", "Campo Municipal")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Solo se puede cambiar el horario de la temporada activa.");
+
+        verify(horarioEntrenamientoDao, never()).actualizar(any());
+        verify(sesionEntrenamientoService, never()).generarSesiones(any(), any());
+    }
+
+    @Test
+    void eliminarUnHorarioDeOtraTemporadaDaError() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        haciaOtraTemporada(existente);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+
+        assertThatThrownBy(() -> service.eliminar(null, "admin", HORARIO_ID))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Solo se puede cambiar el horario de la temporada activa.");
+
+        verify(avisoPendienteDao, never()).marcar(any(), any());
+    }
+
+    @Test
+    void borrarUnHorarioYaInactivoNoRetiraSesionesNiMarcaElCambio() {
+        HorarioEntrenamiento inactivo = horarioExistente(2, false);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(inactivo);
+
+        var resultado = service.eliminar(null, "admin", HORARIO_ID);
+
+        assertThat(resultado.resumen()).isEqualTo(com.mikedev.mutxamelcf.model.ResumenHorario.NINGUNO);
+        verify(sesionEntrenamientoService, never()).retirarFuturasPorHorario(any(), any());
+        verify(horarioEntrenamientoDao, never()).actualizar(any());
+        verify(avisoPendienteDao, never()).marcar(any(), any());
+    }
 }

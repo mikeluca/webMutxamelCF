@@ -2,6 +2,7 @@ package com.mikedev.mutxamelcf.mvc.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.reset;
@@ -141,5 +142,27 @@ class HorariosAdminPaginaTest {
                 .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")
                 .param("horaFin", "22:00"))
                 .andExpect(flash().attribute("error", "El entrenamiento no puede durar más de 3 horas"));
+    }
+
+    @Test
+    void unaTemporadaQueNoEsLaActivaEsDeSoloLectura() throws Exception {
+        TemporadaDTO pasada = new TemporadaDTO();
+        pasada.setId(4L);
+        pasada.setNombre("2025/2026");
+        when(temporadaService.obtenerPorId(4L)).thenReturn(pasada);
+        when(horarioService.cuadranteClub(4L)).thenReturn(new CuadranteClubResponse(4L, List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/admin/horarios?temporadaId=4").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("id=\"btnNuevo\""))))
+                .andExpect(content().string(containsString("Estás viendo la temporada 2025/2026: solo lectura. "
+                        + "Los horarios se cambian en la temporada activa.")));
+    }
+
+    @Test
+    void laTemporadaActivaSiTieneElBotonNuevoYNoElAvisoDeSoloLectura() throws Exception {
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(content().string(containsString("id=\"btnNuevo\"")))
+                .andExpect(content().string(not(containsString("solo lectura. Los horarios"))));
     }
 }

@@ -32,3 +32,11 @@ Los avisos a los equipos sí van en es/ca/en (`avisos_*.properties`). Detalle de
 ## SQL
 
 `sql/2026-12-19_horarios_hora_fin.sql`: `HORA_FIN` en `HORARIOS_ENTRENAMIENTO` y `SESIONES_ENTRENAMIENTO`, y la tabla `HORARIO_AVISOS_PENDIENTES`.
+
+## Solo la temporada activa
+
+Solo se cambia el horario de la **temporada activa**. El servicio (app y panel) devuelve 400 «Solo se puede cambiar el horario de la temporada activa.»
+al editar o borrar un horario de otra temporada. En el panel, una temporada que no es la activa es de **solo lectura**: sin «Nuevo horario», los huecos
+y los enlaces de «Equipos sin horario» no abren nada, el modal se abre con los campos deshabilitados y sin Guardar ni Borrar, y arriba sale un aviso.
+«Mostrar inactivos» viene activado de entrada si la temporada no tiene ningún horario activo y sí alguno inactivo (los copiados al cerrar la temporada).
+Borrar un horario que ya estaba inactivo no retira sesiones ni marca cambio.
