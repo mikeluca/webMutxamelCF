@@ -750,6 +750,8 @@ public class NuevaTemporadaServiceImpl implements NuevaTemporadaService {
 		// 4. Cuerpo técnico: se desasigna salvo el de los equipos de adultos
 		int desasignados = cierreDao.desasignarCuerpoTecnico();
 
+		// 5. Horarios: el borrador del panel de la temporada que acaba se descarta (no tiene sentido en la nueva)
+		int borradorHorarios = cierreDao.eliminarBorradorHorarios(origen.getId());
 		// 5. Horarios: se copian a la nueva temporada (desactivados), se desactivan los viejos y se limpian las sesiones
 		int horarios = cierreDao.copiarHorariosActivos(origen.getId(), destino.getId());
 		cierreDao.desactivarHorarios(origen.getId());
@@ -768,10 +770,10 @@ public class NuevaTemporadaServiceImpl implements NuevaTemporadaService {
 		}
 
 		logger.info("Temporada cerrada: origen={}, destino={}, bajas={}, pruebas={}, formativos={}, adultos={}, "
-				+ "yaDeBaja={}, fotoCuerpoTecnico={}, cuerpoTecnicoDesasignado={}, horariosCopiados={}, "
+				+ "yaDeBaja={}, fotoCuerpoTecnico={}, cuerpoTecnicoDesasignado={}, horariosCopiados={}, borradorHorariosDescartado={}, "
 				+ "sesionesBorradas={}, conceptosCopiados={}, notificacionesBorradas={}", origen.getNombre(),
 				destino.getNombre(), reparto.bajas().size(), reparto.pruebas().size(), reparto.formativos().size(),
-				reparto.adultos().size(), reparto.yaDeBaja(), foto, desasignados, horarios, sesiones, conceptos,
+				reparto.adultos().size(), reparto.yaDeBaja(), foto, desasignados, horarios, borradorHorarios, sesiones, conceptos,
 				notificaciones);
 	}
 

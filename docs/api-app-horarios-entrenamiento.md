@@ -9,6 +9,8 @@
 
 La comprobación va **antes** que cualquier otra (un entrenador recibe el 403 aunque el horario no exista).
 
+**La app trabaja siempre con los horarios publicados**, directamente: lo que se cambia en Panel → Horarios queda en un borrador (`HORARIOS_BORRADOR`) que no llega aquí (ni entrenamientos, ni calendario, ni avisos) hasta pulsar «Cargar en la app» (ver [horarios-panel.md](horarios-panel.md)). El borrador no se expone en la API.
+
 ## Hora de fin (`horaFin`)
 
 `horaFin` ("HH:mm", opcional) viaja en horarios, sesiones y calendario. Se valida con la hora de inicio: tiene que ser **posterior** y el

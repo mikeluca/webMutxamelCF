@@ -1,0 +1,30 @@
+package com.mikedev.mutxamelcf.model;
+
+/** Los datos de un horario que se comparan entre el borrador y lo publicado. */
+public record DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
+
+    private static final String[] DIAS = { "", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+
+    /** "Martes 18:00–19:30 · Els Oms" (más "· inactivo" si lo está). */
+    public String resumen() {
+
+        StringBuilder texto = new StringBuilder();
+
+        texto.append(diaSemana != null && diaSemana >= 1 && diaSemana <= 7 ? DIAS[diaSemana] : "?");
+        texto.append(' ').append(hora == null ? "" : hora);
+
+        if (horaFin != null && !horaFin.isBlank()) {
+            texto.append('–').append(horaFin);
+        }
+
+        if (lugar != null && !lugar.isBlank()) {
+            texto.append(" · ").append(lugar);
+        }
+
+        if (!activo) {
+            texto.append(" · inactivo");
+        }
+
+        return texto.toString();
+    }
+}

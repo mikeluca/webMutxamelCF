@@ -18,6 +18,15 @@
 		.bloque { margin: 1px; padding: 2px 5px; border-radius: 4px; color: #fff; font-size: .75rem; line-height: 1.15; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
 		.bloque.sin-fin { border-bottom: 2px dashed rgba(255, 255, 255, .85); }
 		.bloque.inactivo { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .45) 0 6px, transparent 6px 12px); filter: grayscale(1); opacity: .7; }
+		/* Marcas del borrador */
+		.bloque.nuevo { box-shadow: inset 0 0 0 3px #198754; }
+		.bloque.modificado { box-shadow: inset 0 0 0 3px #fd7e14; }
+		.bloque.quitar { background: #adb5bd !important; text-decoration: line-through; box-shadow: inset 0 0 0 2px #6c757d; }
+		.bloque .etq { display: inline-block; padding: 0 4px; margin-left: 3px; border-radius: 3px; background: #fff; color: #212529; font-size: .62rem; font-weight: 700; text-decoration: none; }
+		.bloque.nuevo .etq { color: #198754; }
+		.bloque.modificado .etq { color: #c25e00; }
+		.bloque .conflicto { display: inline-block; padding: 0 3px; margin-left: 3px; border-radius: 50%; background: #fff; color: #dc3545; font-size: .7rem; }
+		.banda-borrador { position: sticky; top: 0; z-index: 1030; }
 		.leyenda-cat { display: inline-flex; align-items: center; gap: .3rem; margin-right: .9rem; font-size: .85rem; }
 		.leyenda-cat i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 		@media print { .no-print, nav { display: none !important; } }
@@ -32,9 +41,42 @@
 		<h1 class="admin-screen-title">Horarios de entrenamiento</h1>
 
 		<p class="text-muted no-print">
-			El horario semanal de todos los equipos. Al cambiarlo se actualizan los entrenamientos futuros ya generados y,
-			pasados unos minutos sin nuevos cambios, el equipo recibe <strong>un solo aviso</strong> con el horario completo.
+			El horario semanal de todos los equipos. Al cargar el borrador en la app se actualizan los entrenamientos futuros
+			ya generados y, pasados unos minutos sin nuevos cambios, cada equipo afectado recibe <strong>un solo aviso</strong>
+			con su horario completo.
 		</p>
+
+		<p class="text-muted small no-print" id="notaBorrador" th:unless="${soloLectura or hayBorrador}">
+			Los cambios que hagas aquí se guardan en un borrador y no llegan a la app hasta que pulses Cargar en la app.
+		</p>
+
+		<div th:if="${borradorDeOtraTemporada and !hayBorrador}" class="alert alert-danger no-print" role="alert" id="avisoBorradorAjeno">
+			Hay un borrador de otra temporada: descártalo para poder cambiar los horarios de esta.
+			<form method="post" th:action="@{/admin/horarios/descartar}" class="d-inline ms-2"
+				onsubmit="return confirm('¿Descartar el borrador? Los horarios de la app no cambian.');">
+				<button type="submit" class="btn btn-outline-danger btn-sm">Descartar borrador</button>
+			</form>
+		</div>
+
+		<div th:if="${hayBorrador}" class="alert alert-warning banda-borrador no-print d-flex align-items-center flex-wrap gap-2" role="status" id="bandaBorrador">
+			<span class="me-auto">
+				<strong>Borrador:</strong>
+				<span th:text="${cambiosBorrador == 1} ? '1 cambio' : ${cambiosBorrador} + ' cambios'"></span> sin cargar en la app
+				<span th:if="${ultimoUsuario != null}" th:text="'(último cambio: ' + ${ultimoUsuario} + (${ultimoCambio != null} ? ', ' + ${ultimoCambio} : '') + ')'"></span>
+			</span>
+			<div class="form-check form-switch mb-0">
+				<input class="form-check-input" type="checkbox" role="switch" id="verPublicado">
+				<label class="form-check-label" for="verPublicado">Ver lo que hay en la app</label>
+			</div>
+			<a th:if="${cambiosBorrador > 0}" th:href="@{/admin/horarios/cargar}" class="btn btn-success btn-sm" id="btnCargar">
+				<i class="bi bi-cloud-upload"></i> Cargar en la app</a>
+			<button th:unless="${cambiosBorrador > 0}" type="button" class="btn btn-success btn-sm" id="btnCargar" disabled>
+				<i class="bi bi-cloud-upload"></i> Cargar en la app</button>
+			<form method="post" th:action="@{/admin/horarios/descartar}" class="d-inline"
+				onsubmit="return confirm('¿Descartar el borrador? Se pierden los cambios sin cargar y los horarios de la app no cambian.');">
+				<button type="submit" class="btn btn-outline-danger btn-sm" id="btnDescartar"><i class="bi bi-x-circle"></i> Descartar borrador</button>
+			</form>
+		</div>
 
 		<div th:if="${mensaje}" class="alert alert-success" role="status" th:text="${mensaje}"></div>
 		<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
@@ -79,7 +121,7 @@
 			<h2 class="h5">Vista en tabla (para imprimir)</h2>
 			<button type="button" class="btn btn-outline-secondary btn-sm mb-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 			<table class="table table-sm table-striped w-100" id="tablaHorarios">
-				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Estado</th></tr></thead>
+				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Activo</th><th>Estado</th></tr></thead>
 				<tbody></tbody>
 			</table>
 		</section>
@@ -94,7 +136,8 @@
 					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 				</div>
 				<div class="modal-body row g-3">
-					<input type="hidden" name="id" id="campoId">
+					<input type="hidden" name="horarioId" id="campoHorarioId">
+					<input type="hidden" name="borradorId" id="campoBorradorId">
 					<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada != null ? temporadaSeleccionada.id : ''}">
 					<div class="col-12">
 						<label class="form-label" for="campoEquipo">Equipo</label>
@@ -129,6 +172,7 @@
 				</div>
 				<div class="modal-footer">
 					<button type="button" class="btn btn-outline-danger me-auto" id="btnBorrar" hidden><i class="bi bi-trash"></i> Borrar</button>
+					<button type="button" class="btn btn-outline-success me-auto" id="btnRecuperar" hidden><i class="bi bi-arrow-counterclockwise"></i> Recuperar</button>
 					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
 					<button type="submit" class="btn btn-primary" id="btnGuardar" th:unless="${soloLectura}">Guardar</button>
 				</div>
@@ -137,7 +181,13 @@
 	</div>
 
 	<form method="post" th:action="@{/admin/horarios/borrar}" id="formBorrar" hidden>
-		<input type="hidden" name="id" id="borrarId">
+		<input type="hidden" name="horarioId" id="borrarHorarioId">
+		<input type="hidden" name="borradorId" id="borrarBorradorId">
+		<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada != null ? temporadaSeleccionada.id : ''}">
+	</form>
+
+	<form method="post" th:action="@{/admin/horarios/recuperar}" id="formRecuperar" hidden>
+		<input type="hidden" name="borradorId" id="recuperarBorradorId">
 		<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada != null ? temporadaSeleccionada.id : ''}">
 	</form>
 
@@ -150,14 +200,21 @@
 		const PALETA = ['#0d6efd', '#198754', '#d63384', '#fd7e14', '#6f42c1', '#20c997', '#dc3545', '#0aa2c0', '#795548', '#5c636a'];
 		const PASO = 15; // minutos por fila
 		const DURACION_SIN_FIN = 90;
+		const ETIQUETAS_ESTADO = { SIN_CAMBIOS: 'Sin cambios', NUEVO: 'Nuevo', MODIFICADO: 'Modificado', BORRADO: 'Se quitará' };
 
 		const aMin = h => { const p = (h || '').split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1] || '0', 10); };
 		const aHora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 		const el = id => document.getElementById(id);
 
+		// Con borrador se pinta el borrador; el interruptor "Ver lo que hay en la app" pinta lo publicado, solo lectura
+		const verPublicado = el('verPublicado');
+		const viendoPublicado = () => !!verPublicado && verPublicado.checked;
+		const soloLectura = () => SOLO_LECTURA || viendoPublicado();
+		const filasActuales = () => viendoPublicado() ? DATOS.publicados : DATOS.horarios;
+
 		// Categorías en el orden del club (por el orden de los equipos) y su color fijo
 		const equipos = new Map();
-		DATOS.horarios.forEach(h => equipos.set(h.equipoId, { id: h.equipoId, nombre: h.equipoNombre, categoria: h.categoria, orden: h.ordenEquipo }));
+		DATOS.horarios.concat(DATOS.publicados).forEach(h => { if (!equipos.has(h.equipoId)) equipos.set(h.equipoId, { id: h.equipoId, nombre: h.equipoNombre, categoria: h.categoria, orden: h.ordenEquipo }); });
 		DATOS.equiposSinHorario.forEach(e => { if (!equipos.has(e.id)) equipos.set(e.id, { id: e.id, nombre: e.nombre, categoria: e.categoria, orden: 9999 }); });
 		const listaEquipos = Array.from(equipos.values()).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
 		const categorias = [];
@@ -181,8 +238,14 @@
 
 		function escapar(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
 
+		// "Martes 18:00–19:30 · Els Oms" (lo que hay en la app, para el title de los modificados)
+		function textoDatos(d) {
+			if (!d) return '';
+			return DIAS[d.diaSemana] + ' ' + d.hora + (d.horaFin ? '–' + d.horaFin : '') + (d.lugar ? ' · ' + d.lugar : '') + (d.activo ? '' : ' · inactivo');
+		}
+
 		function visibles() {
-			return DATOS.horarios.filter(h =>
+			return filasActuales().filter(h =>
 				(chkInact.checked || h.activo)
 				&& (!selCat.value || h.categoria === selCat.value)
 				&& (!selEq.value || String(h.equipoId) === selEq.value));
@@ -190,10 +253,13 @@
 
 		function pintar() {
 			const hs = visibles();
+			const lectura = soloLectura();
 			FiltrosPanel.guardarEnUrl({ categoria: selCat.value, equipo: selEq.value, inactivos: chkInact.checked ? '1' : '0' });
+			if (el('btnNuevo')) el('btnNuevo').disabled = lectura;
 
-			const conFinde = DATOS.horarios.some(h => h.diaSemana >= 6);
-			const dias = conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || DATOS.horarios.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
+			const todas = filasActuales();
+			const conFinde = todas.some(h => h.diaSemana >= 6);
+			const dias = conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || todas.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
 
 			let ini = 16 * 60, fin = 22 * 60;
 			hs.forEach(h => {
@@ -217,8 +283,8 @@
 				g.appendChild(et);
 				dias.forEach((d, i) => {
 					const c = document.createElement('div'); c.className = 'celda'; c.style.gridColumn = i + 2; c.style.gridRow = r + 2;
-					c.title = SOLO_LECTURA ? '' : 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
-					if (!SOLO_LECTURA) c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
+					c.title = lectura ? '' : 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
+					if (!lectura) c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
 					g.appendChild(c);
 				});
 			}
@@ -245,15 +311,24 @@
 						cols[k] = b.b; b.k = k;
 					});
 					grupo.items.forEach(b => {
+						const estado = b.h.estado || 'SIN_CAMBIOS';
 						const btn = document.createElement('button');
 						btn.type = 'button';
-						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo');
+						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo')
+							+ (estado === 'NUEVO' ? ' nuevo' : estado === 'MODIFICADO' ? ' modificado' : estado === 'BORRADO' ? ' quitar' : '');
 						btn.style.background = colorDe(b.h.categoria);
 						btn.style.gridColumn = i + 2;
 						btn.style.gridRow = (2 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
 						btn.style.width = (100 / cols.length) + '%';
 						btn.style.marginLeft = (b.k * 100 / cols.length) + '%';
-						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong><br>' + escapar(b.h.hora)
+						const avisos = [];
+						if (b.h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(b.h.antes));
+						if (b.h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
+						btn.title = avisos.join('\n');
+						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong>'
+							+ (estado === 'SIN_CAMBIOS' ? '' : '<span class="etq">' + ETIQUETAS_ESTADO[estado] + '</span>')
+							+ (b.h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
+							+ '<br>' + escapar(b.h.hora)
 							+ (b.h.horaFin ? '–' + escapar(b.h.horaFin) : ' <em>(sin hora de fin)</em>')
 							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '');
 						btn.addEventListener('click', () => abrirEdicion(b.h));
@@ -266,19 +341,27 @@
 			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
 			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
 				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + escapar(h.hora) + (h.horaFin ? ' – ' + escapar(h.horaFin) : '')
-				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td></tr>').join('')
-				|| '<tr><td colspan="5" class="text-center text-muted">No hay horarios.</td></tr>';
+				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td><td>'
+				+ ETIQUETAS_ESTADO[h.estado || 'SIN_CAMBIOS'] + '</td></tr>').join('')
+				|| '<tr><td colspan="6" class="text-center text-muted">No hay horarios.</td></tr>';
 		}
 
-		// Equipos sin horario: enlaces que abren "Nuevo horario"
+		// Equipos sin horario: enlaces que abren "Nuevo horario". Con borrador salen del borrador; viendo lo publicado, de lo publicado
+		function sinHorarioActual() {
+			if (!viendoPublicado()) return DATOS.equiposSinHorario;
+			return listaEquipos.filter(e => !DATOS.publicados.some(h => h.activo && h.equipoId === e.id))
+				.map(e => ({ id: e.id, nombre: e.nombre, categoria: e.categoria }));
+		}
+
 		function pintarSinHorario() {
-			el('sinHorarioVacio').hidden = DATOS.equiposSinHorario.length > 0;
+			const lista = sinHorarioActual();
+			el('sinHorarioVacio').hidden = lista.length > 0;
 			el('sinHorario').innerHTML = '';
-			DATOS.equiposSinHorario.forEach(e => {
+			lista.forEach(e => {
 				const a = document.createElement('a');
 				a.href = '#'; a.className = 'btn btn-outline-secondary btn-sm';
 				a.textContent = e.nombre + (e.categoria ? ' (' + e.categoria + ')' : '');
-				a.addEventListener('click', ev => { ev.preventDefault(); if (!SOLO_LECTURA) abrirNuevo({ equipoId: e.id }); });
+				a.addEventListener('click', ev => { ev.preventDefault(); if (!soloLectura()) abrirNuevo({ equipoId: e.id }); });
 				el('sinHorario').appendChild(a);
 			});
 		}
@@ -291,9 +374,17 @@
 			if (seleccion) s.value = seleccion;
 		}
 
+		// Campos del formulario activos o no (solo lectura, o un horario que se va a quitar)
+		function habilitarCampos(si) {
+			el('formHorario').querySelectorAll('input:not([type=hidden]), select').forEach(c => { c.disabled = !si; });
+			if (el('btnGuardar')) el('btnGuardar').hidden = !si;
+		}
+
 		function abrirNuevo(pre) {
 			el('modalTitulo').textContent = 'Nuevo horario';
-			el('campoId').value = '';
+			el('campoHorarioId').value = '';
+			el('campoBorradorId').value = '';
+			habilitarCampos(true);
 			rellenarEquipos(pre.equipoId);
 			el('campoEquipo').hidden = false; el('campoEquipo').disabled = false; el('campoEquipoTexto').hidden = true;
 			el('campoDia').value = pre.diaSemana || 1;
@@ -302,13 +393,19 @@
 			el('campoLugar').value = '';
 			el('campoActivo').checked = true;
 			el('btnBorrar').hidden = true;
+			el('btnRecuperar').hidden = true;
 			modal.show();
 		}
 
 		function abrirEdicion(h) {
-			el('modalTitulo').textContent = 'Editar horario';
-			el('campoId').value = h.id;
+			const lectura = soloLectura();
+			const quitado = h.estado === 'BORRADO';
+
+			el('modalTitulo').textContent = lectura ? 'Horario' : quitado ? 'Horario que se quitará' : 'Editar horario';
+			el('campoHorarioId').value = h.horarioId || '';
+			el('campoBorradorId').value = h.borradorId || '';
 			rellenarEquipos(h.equipoId);
+			habilitarCampos(!lectura && !quitado);
 			// El equipo no se cambia al editar: se muestra solo lectura
 			el('campoEquipo').hidden = true; el('campoEquipo').disabled = true;
 			el('campoEquipoTexto').hidden = false; el('campoEquipoTexto').value = h.equipoNombre;
@@ -317,27 +414,30 @@
 			el('campoHoraFin').value = h.horaFin || '';
 			el('campoLugar').value = h.lugar || '';
 			el('campoActivo').checked = h.activo;
-			aplicarSoloLectura();
-			el('btnBorrar').hidden = SOLO_LECTURA;
+			el('btnBorrar').hidden = lectura || quitado;
+			el('btnRecuperar').hidden = lectura || !quitado;
 			el('btnBorrar').onclick = () => {
-				if (confirm('¿Borrar el horario de ' + h.equipoNombre + ' (' + DIAS[h.diaSemana] + ' ' + h.hora + ')? Se retirarán sus entrenamientos futuros.')) {
-					el('borrarId').value = h.id;
+				const nuevo = !h.horarioId;
+				const texto = '¿Quitar el horario de ' + h.equipoNombre + ' (' + DIAS[h.diaSemana] + ' ' + h.hora + ')? '
+					+ (nuevo ? 'Se elimina del borrador.' : 'Se marca para quitarlo: no cambia nada en la app hasta que pulses Cargar en la app.');
+				if (confirm(texto)) {
+					el('borrarHorarioId').value = h.horarioId || '';
+					el('borrarBorradorId').value = h.borradorId || '';
 					el('formBorrar').submit();
 				}
 			};
+			el('btnRecuperar').onclick = () => {
+				el('recuperarBorradorId').value = h.borradorId || '';
+				el('formRecuperar').submit();
+			};
 			modal.show();
-		}
-
-		function aplicarSoloLectura() {
-			if (!SOLO_LECTURA) return;
-			el('formHorario').querySelectorAll('input, select').forEach(c => { c.disabled = true; });
-			el('btnBorrar').hidden = true;
 		}
 
 		if (el('btnNuevo')) el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
 		selCat.addEventListener('change', () => { selector.sincronizar(); pintar(); });
 		selEq.addEventListener('change', pintar);
 		chkInact.addEventListener('change', pintar);
+		if (verPublicado) verPublicado.addEventListener('change', () => { pintar(); pintarSinHorario(); });
 
 		pintar();
 		pintarSinHorario();

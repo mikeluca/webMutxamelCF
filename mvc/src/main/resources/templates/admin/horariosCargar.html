@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<title>Cargar horarios en la app | Mutxamel C.F.</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+	<link th:href="@{/css/estilos.css}" rel="stylesheet">
+	<link rel="icon" href="/images/favicon.ico" type="image/x-icon">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous">
+	<style>
+		.cambio { padding: .4rem .6rem; border-left: 4px solid #dee2e6; margin-bottom: .4rem; background: #fff; }
+		.cambio.nuevo { border-left-color: #198754; }
+		.cambio.modificado { border-left-color: #fd7e14; }
+		.cambio.borrado { border-left-color: #6c757d; color: #6c757d; }
+		.cambio.conflicto { border-left-color: #dc3545; background: #fff5f5; }
+		.cambio.en-app { border-left-color: #adb5bd; color: #6c757d; background: #f8f9fa; }
+	</style>
+</head>
+
+<body>
+	<div th:replace="~{admin/cabeceraAdmin.html}"></div>
+
+	<main class="admin-screen-shell lead">
+		<p class="dashboard-eyebrow mb-1">Administración Deportiva</p>
+		<h1 class="admin-screen-title">Cargar horarios en la app</h1>
+
+		<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+
+		<div th:if="${comparacion.borradorDeOtraTemporada}" class="alert alert-danger" role="alert" id="avisoOtraTemporada">
+			El borrador es de otra temporada: descártalo.
+		</div>
+
+		<div th:unless="${comparacion.hayBorrador}" class="alert alert-info" role="status" id="sinBorrador">
+			No hay ningún borrador. <a th:href="@{/admin/horarios}">Volver a Horarios</a>
+		</div>
+
+		<th:block th:if="${comparacion.hayBorrador}">
+
+			<p id="totales" th:if="${comparacion.hayCambios}"
+				th:text="'Se crearán ' + ${comparacion.nuevos} + ' horarios, se cambiarán ' + ${comparacion.modificados}
+					+ ' y se quitarán ' + ${comparacion.borrados} + ', en ' + ${comparacion.equiposAfectados} + ' equipos. '
+					+ 'Cada equipo afectado recibirá un aviso con su horario nuevo unos 10 minutos después.'"></p>
+			<p id="sinCambios" th:unless="${comparacion.hayCambios}" class="text-muted">
+				El borrador no tiene cambios respecto a lo que hay en la app.
+			</p>
+
+			<section th:each="equipo : ${comparacion.equipos}" class="mb-3">
+				<h2 class="h5" th:text="${equipo.equipoNombre}"></h2>
+				<div th:each="c : ${equipo.cambios}" class="cambio"
+					th:classappend="${c.cambiadoEnApp} ? 'conflicto' : (${c.tipo == 'NUEVO'} ? 'nuevo' : (${c.tipo == 'BORRADO'} ? 'borrado' : 'modificado'))">
+					<span th:if="${c.tipo == 'NUEVO'}"><strong>Nuevo:</strong> <span th:text="${c.despues.resumen()}"></span></span>
+					<span th:if="${c.tipo == 'MODIFICADO'}"><strong>Modificado:</strong>
+						<span th:text="${c.antes.resumen()}"></span> → <span th:text="${c.despues.resumen()}"></span></span>
+					<span th:if="${c.tipo == 'BORRADO'}"><strong>Se quitará:</strong> <span th:text="${c.antes.resumen()}"></span></span>
+					<div th:if="${c.cambiadoEnApp}" class="small text-danger mt-1">
+						<i class="bi bi-exclamation-triangle-fill"></i>
+						Cambiado en la app mientras tanto. Ahora en la app: <strong th:text="${c.antes.resumen()}"></strong>.
+						<span th:if="${c.tipo != 'BORRADO'}">El borrador pondrá: <strong th:text="${c.despues.resumen()}"></strong>.</span>
+						<span th:if="${c.tipo == 'BORRADO'}">El borrador lo quitará.</span>
+					</div>
+				</div>
+			</section>
+
+			<section th:if="${!comparacion.creadosEnApp.isEmpty()}" class="mb-3" id="creadosEnApp">
+				<h2 class="h5">Creados en la app después de empezar el borrador</h2>
+				<div th:each="c : ${comparacion.creadosEnApp}" class="cambio en-app">
+					<span th:text="${c.equipoNombre} + ': ' + ${c.antes.resumen()}"></span> — Se mantienen.
+				</div>
+			</section>
+
+			<form method="post" th:action="@{/admin/horarios/cargar}" class="mt-4"
+				onsubmit="return confirm('¿Cargar los horarios en la app? Se actualizarán los entrenamientos y cada equipo afectado recibirá un aviso.');">
+				<div th:if="${comparacion.hayConflictos}" class="form-check mb-3" id="bloqueSustituir">
+					<input class="form-check-input" type="checkbox" name="sustituir" id="sustituir" required>
+					<label class="form-check-label text-danger" for="sustituir">
+						Sustituir también los cambiados en la app
+						(<span th:text="${comparacion.conflictos}"></span>)
+					</label>
+				</div>
+				<a th:href="@{/admin/horarios}" class="btn btn-outline-secondary">Volver a Horarios</a>
+				<button type="submit" class="btn btn-success" id="btnConfirmarCarga"
+					th:disabled="${!comparacion.hayCambios or comparacion.borradorDeOtraTemporada}">
+					<i class="bi bi-cloud-upload"></i> Cargar en la app</button>
+			</form>
+		</th:block>
+	</main>
+</body>
+
+</html>

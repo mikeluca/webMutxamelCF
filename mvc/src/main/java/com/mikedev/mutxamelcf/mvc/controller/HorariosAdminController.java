@@ -16,19 +16,19 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mikedev.mutxamelcf.model.CuadranteClubResponse;
-import com.mikedev.mutxamelcf.model.HorarioClubResponse;
-import com.mikedev.mutxamelcf.model.HorarioEntrenamientoActualizarRequest;
-import com.mikedev.mutxamelcf.model.HorarioEntrenamientoCrearRequest;
-import com.mikedev.mutxamelcf.model.HorarioOperacionResponse;
-import com.mikedev.mutxamelcf.model.ResumenHorario;
+import com.mikedev.mutxamelcf.model.ComparacionBorrador;
+import com.mikedev.mutxamelcf.model.CuadranteBorradorResponse;
+import com.mikedev.mutxamelcf.model.HorarioBorradorFila;
+import com.mikedev.mutxamelcf.model.ResultadoCarga;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
-import com.mikedev.mutxamelcf.service.HorarioEntrenamientoService;
+import com.mikedev.mutxamelcf.service.HorarioBorradorService;
 import com.mikedev.mutxamelcf.service.TemporadaService;
 
 /**
- * Horarios de entrenamiento de todo el club (cuadrante semanal). Solo SUPER y ADMIN (ver PermisosPanel). Usa la misma
- * lógica que la app; el usuario del panel queda en el log y USUARIO_ACTUALIZO_ID se queda a NULL.
+ * Horarios de entrenamiento de todo el club (cuadrante semanal). Solo SUPER y ADMIN (ver PermisosPanel).
+ *
+ * Los cambios del panel se guardan en un <b>borrador</b> (HORARIOS_BORRADOR) que no llega a la app: ni entrenamientos
+ * ni calendario ni avisos. «Cargar en la app» lo aplica a los horarios publicados con la misma lógica que la app.
  */
 @Controller
 @RequestMapping("/admin/horarios")
@@ -36,13 +36,15 @@ public class HorariosAdminController {
 
     private static final Logger logger = LoggerFactory.getLogger(HorariosAdminController.class);
 
-    private final HorarioEntrenamientoService horarioService;
+    static final String MENSAJE_GUARDADO = "Guardado en el borrador. No llega a la app hasta que pulses Cargar en la app.";
+
+    private final HorarioBorradorService borradorService;
     private final TemporadaService temporadaService;
     private final ObjectMapper objectMapper;
 
-    public HorariosAdminController(HorarioEntrenamientoService horarioService, TemporadaService temporadaService,
+    public HorariosAdminController(HorarioBorradorService borradorService, TemporadaService temporadaService,
             ObjectMapper objectMapper) {
-        this.horarioService = horarioService;
+        this.borradorService = borradorService;
         this.temporadaService = temporadaService;
         this.objectMapper = objectMapper;
     }
@@ -61,7 +63,7 @@ public class HorariosAdminController {
         model.addAttribute("temporadas", temporadas);
         model.addAttribute("temporadaSeleccionada", seleccionada);
 
-        CuadranteClubResponse cuadrante = horarioService.cuadranteClub(seleccionada != null ? seleccionada.getId() : null);
+        CuadranteBorradorResponse cuadrante = borradorService.cuadrante(seleccionada != null ? seleccionada.getId() : null);
 
         // Solo se cambian los horarios de la temporada activa; las demás se consultan
         TemporadaDTO activa = temporadaService.obtenerTemporadaActiva();
@@ -69,56 +71,34 @@ public class HorariosAdminController {
 
         // Se enseñan los inactivos de entrada si la temporada no tiene ninguno activo y sí alguno inactivo (los copiados
         // al cerrar la temporada anterior)
-        boolean hayActivos = cuadrante.horarios().stream().anyMatch(HorarioClubResponse::activo);
+        boolean hayActivos = cuadrante.horarios().stream().anyMatch(HorarioBorradorFila::activo);
         boolean hayInactivos = cuadrante.horarios().stream().anyMatch(h -> !h.activo());
 
         model.addAttribute("soloLectura", !esActiva);
         model.addAttribute("mostrarInactivosPorDefecto", !hayActivos && hayInactivos);
+        model.addAttribute("hayBorrador", esActiva && cuadrante.hayBorrador());
+        model.addAttribute("borradorDeOtraTemporada", esActiva && cuadrante.borradorDeOtraTemporada());
+        model.addAttribute("cambiosBorrador", cuadrante.cambios());
+        model.addAttribute("ultimoUsuario", cuadrante.ultimoUsuario());
+        model.addAttribute("ultimoCambio", cuadrante.ultimoCambio());
         model.addAttribute("cuadranteJson", objectMapper.writeValueAsString(cuadrante));
 
         return "admin/horarios";
     }
 
     @PostMapping("/guardar")
-    public String guardar(@RequestParam(required = false) Long id, @RequestParam Long temporadaId,
-            @RequestParam(required = false) Long equipoId, @RequestParam Integer diaSemana, @RequestParam String hora,
-            @RequestParam(required = false) String horaFin, @RequestParam(required = false) String lugar,
-            @RequestParam(required = false) String activo, Authentication authentication,
-            RedirectAttributes redirect) {
-
-        String fin = horaFin == null || horaFin.isBlank() ? null : horaFin.trim();
-        String sitio = lugar == null || lugar.isBlank() ? null : lugar.trim();
+    public String guardar(@RequestParam(required = false) Long borradorId, @RequestParam(required = false) Long horarioId,
+            @RequestParam Long temporadaId, @RequestParam(required = false) Long equipoId, @RequestParam Integer diaSemana,
+            @RequestParam String hora, @RequestParam(required = false) String horaFin,
+            @RequestParam(required = false) String lugar, @RequestParam(required = false) String activo,
+            Authentication authentication, RedirectAttributes redirect) {
 
         try {
 
-            HorarioOperacionResponse resultado;
+            borradorService.guardar(authentication.getName(), temporadaId, borradorId, horarioId, equipoId, diaSemana,
+                    hora, horaFin, lugar, activo != null);
 
-            if (id == null) {
-
-                HorarioEntrenamientoCrearRequest request = new HorarioEntrenamientoCrearRequest();
-
-                request.setEquipoId(equipoId);
-                request.setDiaSemana(diaSemana);
-                request.setHora(hora);
-                request.setHoraFin(fin);
-                request.setLugar(sitio);
-
-                resultado = horarioService.crear(null, authentication.getName(), request);
-
-            } else {
-
-                HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
-
-                request.setDiaSemana(diaSemana);
-                request.setHora(hora);
-                request.setHoraFin(fin);
-                request.setLugar(sitio);
-                request.setActivo(activo != null);
-
-                resultado = horarioService.actualizar(null, authentication.getName(), id, request);
-            }
-
-            redirect.addFlashAttribute("mensaje", "Horario guardado. " + textoResumen(resultado.resumen()));
+            redirect.addFlashAttribute("mensaje", MENSAJE_GUARDADO);
 
         } catch (IllegalArgumentException e) {
 
@@ -126,7 +106,7 @@ public class HorariosAdminController {
 
         } catch (DataAccessException e) {
 
-            logger.error("Error de base de datos al guardar el horario: {}", e.getMessage(), e);
+            logger.error("Error de base de datos al guardar el horario en el borrador: {}", e.getMessage(), e);
             redirect.addFlashAttribute("error",
                     "No se ha podido guardar: error de base de datos. Revisa los registros del servidor.");
         }
@@ -135,14 +115,14 @@ public class HorariosAdminController {
     }
 
     @PostMapping("/borrar")
-    public String borrar(@RequestParam Long id, @RequestParam Long temporadaId, Authentication authentication,
-            RedirectAttributes redirect) {
+    public String borrar(@RequestParam(required = false) Long borradorId, @RequestParam(required = false) Long horarioId,
+            @RequestParam Long temporadaId, Authentication authentication, RedirectAttributes redirect) {
 
         try {
 
-            HorarioOperacionResponse resultado = horarioService.eliminar(null, authentication.getName(), id);
+            borradorService.borrar(authentication.getName(), temporadaId, borradorId, horarioId);
 
-            redirect.addFlashAttribute("mensaje", "Horario borrado. " + textoResumen(resultado.resumen()));
+            redirect.addFlashAttribute("mensaje", "Borrado en el borrador. No llega a la app hasta que pulses Cargar en la app.");
 
         } catch (IllegalArgumentException e) {
 
@@ -150,7 +130,7 @@ public class HorariosAdminController {
 
         } catch (DataAccessException e) {
 
-            logger.error("Error de base de datos al borrar el horario: {}", e.getMessage(), e);
+            logger.error("Error de base de datos al borrar el horario del borrador: {}", e.getMessage(), e);
             redirect.addFlashAttribute("error",
                     "No se ha podido borrar: error de base de datos. Revisa los registros del servidor.");
         }
@@ -158,10 +138,95 @@ public class HorariosAdminController {
         return "redirect:/admin/horarios?temporadaId=" + temporadaId;
     }
 
-    /** "Sesiones actualizadas: 3, borradas: 1, canceladas: 0. El equipo recibirá el aviso en unos minutos." */
-    static String textoResumen(ResumenHorario r) {
+    @PostMapping("/recuperar")
+    public String recuperar(@RequestParam Long borradorId, @RequestParam Long temporadaId, Authentication authentication,
+            RedirectAttributes redirect) {
 
-        return "Sesiones actualizadas: " + r.sesionesActualizadas() + ", borradas: " + r.sesionesBorradas()
-                + ", canceladas: " + r.sesionesCanceladas() + ". El equipo recibirá el aviso en unos minutos.";
+        try {
+
+            borradorService.recuperar(authentication.getName(), temporadaId, borradorId);
+
+            redirect.addFlashAttribute("mensaje", "Horario recuperado en el borrador.");
+
+        } catch (IllegalArgumentException e) {
+
+            redirect.addFlashAttribute("error", e.getMessage());
+
+        } catch (DataAccessException e) {
+
+            logger.error("Error de base de datos al recuperar el horario del borrador: {}", e.getMessage(), e);
+            redirect.addFlashAttribute("error",
+                    "No se ha podido recuperar: error de base de datos. Revisa los registros del servidor.");
+        }
+
+        return "redirect:/admin/horarios?temporadaId=" + temporadaId;
+    }
+
+    // ---- Cargar en la app ----------------------------------------------------------------------------------------
+
+    /** La vista previa: lo que haría «Cargar en la app». */
+    @GetMapping("/cargar")
+    public String vistaPrevia(Model model) {
+
+        ComparacionBorrador comparacion = borradorService.comparar();
+
+        model.addAttribute("comparacion", comparacion);
+
+        return "admin/horariosCargar";
+    }
+
+    @PostMapping("/cargar")
+    public String cargar(@RequestParam(required = false) String sustituir, Authentication authentication,
+            RedirectAttributes redirect) {
+
+        try {
+
+            ResultadoCarga r = borradorService.cargar(authentication.getName(), sustituir != null);
+
+            redirect.addFlashAttribute("mensaje", textoCarga(r));
+
+            return "redirect:/admin/horarios";
+
+        } catch (IllegalArgumentException e) {
+
+            redirect.addFlashAttribute("error", e.getMessage());
+
+        } catch (DataAccessException e) {
+
+            logger.error("Error de base de datos al cargar el borrador de horarios: {}", e.getMessage(), e);
+            redirect.addFlashAttribute("error",
+                    "No se ha cargado nada: error de base de datos. Revisa los registros del servidor. "
+                            + "El borrador se queda como estaba.");
+        }
+
+        return "redirect:/admin/horarios/cargar";
+    }
+
+    @PostMapping("/descartar")
+    public String descartar(Authentication authentication, RedirectAttributes redirect) {
+
+        try {
+
+            borradorService.descartar(authentication.getName());
+
+            redirect.addFlashAttribute("mensaje", "Borrador descartado. Los horarios de la app no han cambiado.");
+
+        } catch (DataAccessException e) {
+
+            logger.error("Error de base de datos al descartar el borrador de horarios: {}", e.getMessage(), e);
+            redirect.addFlashAttribute("error",
+                    "No se ha podido descartar: error de base de datos. Revisa los registros del servidor.");
+        }
+
+        return "redirect:/admin/horarios";
+    }
+
+    /** "Horarios cargados en la app: 2 creados, 3 cambiados, 1 quitados. Entrenamientos actualizados: ..." */
+    static String textoCarga(ResultadoCarga r) {
+
+        return "Horarios cargados en la app: " + r.creados() + " creados, " + r.cambiados() + " cambiados, "
+                + r.quitados() + " quitados. Entrenamientos actualizados: " + r.resumen().sesionesActualizadas()
+                + ", borrados: " + r.resumen().sesionesBorradas() + ", cancelados: " + r.resumen().sesionesCanceladas()
+                + ". Los equipos recibirán el aviso en unos minutos.";
     }
 }

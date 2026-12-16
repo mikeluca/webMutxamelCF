@@ -73,6 +73,12 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/eventos_penalti.sql");
         ejecutar(jdbc, "/h2/usuarios_panel.sql");
         ejecutar(jdbc, "/h2/horarios_hora_fin.sql");
+        ejecutar(jdbc, "/h2/horarios_borrador.sql");
+    }
+
+    /** HORARIOS_BORRADOR (sql/2026-12-20_horarios_borrador.sql), sin claves foráneas. También la crea {@link #crear}. */
+    public static void crearBorradorHorarios(JdbcTemplate jdbc) {
+        ejecutar(jdbc, "/h2/horarios_borrador.sql");
     }
 
     /**

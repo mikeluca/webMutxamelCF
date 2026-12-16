@@ -239,6 +239,7 @@ class NuevaTemporadaServiceImplH2Test {
         EsquemaH2.crearPersonal(jdbc);
         EsquemaH2.crearPlantillas(jdbc);
         EsquemaH2.crearTransicion(jdbc);
+        EsquemaH2.crearBorradorHorarios(jdbc);
 
         temporada(ACTIVA, "2026-27", LocalDate.of(2026, 9, 1), 1);
         temporada(DESTINO, "2027-28", LocalDate.of(2027, 9, 1), 0);
@@ -1520,12 +1521,25 @@ class NuevaTemporadaServiceImplH2Test {
         assertThat(numero("SELECT COUNT(*) FROM NOTIFICACIONES_APP")).isZero();
     }
 
+    @Test
+    void elCierreBorraElBorradorDeHorariosDeLaTemporadaQueAcaba() {
+        prepararElCierre();
+        jdbc.update("INSERT INTO HORARIOS_BORRADOR (TEMPORADA_ID, EQUIPO_ID, DIA_SEMANA, HORA) VALUES (?, ?, 2, '18:00')",
+                ACTIVA, ALEVIN_A);
+        jdbc.update("INSERT INTO HORARIOS_BORRADOR (TEMPORADA_ID, EQUIPO_ID, DIA_SEMANA, HORA, BORRADO)"
+                + " VALUES (?, ?, 3, '19:00', 1)", ACTIVA, PRIMER_EQUIPO);
+
+        asistente.cerrar(DESTINO, "2027-28");
+
+        assertThat(numero("SELECT COUNT(*) FROM HORARIOS_BORRADOR WHERE TEMPORADA_ID = ?", ACTIVA)).isZero();
+    }
+
     private Map<String, Object> fotoDelEstado() {
         Map<String, Object> estado = new java.util.LinkedHashMap<>();
         for (String tabla : new String[] { "JUGADORES", "JUGADOR_TEMPORADA", "EQUIPO", "EQUIPO_TEMPORADA",
                 "CUERPO_TECNICO_EQUIPO", "CUERPO_TECNICO_TEMPORADA", "HORARIOS_ENTRENAMIENTO",
                 "SESIONES_ENTRENAMIENTO", "JUSTIFICACIONES_FALTA_ENTRENAMIENTO", "CONCEPTOS_PAGO",
-                "NOTIFICACIONES_APP", "TEMPORADAS" }) {
+                "NOTIFICACIONES_APP", "TEMPORADAS", "HORARIOS_BORRADOR" }) {
             estado.put(tabla, jdbc.queryForList("SELECT * FROM " + tabla + " ORDER BY 1, 2"));
         }
         return estado;

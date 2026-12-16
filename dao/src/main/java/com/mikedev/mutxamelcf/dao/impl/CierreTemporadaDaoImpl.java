@@ -133,6 +133,11 @@ public class CierreTemporadaDaoImpl implements CierreTemporadaDao {
 	}
 
 	@Override
+	public int eliminarBorradorHorarios(Long origenId) {
+		return jdbcTemplate.update("DELETE FROM HORARIOS_BORRADOR WHERE TEMPORADA_ID = ?", origenId);
+	}
+
+	@Override
 	public int desactivarHorarios(Long origenId) {
 		return jdbcTemplate.update("UPDATE HORARIOS_ENTRENAMIENTO SET ACTIVO = 0 WHERE TEMPORADA_ID = ? AND ACTIVO = 1",
 				origenId);

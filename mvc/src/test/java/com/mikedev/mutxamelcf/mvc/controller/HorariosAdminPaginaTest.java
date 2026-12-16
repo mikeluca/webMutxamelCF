@@ -1,6 +1,5 @@
 package com.mikedev.mutxamelcf.mvc.controller;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,7 +21,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,15 +29,17 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.google.firebase.FirebaseApp;
-import com.mikedev.mutxamelcf.model.CuadranteClubResponse;
+import com.mikedev.mutxamelcf.model.CambioHorario;
+import com.mikedev.mutxamelcf.model.CambiosDeEquipo;
+import com.mikedev.mutxamelcf.model.ComparacionBorrador;
+import com.mikedev.mutxamelcf.model.CuadranteBorradorResponse;
+import com.mikedev.mutxamelcf.model.DatosHorario;
 import com.mikedev.mutxamelcf.model.EquipoSinHorarioResponse;
-import com.mikedev.mutxamelcf.model.HorarioClubResponse;
-import com.mikedev.mutxamelcf.model.HorarioEntrenamientoActualizarRequest;
-import com.mikedev.mutxamelcf.model.HorarioEntrenamientoCrearRequest;
-import com.mikedev.mutxamelcf.model.HorarioOperacionResponse;
+import com.mikedev.mutxamelcf.model.HorarioBorradorFila;
+import com.mikedev.mutxamelcf.model.ResultadoCarga;
 import com.mikedev.mutxamelcf.model.ResumenHorario;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
-import com.mikedev.mutxamelcf.service.HorarioEntrenamientoService;
+import com.mikedev.mutxamelcf.service.HorarioBorradorService;
 import com.mikedev.mutxamelcf.service.TemporadaService;
 
 /** La pantalla /admin/horarios del panel con la plantilla y la seguridad reales. */
@@ -51,7 +51,7 @@ class HorariosAdminPaginaTest {
     @MockBean
     private FirebaseApp firebaseApp;
     @MockBean
-    private HorarioEntrenamientoService horarioService;
+    private HorarioBorradorService borradorService;
     @MockBean
     private TemporadaService temporadaService;
 
@@ -60,7 +60,7 @@ class HorariosAdminPaginaTest {
 
     @BeforeEach
     void datos() {
-        reset(horarioService, temporadaService);
+        reset(borradorService, temporadaService);
 
         TemporadaDTO actual = new TemporadaDTO();
         actual.setId(5L);
@@ -71,10 +71,43 @@ class HorariosAdminPaginaTest {
         when(temporadaService.obtenerTodos()).thenReturn(List.of(actual));
         when(temporadaService.obtenerTemporadaActiva()).thenReturn(actual);
         when(temporadaService.obtenerPorId(5L)).thenReturn(actual);
-        when(horarioService.cuadranteClub(5L)).thenReturn(new CuadranteClubResponse(5L,
-                List.of(new HorarioClubResponse(20L, 10L, "Alevín A", "Alevín", 1, 2, "18:00", "19:30", "Els Oms", true)),
-                List.of(new EquipoSinHorarioResponse(11L, "Alevín B", "Alevín")), List.of("Els Oms")));
+        when(borradorService.cuadrante(5L)).thenReturn(sinBorrador());
     }
+
+    private static HorarioBorradorFila fila(Long borradorId, Long horarioId, int dia, String hora, String estado,
+            boolean cambiadoEnApp, DatosHorario antes) {
+        return new HorarioBorradorFila(borradorId, horarioId, 10L, "Alevín A", "Alevín", 1, dia, hora, "19:30", "Els Oms",
+                true, estado, cambiadoEnApp, antes);
+    }
+
+    private static CuadranteBorradorResponse sinBorrador() {
+        List<HorarioBorradorFila> filas = List.of(fila(null, 20L, 2, "18:00", "SIN_CAMBIOS", false, null));
+        return new CuadranteBorradorResponse(5L, false, false, 0, null, null, filas, filas,
+                List.of(new EquipoSinHorarioResponse(11L, "Alevín B", "Alevín")), List.of("Els Oms"));
+    }
+
+    private static CuadranteBorradorResponse conBorrador(int cambios) {
+        List<HorarioBorradorFila> borrador = List.of(
+                fila(1L, 20L, 3, "18:00", "MODIFICADO", false, new DatosHorario(2, "18:00", "19:30", "Els Oms", true)),
+                fila(2L, null, 5, "17:00", "NUEVO", false, null),
+                fila(3L, 21L, 4, "18:00", "BORRADO", true, new DatosHorario(4, "18:00", "19:30", "Els Oms", true)));
+        return new CuadranteBorradorResponse(5L, true, false, cambios, "ana", "21/12/2026 10:15", borrador,
+                sinBorrador().publicados(), List.of(), List.of("Els Oms"));
+    }
+
+    private static ComparacionBorrador comparacion(boolean conConflicto) {
+        DatosHorario antes = new DatosHorario(2, "18:00", "19:30", "Els Oms", true);
+        DatosHorario despues = new DatosHorario(3, "18:30", "20:00", "Campo 2", true);
+        CambiosDeEquipo equipo = new CambiosDeEquipo(10L, "Alevín A", "Alevín", List.of(
+                new CambioHorario(CambioHorario.MODIFICADO, 1L, 20L, 10L, "Alevín A", antes, despues, conConflicto),
+                new CambioHorario(CambioHorario.NUEVO, 2L, null, 10L, "Alevín A", null,
+                        new DatosHorario(5, "17:00", null, null, true), false)));
+        return new ComparacionBorrador(5L, true, false, 1, 1, 0, conConflicto ? 1 : 0, List.of(equipo),
+                List.of(new CambioHorario(CambioHorario.CREADO_EN_APP, null, 30L, 11L, "Alevín B",
+                        new DatosHorario(1, "16:00", null, null, true), null, false)));
+    }
+
+    // ---- la pantalla ------------------------------------------------------------------------------------------------
 
     @Test
     void superYAdminVenElCuadranteConSusDatosYElMenuTraeLaEntrada() throws Exception {
@@ -96,65 +129,65 @@ class HorariosAdminPaginaTest {
     }
 
     @Test
-    void crearLlamaAlServicioConElUsuarioDelPanelYMuestraElResumen() throws Exception {
-        when(horarioService.crear(eq(null), eq("coordi"), any()))
-                .thenReturn(new HorarioOperacionResponse(null, ResumenHorario.NINGUNO));
-
-        mockMvc.perform(post("/admin/horarios/guardar").with(user("coordi").roles("ADMIN")).with(csrf())
-                .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")
-                .param("horaFin", "19:30").param("lugar", "Els Oms").param("activo", "on"))
-                .andExpect(redirectedUrl("/admin/horarios?temporadaId=5"))
-                .andExpect(flash().attribute("mensaje", containsString("Horario guardado. Sesiones actualizadas: 0, "
-                        + "borradas: 0, canceladas: 0. El equipo recibirá el aviso en unos minutos.")));
-
-        ArgumentCaptor<HorarioEntrenamientoCrearRequest> captor = ArgumentCaptor
-                .forClass(HorarioEntrenamientoCrearRequest.class);
-        verify(horarioService).crear(eq(null), eq("coordi"), captor.capture());
-        assertThat(captor.getValue().getEquipoId()).isEqualTo(10L);
-        assertThat(captor.getValue().getHoraFin()).isEqualTo("19:30");
-        assertThat(captor.getValue().getLugar()).isEqualTo("Els Oms");
+    void sinBorradorSaleLaNotaYNoLaBandaNiCargar() throws Exception {
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Los cambios que hagas aquí se guardan en un borrador y no "
+                        + "llegan a la app hasta que pulses Cargar en la app.")))
+                .andExpect(content().string(not(containsString("id=\"bandaBorrador\""))))
+                .andExpect(content().string(not(containsString("id=\"btnCargar\""))));
     }
 
     @Test
-    void editarEnviaLaHoraFinVaciaComoBorradoYLaCasillaActivo() throws Exception {
-        when(horarioService.actualizar(eq(null), eq("admin"), eq(20L), any()))
-                .thenReturn(new HorarioOperacionResponse(null, new ResumenHorario(3, 0, 0)));
+    void conBorradorSaleLaBandaConLosBotonesYLasMarcas() throws Exception {
+        when(borradorService.cuadrante(5L)).thenReturn(conBorrador(3));
 
-        mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("SUPER")).with(csrf())
-                .param("id", "20").param("temporadaId", "5").param("diaSemana", "2").param("hora", "19:00")
-                .param("horaFin", "").param("lugar", ""))
-                .andExpect(flash().attribute("mensaje", containsString("Sesiones actualizadas: 3")));
-
-        ArgumentCaptor<HorarioEntrenamientoActualizarRequest> captor = ArgumentCaptor
-                .forClass(HorarioEntrenamientoActualizarRequest.class);
-        verify(horarioService).actualizar(eq(null), eq("admin"), eq(20L), captor.capture());
-        assertThat(captor.getValue().isHoraFinIndicada()).isTrue();
-        assertThat(captor.getValue().getHoraFin()).isNull();
-        assertThat(captor.getValue().getActivo()).isFalse();
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"bandaBorrador\"")))
+                .andExpect(content().string(containsString("3 cambios")))
+                .andExpect(content().string(containsString("sin cargar en la app")))
+                .andExpect(content().string(containsString("último cambio: ana, 21/12/2026 10:15")))
+                .andExpect(content().string(containsString("Cargar en la app")))
+                .andExpect(content().string(containsString("href=\"/admin/horarios/cargar\"")))
+                .andExpect(content().string(containsString("Descartar borrador")))
+                .andExpect(content().string(containsString("Ver lo que hay en la app")))
+                // Las marcas del cuadrante y de la tabla
+                .andExpect(content().string(containsString("estado\\\":\\\"NUEVO\\\"")))
+                .andExpect(content().string(containsString("estado\\\":\\\"MODIFICADO\\\"")))
+                .andExpect(content().string(containsString("estado\\\":\\\"BORRADO\\\"")))
+                .andExpect(content().string(containsString("cambiadoEnApp\\\":true")))
+                .andExpect(content().string(containsString("Se quitará")))
+                .andExpect(content().string(containsString("<th>Estado</th>")))
+                // Ya no sale la nota del primer cambio
+                .andExpect(content().string(not(containsString("id=\"notaBorrador\""))));
     }
 
     @Test
-    void unErrorDeValidacionSeMuestra() throws Exception {
-        when(horarioService.crear(eq(null), eq("admin"), any()))
-                .thenThrow(new IllegalArgumentException("El entrenamiento no puede durar más de 3 horas"));
+    void sinCambiosEnElBorradorCargarSaleDeshabilitado() throws Exception {
+        when(borradorService.cuadrante(5L)).thenReturn(conBorrador(0));
 
-        mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("ADMIN")).with(csrf())
-                .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")
-                .param("horaFin", "22:00"))
-                .andExpect(flash().attribute("error", "El entrenamiento no puede durar más de 3 horas"));
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"btnCargar\" disabled")))
+                .andExpect(content().string(not(containsString("href=\"/admin/horarios/cargar\""))));
     }
 
     @Test
-    void unaTemporadaQueNoEsLaActivaEsDeSoloLectura() throws Exception {
+    void unaTemporadaQueNoEsLaActivaEsDeSoloLecturaYSiempreMuestraLoPublicado() throws Exception {
         TemporadaDTO pasada = new TemporadaDTO();
         pasada.setId(4L);
         pasada.setNombre("2025/2026");
         when(temporadaService.obtenerPorId(4L)).thenReturn(pasada);
-        when(horarioService.cuadranteClub(4L)).thenReturn(new CuadranteClubResponse(4L, List.of(), List.of(), List.of()));
+        when(borradorService.cuadrante(4L))
+                .thenReturn(new CuadranteBorradorResponse(4L, false, false, 0, null, null, List.of(), List.of(), List.of(),
+                        List.of()));
 
         mockMvc.perform(get("/admin/horarios?temporadaId=4").with(user("u").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("id=\"btnNuevo\""))))
+                .andExpect(content().string(not(containsString("id=\"bandaBorrador\""))))
+                .andExpect(content().string(not(containsString("id=\"notaBorrador\""))))
                 .andExpect(content().string(containsString("Estás viendo la temporada 2025/2026: solo lectura. "
                         + "Los horarios se cambian en la temporada activa.")));
     }
@@ -164,5 +197,142 @@ class HorariosAdminPaginaTest {
         mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
                 .andExpect(content().string(containsString("id=\"btnNuevo\"")))
                 .andExpect(content().string(not(containsString("solo lectura. Los horarios"))));
+    }
+
+    // ---- guardar en el borrador -----------------------------------------------------------------------------------------
+
+    @Test
+    void guardarVaAlBorradorConElUsuarioDelPanelYNoMuestraResumenDeEntrenamientos() throws Exception {
+        mockMvc.perform(post("/admin/horarios/guardar").with(user("coordi").roles("ADMIN")).with(csrf())
+                .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")
+                .param("horaFin", "19:30").param("lugar", "Els Oms").param("activo", "on"))
+                .andExpect(redirectedUrl("/admin/horarios?temporadaId=5"))
+                .andExpect(flash().attribute("mensaje", "Guardado en el borrador. No llega a la app hasta que pulses "
+                        + "Cargar en la app."));
+
+        verify(borradorService).guardar("coordi", 5L, null, null, 10L, 2, "18:00", "19:30", "Els Oms", true);
+    }
+
+    @Test
+    void editarEnviaLaFilaDelBorradorYLaCasillaActivo() throws Exception {
+        mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("SUPER")).with(csrf())
+                .param("borradorId", "7").param("horarioId", "20").param("temporadaId", "5").param("diaSemana", "2")
+                .param("hora", "19:00").param("horaFin", "").param("lugar", ""))
+                .andExpect(flash().attribute("mensaje", containsString("Guardado en el borrador")));
+
+        verify(borradorService).guardar("admin", 5L, 7L, 20L, null, 2, "19:00", "", "", false);
+    }
+
+    @Test
+    void unErrorDeValidacionSeMuestra() throws Exception {
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("El entrenamiento no puede durar más de 3 horas"))
+                .when(borradorService).guardar(eq("admin"), eq(5L), any(), any(), any(), any(), any(), any(), any(),
+                        org.mockito.ArgumentMatchers.anyBoolean());
+
+        mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("ADMIN")).with(csrf())
+                .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")
+                .param("horaFin", "22:00"))
+                .andExpect(flash().attribute("error", "El entrenamiento no puede durar más de 3 horas"));
+    }
+
+    @Test
+    void borrarYRecuperarVanAlBorrador() throws Exception {
+        mockMvc.perform(post("/admin/horarios/borrar").with(user("admin").roles("ADMIN")).with(csrf())
+                .param("temporadaId", "5").param("borradorId", "7"))
+                .andExpect(redirectedUrl("/admin/horarios?temporadaId=5"))
+                .andExpect(flash().attribute("mensaje", containsString("Borrado en el borrador")));
+        verify(borradorService).borrar("admin", 5L, 7L, null);
+
+        mockMvc.perform(post("/admin/horarios/recuperar").with(user("admin").roles("ADMIN")).with(csrf())
+                .param("temporadaId", "5").param("borradorId", "7"))
+                .andExpect(redirectedUrl("/admin/horarios?temporadaId=5"));
+        verify(borradorService).recuperar("admin", 5L, 7L);
+    }
+
+    // ---- cargar y descartar ---------------------------------------------------------------------------------------------
+
+    @Test
+    void laVistaPreviaEnseñaLosTotalesLosCambiosPorEquipoYLosCreadosEnLaApp() throws Exception {
+        when(borradorService.comparar()).thenReturn(comparacion(false));
+
+        mockMvc.perform(get("/admin/horarios/cargar").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Se crearán 1 horarios, se cambiarán 1 y se quitarán 0, en 1 "
+                        + "equipos. Cada equipo afectado recibirá un aviso con su horario nuevo unos 10 minutos después.")))
+                .andExpect(content().string(containsString("Martes 18:00–19:30 · Els Oms")))
+                .andExpect(content().string(containsString("Miércoles 18:30–20:00 · Campo 2")))
+                .andExpect(content().string(containsString("Se mantienen")))
+                .andExpect(content().string(not(containsString("Sustituir también los cambiados en la app"))));
+    }
+
+    @Test
+    void conCambiadosEnLaAppSaleLaCasillaObligatoriaYElAviso() throws Exception {
+        when(borradorService.comparar()).thenReturn(comparacion(true));
+
+        mockMvc.perform(get("/admin/horarios/cargar").with(user("u").roles("SUPER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cambiado en la app mientras tanto")))
+                .andExpect(content().string(containsString("Sustituir también los cambiados en la app")))
+                .andExpect(content().string(containsString("name=\"sustituir\"")))
+                .andExpect(content().string(containsString("required")));
+    }
+
+    @Test
+    void cargarAplicaElBorradorYMuestraElResumen() throws Exception {
+        when(borradorService.cargar("ana", false)).thenReturn(new ResultadoCarga(2, 3, 1, 2, new ResumenHorario(8, 4, 1)));
+
+        mockMvc.perform(post("/admin/horarios/cargar").with(user("ana").roles("ADMIN")).with(csrf()))
+                .andExpect(redirectedUrl("/admin/horarios"))
+                .andExpect(flash().attribute("mensaje", "Horarios cargados en la app: 2 creados, 3 cambiados, 1 quitados. "
+                        + "Entrenamientos actualizados: 8, borrados: 4, cancelados: 1. "
+                        + "Los equipos recibirán el aviso en unos minutos."));
+    }
+
+    @Test
+    void cargarConLaCasillaMarcadaLaPasaAlServicioYUnErrorVuelveALaVistaPrevia() throws Exception {
+        when(borradorService.cargar("ana", true)).thenReturn(new ResultadoCarga(0, 1, 0, 1, ResumenHorario.NINGUNO));
+        mockMvc.perform(post("/admin/horarios/cargar").with(user("ana").roles("ADMIN")).with(csrf())
+                .param("sustituir", "on")).andExpect(redirectedUrl("/admin/horarios"));
+
+        when(borradorService.cargar("ana", false))
+                .thenThrow(new IllegalArgumentException("El borrador es de otra temporada: descártalo."));
+        mockMvc.perform(post("/admin/horarios/cargar").with(user("ana").roles("ADMIN")).with(csrf()))
+                .andExpect(redirectedUrl("/admin/horarios/cargar"))
+                .andExpect(flash().attribute("error", "El borrador es de otra temporada: descártalo."));
+    }
+
+    @Test
+    void descartarVaciaElBorrador() throws Exception {
+        mockMvc.perform(post("/admin/horarios/descartar").with(user("ana").roles("ADMIN")).with(csrf()))
+                .andExpect(redirectedUrl("/admin/horarios"))
+                .andExpect(flash().attribute("mensaje", containsString("Borrador descartado")));
+
+        verify(borradorService).descartar("ana");
+    }
+
+    // ---- permisos -------------------------------------------------------------------------------------------------------
+
+    @Test
+    void cargarYDescartarSoloSuperYAdmin() throws Exception {
+        when(borradorService.comparar()).thenReturn(comparacion(false));
+        when(borradorService.cargar(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn(new ResultadoCarga(0, 1, 0, 1, ResumenHorario.NINGUNO));
+
+        for (String rol : List.of("SUPER", "ADMIN")) {
+            mockMvc.perform(get("/admin/horarios/cargar").with(user("u").roles(rol))).andExpect(status().isOk());
+            mockMvc.perform(post("/admin/horarios/cargar").with(user("u").roles(rol)).with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+            mockMvc.perform(post("/admin/horarios/descartar").with(user("u").roles(rol)).with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+        }
+
+        mockMvc.perform(get("/admin/horarios/cargar").with(user("o").roles("OFICINA"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/horarios/cargar").with(user("o").roles("OFICINA")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/horarios/descartar").with(user("o").roles("OFICINA")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/horarios/guardar").with(user("o").roles("OFICINA")).with(csrf())
+                .param("temporadaId", "5").param("diaSemana", "2").param("hora", "18:00"))
+                .andExpect(status().isForbidden());
     }
 }

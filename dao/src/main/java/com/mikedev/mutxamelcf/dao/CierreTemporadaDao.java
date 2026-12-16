@@ -37,6 +37,9 @@ public interface CierreTemporadaDao {
 	/** Paso 5a: copia a la temporada nueva, con ACTIVO = 0, los horarios activos de la que se cierra. */
 	int copiarHorariosActivos(Long origenId, Long destinoId);
 
+	/** Paso 5 (antes): borra el borrador de horarios del panel de la temporada que se cierra. Devuelve las filas borradas. */
+	int eliminarBorradorHorarios(Long origenId);
+
 	/** Paso 5b: desactiva los horarios activos de la temporada que se cierra. */
 	int desactivarHorarios(Long origenId);
 

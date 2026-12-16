@@ -2,6 +2,48 @@
 
 Pantalla de **Administración Deportiva** (menú, junto a Festivos). Acceso: **SUPER y ADMIN** (ver `PermisosPanel`); OFICINA recibe 403.
 
+## El borrador (lo que se hace en el panel no llega a la app)
+
+Todo lo que se cambia en esta pantalla se guarda en un **borrador** (`HORARIOS_BORRADOR`, SQL `2026-12-20_horarios_borrador.sql`) que **no llega a la app**:
+ni se crean ni se tocan entrenamientos, ni cambia el calendario, ni se avisa a los equipos. Hasta pulsar **«Cargar en la app»**, lo del panel es solo para probar.
+La app (`/api/app/horarios-entrenamiento/**` y Gestión del calendario) trabaja siempre con los horarios publicados, directamente, como antes.
+
+- **Un solo borrador para todo el club**, de la temporada activa, compartido por todos los usuarios del panel. «Hay borrador» = hay filas en `HORARIOS_BORRADOR`
+  de la temporada activa.
+- **Primer cambio:** con el primer guardar o borrar sin borrador se copian al borrador **todos** los horarios publicados de la temporada activa (activos e
+  inactivos), con su `HORARIO_ID` y `BASE_FECHA_ACTUALIZACION` = su `FECHA_ACTUALIZACION`; después se aplica el cambio, todo en una transacción.
+- **Guardar** cambia la fila del borrador o crea una nueva (`HORARIO_ID` NULL). Valida lo mismo que el servicio de horarios (día 1–7, hora, hora de fin posterior
+  y como mucho 3 h, equipo existente; reutiliza `HorasEntrenamiento`). **Borrar** marca `BORRADO = 1` en una fila publicada («Se quitará»; el modal ofrece
+  **Recuperar**) y elimina del todo una fila nueva del borrador.
+- **Marcas en el cuadrante** (y columna «Estado» de la tabla imprimible): nuevo (borde verde, «Nuevo»), modificado (borde naranja, «Modificado»; el `title` dice qué hay
+  en la app), se quitará (gris y tachado, «Se quitará») y un icono rojo si el horario se cambió en la app mientras tanto. Los equipos sin horario salen del borrador.
+- **Banda fija arriba** con «Borrador: N cambios sin cargar en la app (último cambio: usuario, fecha y hora)», **Cargar en la app** (deshabilitado si no hay cambios),
+  **Descartar borrador** (con confirmación) y el interruptor «Ver lo que hay en la app», que pinta lo publicado en solo lectura.
+- Las demás temporadas siguen en solo lectura y siempre muestran lo publicado.
+
+### Qué cambia el borrador respecto a lo publicado (`HorarioBorradorService.comparar`)
+
+| Tipo | Cuándo |
+| --- | --- |
+| Nuevo | fila sin `HORARIO_ID` |
+| Modificado | fila con `HORARIO_ID` cuyo día, hora, hora de fin, lugar o activo difiere del publicado (se guardan «antes» y «después») |
+| Se quitará | fila con `BORRADO = 1` |
+| Cambiado en la app mientras tanto | fila con `HORARIO_ID` cuyo horario publicado tiene ahora una `FECHA_ACTUALIZACION` distinta de `BASE_FECHA_ACTUALIZACION` |
+| Creado en la app después de empezar el borrador | horario publicado de la temporada que no está en el borrador: **al cargar no se toca**, solo se informa |
+
+### Cargar en la app
+
+- `GET /admin/horarios/cargar`: la vista previa. Totales («Se crearán N horarios, se cambiarán N y se quitarán N, en N equipos. Cada equipo afectado recibirá un
+  aviso con su horario nuevo unos 10 minutos después.»), la lista por equipo con «antes → después», en rojo los cambiados en la app mientras tanto (con lo que hay
+  ahora y lo que pondrá el borrador, y la casilla obligatoria «Sustituir también los cambiados en la app») y en gris los creados en la app («Se mantienen»).
+- `POST /admin/horarios/cargar` (`sustituir`): comprueba que el borrador es de la temporada activa («El borrador es de otra temporada: descártalo.») y, si hay
+  cambiados en la app, que se marcó la casilla. **En una sola transacción** usa los métodos de siempre de `HorarioEntrenamientoService` con el usuario del panel
+  (así se ajustan los entrenamientos y se marca el aviso, uno por equipo): nuevos → `crear` (y `actualizar` con `activo = false` si la fila está inactiva),
+  modificados → `actualizar`, se quitarán → `eliminar`; después vacía el borrador. Si algo falla no se aplica nada y el borrador se queda como estaba.
+  Mensaje: «Horarios cargados en la app: N creados, N cambiados, N quitados. Entrenamientos actualizados: N, borrados: N, cancelados: N. Los equipos recibirán el aviso en unos minutos.»
+- `POST /admin/horarios/descartar`: vacía el borrador (los horarios de la app no cambian).
+- **Cierre de temporada:** borra el borrador de la temporada que acaba (`CierreTemporadaDao.eliminarBorradorHorarios`, en el paso de horarios; queda en el log del cierre).
+
 ## Qué hace
 
 - Cabecera: selector de **temporada** (la activa por defecto), filtros **Categoría** y **Equipo** (en el navegador y guardados en la URL con
@@ -19,12 +61,16 @@ Pantalla de **Administración Deportiva** (menú, junto a Festivos). Acceso: **S
 | Ruta | Qué |
 | --- | --- |
 | `GET /admin/horarios?temporadaId=` | El cuadrante. |
-| `POST /admin/horarios/guardar` | Crea (sin `id`) o edita. Campos: `id`, `temporadaId`, `equipoId` (alta), `diaSemana`, `hora`, `horaFin`, `lugar`, `activo`. |
-| `POST /admin/horarios/borrar` | Desactiva el horario (`id`, `temporadaId`). |
+| `POST /admin/horarios/guardar` | Guarda en el **borrador**. Campos: `borradorId` o `horarioId` (la fila; sin ninguno es un horario nuevo), `temporadaId`, `equipoId` (alta), `diaSemana`, `hora`, `horaFin`, `lugar`, `activo`. |
+| `POST /admin/horarios/borrar` | Marca «se quitará» en el borrador (o elimina una fila nueva): `borradorId` o `horarioId`, `temporadaId`. |
+| `POST /admin/horarios/recuperar` | Deshace el «se quitará» (`borradorId`, `temporadaId`). |
+| `GET /admin/horarios/cargar` | Vista previa de «Cargar en la app». |
+| `POST /admin/horarios/cargar` | Aplica el borrador a los horarios publicados y lo vacía (`sustituir`). |
+| `POST /admin/horarios/descartar` | Vacía el borrador. |
 
-Usa la **misma lógica de servicio que la app** (validación de `horaFin`, sesiones futuras, aviso al equipo). El usuario del panel es el nombre
+Al **cargar** usa la **misma lógica de servicio que la app** (validación de `horaFin`, sesiones futuras, aviso al equipo). El usuario del panel es el nombre
 de usuario del panel; `USUARIO_ACTUALIZO_ID` queda a `NULL` (por eso, al avisar, no se excluye a nadie del cuerpo técnico).
-Mensaje tras guardar: «Horario guardado. Sesiones actualizadas: N, borradas: N, canceladas: N. El equipo recibirá el aviso en unos minutos.»
+Mensaje tras guardar en el borrador: «Guardado en el borrador. No llega a la app hasta que pulses Cargar en la app.» (sin resumen de entrenamientos).
 
 Los textos de la pantalla están en castellano en la plantilla, como el resto de pantallas del panel (el panel no usa ficheros de mensajes).
 Los avisos a los equipos sí van en es/ca/en (`avisos_*.properties`). Detalle de reglas y API: [api-app-horarios-entrenamiento.md](api-app-horarios-entrenamiento.md).
@@ -32,10 +78,11 @@ Los avisos a los equipos sí van en es/ca/en (`avisos_*.properties`). Detalle de
 ## SQL
 
 `sql/2026-12-19_horarios_hora_fin.sql`: `HORA_FIN` en `HORARIOS_ENTRENAMIENTO` y `SESIONES_ENTRENAMIENTO`, y la tabla `HORARIO_AVISOS_PENDIENTES`.
+`sql/2026-12-20_horarios_borrador.sql`: la tabla `HORARIOS_BORRADOR` (`HORARIO_ID`, `BORRADO`, `BASE_FECHA_ACTUALIZACION`; ejecutar antes de desplegar el borrador).
 
 ## Solo la temporada activa
 
-Solo se cambia el horario de la **temporada activa**. El servicio (app y panel) devuelve 400 «Solo se puede cambiar el horario de la temporada activa.»
+Solo se cambia el horario de la **temporada activa** (el borrador es siempre de ella). El servicio (app y carga del borrador) devuelve 400 «Solo se puede cambiar el horario de la temporada activa.»
 al editar o borrar un horario de otra temporada. En el panel, una temporada que no es la activa es de **solo lectura**: sin «Nuevo horario», los huecos
 y los enlaces de «Equipos sin horario» no abren nada, el modal se abre con los campos deshabilitados y sin Guardar ni Borrar, y arriba sale un aviso.
 «Mostrar inactivos» viene activado de entrada si la temporada no tiene ningún horario activo y sí alguno inactivo (los copiados al cerrar la temporada).
