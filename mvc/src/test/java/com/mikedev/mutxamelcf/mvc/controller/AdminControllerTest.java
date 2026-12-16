@@ -41,9 +41,9 @@ class AdminControllerTest {
     }
 
     @Test
-    void dashboardPrincipalRedirigeAPagosParaRolSuper() {
+    void dashboardPrincipalRedirigeAPagosParaRolOficina() {
         Authentication authentication = new UsernamePasswordAuthenticationToken(
-                "oficina", "n/a", List.of(new SimpleGrantedAuthority("ROLE_SUPER")));
+                "oficina", "n/a", List.of(new SimpleGrantedAuthority("ROLE_OFICINA")));
 
         String destino = controller.dashboardPrincipal(authentication);
 
@@ -51,9 +51,9 @@ class AdminControllerTest {
     }
 
     @Test
-    void dashboardPrincipalRedirigeAAdminParaOtrosRoles() {
+    void dashboardPrincipalRedirigeAAdminParaSuperYAdmin() {
         Authentication authentication = new UsernamePasswordAuthenticationToken(
-                "entrenador", "n/a", List.of(new SimpleGrantedAuthority("ROLE_ENTRENADOR")));
+                "admin", "n/a", List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
 
         String destino = controller.dashboardPrincipal(authentication);
 

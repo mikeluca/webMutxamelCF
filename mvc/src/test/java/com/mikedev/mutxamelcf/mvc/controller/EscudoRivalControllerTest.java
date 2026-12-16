@@ -140,7 +140,7 @@ class EscudoRivalControllerTest {
     void sinSesionSeRedirigeAlLoginYSinCsrfSeRechazaAunSiendoAdmin() throws Exception {
         mockMvc.perform(get(BASE)).andExpect(status().is3xxRedirection());
 
-        mockMvc.perform(post(BASE + "/generar").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(post(BASE + "/generar").with(user("admin").roles("SUPER")))
                 .andExpect(status().isForbidden());
 
         verify(clubRivalService, never()).generar();
@@ -153,7 +153,7 @@ class EscudoRivalControllerTest {
         when(clubRivalService.listar()).thenReturn(List.of(fila(1, "Elx C.F.", true), fila(2, "Villena C.F.", false)));
         when(clubRivalService.contarConEscudo()).thenReturn(new int[] { 1, 2 });
 
-        mockMvc.perform(get(BASE).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE).with(user("admin").roles("SUPER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Escudos de rivales")))
                 .andExpect(content().string(containsString("de <strong>2</strong> clubes con escudo")))
@@ -173,12 +173,12 @@ class EscudoRivalControllerTest {
         when(clubRivalService.listar()).thenReturn(List.of(fila(1, "Elx C.F.", false), fila(2, "Villena C.F.", false)));
         when(clubRivalService.contarConEscudo()).thenReturn(new int[] { 0, 2 });
 
-        mockMvc.perform(get(BASE).param("q", "vilLENA").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE).param("q", "vilLENA").with(user("admin").roles("SUPER")))
                 .andExpect(content().string(containsString("data-club=\"2\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("data-club=\"1\""))));
 
         // Por alias (ELX CF).
-        mockMvc.perform(get(BASE).param("q", "elx cf").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE).param("q", "elx cf").with(user("admin").roles("SUPER")))
                 .andExpect(content().string(containsString("data-club=\"1\"")));
     }
 
@@ -186,7 +186,7 @@ class EscudoRivalControllerTest {
     void generarClubesMuestraElResumen() throws Exception {
         when(clubRivalService.generar()).thenReturn(new ResumenGeneracionClubes(12, 15, 40));
 
-        mockMvc.perform(post(BASE + "/generar").with(csrf()).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(post(BASE + "/generar").with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("resumen", new ResumenGeneracionClubes(12, 15, 40)));
@@ -194,7 +194,7 @@ class EscudoRivalControllerTest {
 
     @Test
     void subirEscudoLoPasaAlServicioYUnErrorSeMuestraClaro() throws Exception {
-        mockMvc.perform(multipart(BASE + "/5/escudo").file(imagen()).with(csrf()).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(multipart(BASE + "/5/escudo").file(imagen()).with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("mensaje", "Escudo guardado"));
         verify(clubRivalService).subirEscudo(eq(5L), eq(new byte[] { 1, 2, 3 }));
@@ -202,7 +202,7 @@ class EscudoRivalControllerTest {
         org.mockito.Mockito.doThrow(new IllegalArgumentException("El archivo no es una imagen válida (usa PNG o JPG)"))
                 .when(clubRivalService).subirEscudo(eq(6L), any());
 
-        mockMvc.perform(multipart(BASE + "/6/escudo").file(imagen()).with(csrf()).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(multipart(BASE + "/6/escudo").file(imagen()).with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", "El archivo no es una imagen válida (usa PNG o JPG)"));
     }
 
@@ -210,13 +210,13 @@ class EscudoRivalControllerTest {
     void sinArchivoYMasDe2MbSeRechazanSinLlegarAlServicio() throws Exception {
         mockMvc.perform(multipart(BASE + "/5/escudo")
                         .file(new MockMultipartFile("archivo", "vacio.png", "image/png", new byte[0]))
-                        .with(csrf()).with(user("admin").roles("ADMIN")))
+                        .with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", "Selecciona la imagen del escudo (PNG o JPG)"));
 
         mockMvc.perform(multipart(BASE + "/5/escudo")
                         .file(new MockMultipartFile("archivo", "grande.png", "image/png",
                                 new byte[2 * 1024 * 1024 + 1]))
-                        .with(csrf()).with(user("admin").roles("ADMIN")))
+                        .with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", "El escudo pesa más de 2 MB"));
 
         verify(clubRivalService, never()).subirEscudo(any(), any());
@@ -224,7 +224,7 @@ class EscudoRivalControllerTest {
 
     @Test
     void quitarRenombrarUnirYBorrarVanAlServicio() throws Exception {
-        var admin = user("admin").roles("ADMIN");
+        var admin = user("admin").roles("SUPER");
 
         mockMvc.perform(post(BASE + "/5/quitar-escudo").with(csrf()).with(admin))
                 .andExpect(flash().attribute("mensaje", "Escudo quitado"));
@@ -257,7 +257,7 @@ class EscudoRivalControllerTest {
                 .when(clubRivalService).unir(5L, 9L);
 
         mockMvc.perform(post(BASE + "/5/unir").param("destino", "X · #9").with(csrf())
-                        .with(user("admin").roles("ADMIN")))
+                        .with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", "No se pueden unir dos clubes con códigos de la FFCV distintos"));
     }
 }

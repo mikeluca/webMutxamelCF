@@ -190,7 +190,7 @@ Si se pasa: **429**. Los envíos rechazados por 400 o 409 no cuentan.
 
 ## Moderación
 
-Panel web: **Administración de la App › Juego Mutxigol** (`/admin/juego-mutxigol`), para `SUPER` y `ADMIN` como el resto del
+Panel web: **Administración General › Juego Mutxigol** (`/admin/juego-mutxigol`), para `SUPER` y `ADMIN` como el resto del
 menú. Lista los perfiles (alias, cuenta con nombre y email, mejores marcas, partidas y estado) con búsqueda por alias, y
 permite cambiar el alias, ocultar o mostrar en el ranking y borrar una puntuación o todas las de un perfil (con confirmación).
 Las columnas de marcas son las de los tres juegos; en Parejas se enseña el tiempo como `m:ss,d` (por ejemplo `1:23,4`).

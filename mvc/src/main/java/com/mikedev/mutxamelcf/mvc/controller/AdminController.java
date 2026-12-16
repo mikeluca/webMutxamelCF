@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import com.mikedev.mutxamelcf.mvc.config.PermisosPanel;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,10 +54,8 @@ public class AdminController {
 	@GetMapping
 	public String dashboardPrincipal(Authentication authentication) {
 		logger.debug("Inicio dashboardPrincipal: autenticado={}", authentication != null);
-		String destino = authentication != null && authentication.getAuthorities().stream()
-				.anyMatch(authority -> "ROLE_SUPER".equals(authority.getAuthority()))
-						? "redirect:/admin/pagos"
-						: "redirect:/admin/admin";
+		String destino = "redirect:" + PermisosPanel.pantallaEntrada(
+				authentication == null ? java.util.List.of() : authentication.getAuthorities());
 		logger.debug("Fin dashboardPrincipal: destino={}", destino);
 		return destino;
 	}

@@ -205,7 +205,7 @@ class SeguridadIntegrationTest {
 
     /*
      * ADMIN es un rol web equivalente a ENTRENADOR: entra al panel
-     * general (ver adminWebPuedeAccederAAdminGeneral), pero sigue sin
+     * general (ver rutaInventadaBajoAdminSoloLaPuedeUsarSuper), pero sigue sin
      * poder acceder a /admin/pagos ni /admin/usuarios-app, que exigen
      * SUPER explicitamente.
      */
@@ -228,17 +228,16 @@ class SeguridadIntegrationTest {
     }
 
     @Test
-    void adminWebPuedeAccederAAdminGeneral() throws Exception {
+    void rutaInventadaBajoAdminSoloLaPuedeUsarSuper() throws Exception {
 
-        // Se pide una ruta bajo /admin/** que no existe para comprobar
-        // que el filtro de seguridad NO devuelve 403 (a diferencia de un
-        // rol no reconocido, ver usuarioSinRolAdmiteRedirigeAAdmin) sin
-        // depender de las tablas que el esquema de test no tiene: si el
-        // rol ADMIN pasa el filtro, el 404 lo da el dispatcher de Spring
-        // MVC al no encontrar un handler, no la seguridad.
-        mockMvc.perform(get("/admin/ruta-que-no-existe")
-                        .with(user("admin").roles("ADMIN")))
+        // Por defecto (SEC-03) lo que no figura en PermisosPanel es solo SUPER. Para SUPER pasa el filtro de
+        // seguridad y el 404 lo da Spring MVC al no haber handler; ADMIN y OFICINA reciben 403.
+        mockMvc.perform(get("/admin/ruta-que-no-existe").with(user("super").roles("SUPER")))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin/ruta-que-no-existe").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/ruta-que-no-existe").with(user("oficina").roles("OFICINA")))
+                .andExpect(status().isForbidden());
     }
 
     /*

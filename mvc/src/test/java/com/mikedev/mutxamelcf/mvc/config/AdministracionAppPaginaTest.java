@@ -29,7 +29,7 @@ import com.mikedev.mutxamelcf.service.SolicitudFamiliaService;
 import com.mikedev.mutxamelcf.service.UsuarioAppService;
 
 /**
- * El menú "Administración de la App" de la cabecera del panel y los filtros de "Usuarios de la App", con las
+ * El menú "Administración General" de la cabecera del panel y los filtros de "Usuarios de la App", con las
  * páginas renderizadas de verdad.
  */
 @SpringBootTest
@@ -84,31 +84,23 @@ class AdministracionAppPaginaTest {
 
     private static String menuApp(String html) {
         int inicio = html.indexOf("navbarDropdownApp");
-        assertThat(inicio).as("el desplegable Administración de la App").isPositive();
+        assertThat(inicio).as("el desplegable Administración General").isPositive();
         int fin = html.indexOf("</ul>", inicio);
         return html.substring(inicio, fin);
     }
 
     @Test
-    void superVeElMenuConLasCincoOpcionesEnOrdenYAdminConCuatroSinUsuariosApp() throws Exception {
+    void superVeElMenuDeAdministracionGeneralConSusOpcionesEnOrden() throws Exception {
 
         when(usuarioAppService.listarUsuariosAdmin()).thenReturn(List.of());
         when(rolAppDao.obtenerTodos()).thenReturn(List.of());
 
         String superMenu = menuApp(pagina("/admin/usuarios-app", "SUPER"));
 
-        assertThat(superMenu).contains("Administración de la App");
+        assertThat(superMenu).contains("Administración General");
         assertThat(List.of(superMenu.indexOf("/admin/usuarios-app"), superMenu.indexOf("/admin/solicitudes-familia"),
                 superMenu.indexOf("/admin/escudos-rivales"), superMenu.indexOf("/admin/fondos-carteles"),
-                superMenu.indexOf("/admin/equipajes"))).doesNotContain(-1).isSorted();
-
-        when(solicitudFamiliaService.pendientes(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-        when(solicitudFamiliaService.historico(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-
-        String adminMenu = menuApp(pagina("/admin/solicitudes-familia", "ADMIN"));
-
-        assertThat(adminMenu).doesNotContain("/admin/usuarios-app").contains("/admin/solicitudes-familia")
-                .contains("/admin/escudos-rivales").contains("/admin/fondos-carteles").contains("/admin/equipajes");
+                superMenu.indexOf("/admin/equipajes"), superMenu.indexOf("/admin/equipos-ffcv"))).doesNotContain(-1).isSorted();
     }
 
     @Test

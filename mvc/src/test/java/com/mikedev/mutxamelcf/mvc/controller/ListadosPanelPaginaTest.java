@@ -130,7 +130,7 @@ class ListadosPanelPaginaTest {
     void elFiltroDeEquipoOfreceLosEquiposYSuParametroEnLaUrlLlegaSeleccionado() throws Exception {
         datosDeJugadores(Map.of(7L, 2));
 
-        mockMvc.perform(get("/admin/jugadores?equipo=8&categoria=Infantil").with(user("u").roles("ENTRENADOR")))
+        mockMvc.perform(get("/admin/jugadores?equipo=8&categoria=Infantil").with(user("u").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"filtroEquipo\"")))
                 .andExpect(content().string(containsString("<option value=\"\">Todos</option>")))

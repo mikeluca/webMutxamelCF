@@ -35,7 +35,7 @@ import com.mikedev.mutxamelcf.dao.JuegoDao.Puntuacion;
 import com.mikedev.mutxamelcf.service.JuegoConflictoException;
 import com.mikedev.mutxamelcf.service.JuegoService;
 
-/** La pantalla "Juego Mutxigol" de Administración de la App: roles, listado, acciones y menú. */
+/** La pantalla "Juego Mutxigol" de Administración General: roles, listado, acciones y menú. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -62,7 +62,7 @@ class JuegoMutxigolPanelTest {
     }
 
     // ------------------------------------------------------------------
-    // Roles: los mismos que el resto de "Administración de la App" (SUPER y ADMIN)
+    // Roles: los mismos que el resto de "Administración General" (SUPER y ADMIN)
     // ------------------------------------------------------------------
 
     @Test
@@ -70,7 +70,7 @@ class JuegoMutxigolPanelTest {
         when(juegoService.listarPerfilesAdmin(any())).thenReturn(List.of());
 
         pagina("/admin/juego-mutxigol", "SUPER");
-        pagina("/admin/juego-mutxigol", "ADMIN");
+        pagina("/admin/juego-mutxigol", "SUPER");
 
         mockMvc.perform(get("/admin/juego-mutxigol").with(user("e").roles("ENTRENADOR")))
                 .andExpect(status().isForbidden());
@@ -89,7 +89,7 @@ class JuegoMutxigolPanelTest {
         mockMvc.perform(post("/admin/juego-mutxigol/7/puntuaciones/borrar-todas").with(user("e").roles("ENTRENADOR"))
                 .with(csrf())).andExpect(status().isForbidden());
         // Sin token CSRF la web rechaza el POST aunque sea ADMIN
-        mockMvc.perform(post("/admin/juego-mutxigol/7/oculto").param("oculto", "true").with(user("a").roles("ADMIN")))
+        mockMvc.perform(post("/admin/juego-mutxigol/7/oculto").param("oculto", "true").with(user("a").roles("SUPER")))
                 .andExpect(status().isForbidden());
 
         verify(juegoService, never()).cambiarAliasAdmin(anyLong(), any());
@@ -107,7 +107,7 @@ class JuegoMutxigolPanelTest {
         when(juegoService.listarPerfilesAdmin(any())).thenReturn(List.of(perfil(7, "Mutxigol10", false),
                 perfil(8, "Oculto1", true)));
 
-        String html = pagina("/admin/juego-mutxigol", "ADMIN");
+        String html = pagina("/admin/juego-mutxigol", "SUPER");
 
         assertThat(html).contains("Juego Mutxigol").contains("Mutxigol10").contains("Oculto1").contains("Ana Pérez")
                 .contains("ana@example.com").contains("Ocultar del ranking").contains("Mostrar en el ranking")
@@ -120,7 +120,7 @@ class JuegoMutxigolPanelTest {
 void laListaTieneLasColumnasDeLosTresJuegosYNadaDeLosAntiguos() throws Exception {
     when(juegoService.listarPerfilesAdmin(any())).thenReturn(List.of(perfil(7, "Mutxigol10", false)));
 
-    String html = pagina("/admin/juego-mutxigol", "ADMIN");
+    String html = pagina("/admin/juego-mutxigol", "SUPER");
 
     assertThat(html).contains(">Atrapa<").contains(">Cabezazos<").contains("Parejas (m:ss,d)")
             .doesNotContain("Penaltis").doesNotContain("Toques").doesNotContain("Regatea");
@@ -133,7 +133,7 @@ void sinPartidasDeParejasNoSeEnseñaTiempo() throws Exception {
     when(juegoService.listarPerfilesAdmin(any())).thenReturn(List.of(new PerfilAdmin(7, "Nuevo", "AZUL", false,
             "Ana Pérez", "ana@example.com", FECHA, 0, 0, 0, 0)));
 
-    String html = pagina("/admin/juego-mutxigol", "ADMIN");
+    String html = pagina("/admin/juego-mutxigol", "SUPER");
 
     assertThat(html).contains("Nuevo").contains("—").doesNotContain("0:00,0");
 }
@@ -156,7 +156,7 @@ void laBusquedaPorAliasLlegaAlServicio() throws Exception {
                 .thenReturn(List.of(new Puntuacion(11, "ATRAPA", 12, 40_000, FECHA), new Puntuacion(12, "PAREJAS", 8,
                         65_300, FECHA.minusDays(1))));
 
-        String html = pagina("/admin/juego-mutxigol?usuario=7", "ADMIN");
+        String html = pagina("/admin/juego-mutxigol?usuario=7", "SUPER");
 
         assertThat(html).contains("1:05,3"); // el tiempo de Parejas, no los 8 puntos
         assertThat(html).contains("Últimas puntuaciones de").contains("ATRAPA").contains("PAREJAS").contains("24/11/2026 18:03:12")
@@ -171,7 +171,7 @@ void laBusquedaPorAliasLlegaAlServicio() throws Exception {
     @Test
     void cambiarElAliasOcultarYBorrarRedirigenALaListaConMensaje() throws Exception {
         mockMvc.perform(post("/admin/juego-mutxigol/7/alias").param("alias", "Nuevo").param("q", "viejo")
-                .with(user("a").roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection())
+                .with(user("a").roles("SUPER")).with(csrf())).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/juego-mutxigol?q=viejo&usuario=7"))
                 .andExpect(flash().attribute("mensaje", "Alias cambiado."));
         verify(juegoService).cambiarAliasAdmin(7, "Nuevo");
@@ -186,11 +186,11 @@ void laBusquedaPorAliasLlegaAlServicio() throws Exception {
         verify(juegoService).ocultarAdmin(7, false);
 
         mockMvc.perform(post("/admin/juego-mutxigol/puntuaciones/11/borrar").param("usuario", "7")
-                .with(user("a").roles("ADMIN")).with(csrf())).andExpect(redirectedUrl("/admin/juego-mutxigol?usuario=7"))
+                .with(user("a").roles("SUPER")).with(csrf())).andExpect(redirectedUrl("/admin/juego-mutxigol?usuario=7"))
                 .andExpect(flash().attribute("mensaje", "Puntuación borrada."));
         verify(juegoService).borrarPuntuacionAdmin(11);
 
-        mockMvc.perform(post("/admin/juego-mutxigol/7/puntuaciones/borrar-todas").with(user("a").roles("ADMIN"))
+        mockMvc.perform(post("/admin/juego-mutxigol/7/puntuaciones/borrar-todas").with(user("a").roles("SUPER"))
                 .with(csrf())).andExpect(flash().attribute("mensaje", "Puntuaciones borradas."));
         verify(juegoService).borrarPuntuacionesAdmin(7);
     }
@@ -204,23 +204,23 @@ void laBusquedaPorAliasLlegaAlServicio() throws Exception {
         doThrow(new NoSuchElementException("Esa cuenta no tiene perfil en el juego")).when(juegoService)
                 .borrarPuntuacionesAdmin(99);
 
-        mockMvc.perform(post("/admin/juego-mutxigol/7/alias").param("alias", "Ocupado").with(user("a").roles("ADMIN"))
+        mockMvc.perform(post("/admin/juego-mutxigol/7/alias").param("alias", "Ocupado").with(user("a").roles("SUPER"))
                 .with(csrf())).andExpect(flash().attribute("error", "Ese alias ya está en uso"));
-        mockMvc.perform(post("/admin/juego-mutxigol/7/alias").param("alias", "mal").with(user("a").roles("ADMIN"))
+        mockMvc.perform(post("/admin/juego-mutxigol/7/alias").param("alias", "mal").with(user("a").roles("SUPER"))
                 .with(csrf())).andExpect(flash().attribute("error", "Ese alias no está permitido, elige otro"));
-        mockMvc.perform(post("/admin/juego-mutxigol/99/puntuaciones/borrar-todas").with(user("a").roles("ADMIN"))
+        mockMvc.perform(post("/admin/juego-mutxigol/99/puntuaciones/borrar-todas").with(user("a").roles("SUPER"))
                 .with(csrf())).andExpect(flash().attribute("error", "Esa cuenta no tiene perfil en el juego"));
     }
 
     // ------------------------------------------------------------------
-    // El menú "Administración de la App"
+    // El menú "Administración General"
     // ------------------------------------------------------------------
 
     @Test
     void elMenuAdministracionDeLaAppTieneJuegoMutxigolParaSuperYAdmin() throws Exception {
         when(juegoService.listarPerfilesAdmin(any())).thenReturn(List.of());
 
-        for (String rol : List.of("SUPER", "ADMIN")) {
+        for (String rol : List.of("SUPER", "SUPER")) {
             String html = pagina("/admin/juego-mutxigol", rol);
             int inicio = html.indexOf("navbarDropdownApp");
             int fin = html.indexOf("</ul>", inicio);

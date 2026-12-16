@@ -75,7 +75,7 @@ class FondosCartelesAdminControllerTest {
         byte[] png = imagen(1200, 1500, "png");
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir").file(archivo(png, "fondo.png", "image/png"))
-                .with(csrf()).with(user("admin@club.es").roles("ADMIN"))).andExpect(status().is3xxRedirection())
+                .with(csrf()).with(user("admin@club.es").roles("SUPER"))).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(BASE)).andExpect(flash().attribute("mensaje", "Fondo de Primer Equipo guardado"));
 
         verify(fondoDao).guardar("PRIMER_EQUIPO", png, "image/png", 1200, 1500, "admin@club.es");
@@ -98,7 +98,7 @@ class FondosCartelesAdminControllerTest {
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir")
                 .file(archivo(imagen(800, 1000, "png"), "pequena.png", "image/png")).with(csrf())
-                .with(user("admin").roles("ADMIN"))).andExpect(redirectedUrl(BASE))
+                .with(user("admin").roles("SUPER"))).andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("error", containsString("demasiado pequeña")))
                 .andExpect(flash().attribute("error", containsString("800×1000")))
                 .andExpect(flash().attribute("error", containsString("1080×1350")));
@@ -113,7 +113,7 @@ class FondosCartelesAdminControllerTest {
         byte[] enorme = new byte[5 * 1024 * 1024 + 1];
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir").file(archivo(enorme, "enorme.png", "image/png"))
-                .with(csrf()).with(user("admin").roles("ADMIN"))).andExpect(redirectedUrl(BASE))
+                .with(csrf()).with(user("admin").roles("SUPER"))).andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("error", "La imagen pesa más de 5 MB"));
 
         verify(fondoDao, never()).guardar(anyString(), any(), anyString(), anyInt(), anyInt(), any());
@@ -146,12 +146,12 @@ class FondosCartelesAdminControllerTest {
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir")
                 .file(archivo(imagen(1200, 1500, "gif"), "fondo.gif", "image/gif")).with(csrf())
-                .with(user("admin").roles("ADMIN"))).andExpect(redirectedUrl(BASE))
+                .with(user("admin").roles("SUPER"))).andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("error", "Solo se admiten imágenes JPG o PNG"));
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir")
                 .file(archivo("no soy una imagen".getBytes(), "fondo.png", "image/png")).with(csrf())
-                .with(user("admin").roles("ADMIN")))
+                .with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", containsString("no es una imagen válida")));
 
         verify(fondoDao, never()).guardar(anyString(), any(), anyString(), anyInt(), anyInt(), any());
@@ -161,12 +161,12 @@ class FondosCartelesAdminControllerTest {
     void sinArchivoYUnCartelQueNoExisteDanMensajeDeError() throws Exception {
 
         mockMvc.perform(multipart(BASE + "/PRIMER_EQUIPO/subir").file(archivo(new byte[0], "vacio.png", "image/png"))
-                .with(csrf()).with(user("admin").roles("ADMIN")))
+                .with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(flash().attribute("error", "Selecciona la imagen del fondo (JPG o PNG)"));
 
         mockMvc.perform(multipart(BASE + "/NOEXISTE/subir")
                 .file(archivo(imagen(1200, 1500, "png"), "fondo.png", "image/png")).with(csrf())
-                .with(user("admin").roles("ADMIN"))).andExpect(flash().attribute("error", "El cartel no existe"));
+                .with(user("admin").roles("SUPER"))).andExpect(flash().attribute("error", "El cartel no existe"));
 
         verify(fondoDao, never()).guardar(anyString(), any(), anyString(), anyInt(), anyInt(), any());
     }
@@ -178,7 +178,7 @@ class FondosCartelesAdminControllerTest {
 
         when(fondoDao.borrar("PRIMER_EQUIPO")).thenReturn(true);
 
-        mockMvc.perform(post(BASE + "/PRIMER_EQUIPO/restaurar").with(csrf()).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(post(BASE + "/PRIMER_EQUIPO/restaurar").with(csrf()).with(user("admin").roles("SUPER")))
                 .andExpect(redirectedUrl(BASE))
                 .andExpect(flash().attribute("mensaje", "Vuelve el fondo por defecto de Primer Equipo"));
 
@@ -190,7 +190,7 @@ class FondosCartelesAdminControllerTest {
     @Test
     void laPantallaMuestraLosDosCartelesConSuVistaPreviaYSuFormulario() throws Exception {
 
-        mockMvc.perform(get(BASE).with(user("admin").roles("ADMIN"))).andExpect(status().isOk())
+        mockMvc.perform(get(BASE).with(user("admin").roles("SUPER"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Fondos de carteles")))
                 .andExpect(content().string(containsString("Primer Equipo")))
                 .andExpect(content().string(containsString("/admin/fondos-carteles/PRIMER_EQUIPO/imagen")))
@@ -206,29 +206,29 @@ class FondosCartelesAdminControllerTest {
     @Test
     void laVistaPreviaEsElFondoDeLaTablaOElDePorDefecto() throws Exception {
 
-        mockMvc.perform(get(BASE + "/PRIMER_EQUIPO/imagen").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE + "/PRIMER_EQUIPO/imagen").with(user("admin").roles("SUPER")))
                 .andExpect(status().isOk()).andExpect(header().string("Content-Type", "image/jpeg"));
 
         byte[] png = imagen(1100, 1400, "png");
         when(fondoDao.obtener("PRIMER_EQUIPO")).thenReturn(
                 new FondoCartel("PRIMER_EQUIPO", png, "image/png", 1100, 1400, LocalDateTime.now(), "admin"));
 
-        mockMvc.perform(get(BASE + "/PRIMER_EQUIPO/imagen").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE + "/PRIMER_EQUIPO/imagen").with(user("admin").roles("SUPER")))
                 .andExpect(status().isOk()).andExpect(header().string("Content-Type", "image/png"))
                 .andExpect(content().bytes(png));
 
         // El Filial tiene su fondo por defecto (redes/cartel-filial/fondo.jpg)
-        mockMvc.perform(get(BASE + "/FILIAL/imagen").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE + "/FILIAL/imagen").with(user("admin").roles("SUPER")))
                 .andExpect(status().isOk()).andExpect(header().string("Content-Type", "image/jpeg"));
 
-        mockMvc.perform(get(BASE + "/NOEXISTE/imagen").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE + "/NOEXISTE/imagen").with(user("admin").roles("SUPER")))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void elMenuDelPanelTieneLaEntradaParaSuperYAdmin() throws Exception {
 
-        mockMvc.perform(get(BASE).with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get(BASE).with(user("admin").roles("SUPER")))
                 .andExpect(content().string(containsString("href=\"/admin/fondos-carteles\"")));
         mockMvc.perform(get(BASE).with(user("super").roles("SUPER")))
                 .andExpect(content().string(containsString("href=\"/admin/fondos-carteles\"")));
@@ -257,7 +257,7 @@ class FondosCartelesAdminControllerTest {
     void sinSesionSeRedirigeAlLoginYSinCsrfSeRechazaAunSiendoAdmin() throws Exception {
 
         mockMvc.perform(get(BASE)).andExpect(status().is3xxRedirection());
-        mockMvc.perform(post(BASE + "/PRIMER_EQUIPO/restaurar").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(post(BASE + "/PRIMER_EQUIPO/restaurar").with(user("admin").roles("SUPER")))
                 .andExpect(status().isForbidden());
 
         verify(fondoDao, never()).borrar(anyString());

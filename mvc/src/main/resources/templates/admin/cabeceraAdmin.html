@@ -1,8 +1,9 @@
 <div xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 	<header class="text-white text-center header">
 		<div class="logo-titulo">
-			<!-- Imagen del escudo -->
-			<a href="/index"><img src="/images/escudo.png" alt="Escudo del Club"></a>
+			<!-- Escudo: lleva a la pantalla de entrada de cada rol -->
+			<a href="/admin/pagos" sec:authorize="hasRole('OFICINA')"><img src="/images/escudo.png" alt="Escudo del Club"></a>
+			<a href="/admin/admin" sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><img src="/images/escudo.png" alt="Escudo del Club"></a>
 		</div>
 	</header>
 
@@ -16,8 +17,8 @@
 			<!-- Menú de navegación -->
 			<div class="collapse navbar-collapse" id="navbarNav">
 				<ul class="navbar-nav me-auto">
-					<!-- Administración deportiva -->
-					<li class="nav-item dropdown">
+					<!-- Menú deportivo: SUPER y ADMIN -->
+					<li class="nav-item dropdown" sec:authorize="hasAnyRole('SUPER', 'ADMIN')">
 						<a class="nav-link dropdown-toggle" href="#" id="navbarDropdownDeportivo" role="button"
 							aria-expanded="false">
 							Administración Deportiva
@@ -28,16 +29,15 @@
 							<li><a class="dropdown-item" href="/admin/familiares">Familiares</a></li>
 							<li><a class="dropdown-item" href="/admin/equipos">Equipos</a></li>
 							<li><a class="dropdown-item" href="/admin/cuerpo-tecnico">Cuerpo Técnico</a></li>
-							<li sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="dropdown-item" href="/admin/equipos-ffcv">Equipos FFCV</a></li>
 							<li sec:authorize="hasRole('SUPER')"><a class="dropdown-item" href="/admin/nueva-temporada">Nueva temporada</a></li>
-							<li sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="dropdown-item" href="/admin/reparto">Reparto de jugadores</a></li>
-							<li sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="dropdown-item" href="/admin/historial">Historial de temporadas</a></li>
-							<li sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="dropdown-item" href="/admin/categorias-edad">Categorías por edad</a></li>
-							<li sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="dropdown-item" href="/admin/festivos">Festivos</a></li>
+							<li><a class="dropdown-item" href="/admin/reparto">Reparto de jugadores</a></li>
+							<li><a class="dropdown-item" href="/admin/historial">Historial de temporadas</a></li>
+							<li><a class="dropdown-item" href="/admin/categorias-edad">Categorías por edad</a></li>
+							<li><a class="dropdown-item" href="/admin/festivos">Festivos</a></li>
 						</ul>
 					</li>
-					<!-- Control de pagos -->
-					<li class="nav-item dropdown" sec:authorize="hasRole('SUPER')">
+					<!-- Menú económico: SUPER y OFICINA -->
+					<li class="nav-item dropdown" sec:authorize="hasAnyRole('SUPER', 'OFICINA')">
 						<a class="nav-link dropdown-toggle" href="#" id="navbarDropdownPagos" role="button"
 							aria-expanded="false">
 							Administración Económica
@@ -46,31 +46,38 @@
 							<li><a class="dropdown-item" href="/admin/pagos">Pagos de Jugadores</a></li>
 							<li><a class="dropdown-item" href="/admin/pagos/asignar-cuotas">Asignar Cuotas</a></li>
 							<li><a class="dropdown-item" href="/admin/pagos/conceptos">Cuotas por Temporada</a></li>
-							<li><a class="dropdown-item" href="/admin/pagos/temporadas">Temporadas</a></li>
+							<li sec:authorize="hasRole('SUPER')"><a class="dropdown-item" href="/admin/pagos/temporadas">Temporadas</a></li>
 							<li><a class="dropdown-item" href="/admin/pagos/morosidad">Morosidad</a></li>
 						</ul>
 					</li>
-					<!-- Administración de la App -->
-					<li class="nav-item dropdown" sec:authorize="hasAnyRole('SUPER', 'ADMIN')">
+					<!-- Menú general: solo SUPER -->
+					<li class="nav-item dropdown" sec:authorize="hasRole('SUPER')">
 						<a class="nav-link dropdown-toggle" href="#" id="navbarDropdownApp" role="button"
 							aria-expanded="false">
-							Administración de la App
+							Administración General
 						</a>
 						<ul class="dropdown-menu lead">
-							<li sec:authorize="hasRole('SUPER')"><a class="dropdown-item" href="/admin/usuarios-app">Usuarios App</a></li>
+							<li><a class="dropdown-item" href="/admin/usuarios-app">Usuarios App</a></li>
 							<li><a class="dropdown-item" href="/admin/solicitudes-familia">Solicitudes de familia</a></li>
 							<li><a class="dropdown-item" href="/admin/escudos-rivales">Escudos de rivales</a></li>
 							<li><a class="dropdown-item" href="/admin/fondos-carteles">Fondos de carteles</a></li>
 							<li><a class="dropdown-item" href="/admin/equipajes">Equipajes</a></li>
 							<li><a class="dropdown-item" href="/admin/juego-mutxigol">Juego Mutxigol</a></li>
+							<li><a class="dropdown-item" href="/admin/equipos-ffcv">Equipos FFCV</a></li>
 						</ul>
 					</li>
-					<li class="nav-item"><a class="nav-link"
+					<li class="nav-item" sec:authorize="hasAnyRole('SUPER', 'ADMIN')"><a class="nav-link"
 							href="/admin/calendario-resultados">Calendario/Resultados</a></li>
 					<li class="nav-item"><a class="nav-link" href="/admin/noticias">Noticias</a></li>
 				</ul>
 			</div>
-			<div class="social-icons d-flex ms-auto">
+			<div class="social-icons d-flex ms-auto align-items-center">
+				<span class="me-2 small text-muted" id="usuarioPanel">
+					<span sec:authentication="name">usuario</span>
+					(<span sec:authorize="hasRole('SUPER')">Superadministrador</span><span
+						sec:authorize="hasRole('ADMIN')">Administración</span><span
+						sec:authorize="hasRole('OFICINA')">Oficina</span>)
+				</span>
 				<form th:action="@{/logout}" method="post" style="display: inline;">
 					<button type="submit" class="btn btn-admin-logout" aria-label="Cerrar sesión">
 						<i class="bi bi-box-arrow-right"></i>

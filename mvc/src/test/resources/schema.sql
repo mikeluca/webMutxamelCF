@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS usuarios (
     usuario VARCHAR(100) PRIMARY KEY,
     password VARCHAR(200) NOT NULL,
-    rol VARCHAR(50)
+    rol VARCHAR(50),
+    activo NUMBER(1) DEFAULT 1 NOT NULL
 );

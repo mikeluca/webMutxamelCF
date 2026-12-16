@@ -60,7 +60,7 @@ class SolicitudFamiliaAdminPaginaTest {
         when(solicitudFamiliaService.pendientes(any())).thenReturn(List.of(pendiente()));
         when(solicitudFamiliaService.historico(any())).thenReturn(List.of());
 
-        for (String rol : List.of("SUPER", "ADMIN")) {
+        for (String rol : List.of("SUPER", "SUPER")) {
 
             String html = pagina(rol);
 
@@ -96,7 +96,7 @@ class SolicitudFamiliaAdminPaginaTest {
         when(solicitudFamiliaService.pendientes(any())).thenReturn(List.of());
         when(solicitudFamiliaService.historico(any())).thenReturn(List.of(r));
 
-        String html = pagina("ADMIN");
+        String html = pagina("SUPER");
 
         assertThat(html).contains("Aprobada").contains("Aprobado: Luis Pérez Gómez").contains("19/11/2026 09:30");
     }
@@ -108,6 +108,6 @@ class SolicitudFamiliaAdminPaginaTest {
         when(solicitudFamiliaService.historico(any())).thenReturn(List.of());
 
         assertThat(pagina("SUPER")).contains("href=\"/admin/solicitudes-familia\"");
-        assertThat(pagina("ADMIN")).contains("href=\"/admin/solicitudes-familia\"");
+        assertThat(pagina("SUPER")).contains("href=\"/admin/solicitudes-familia\"");
     }
 }

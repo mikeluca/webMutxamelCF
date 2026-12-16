@@ -72,6 +72,20 @@ class UsuarioServiceImplTest {
         assertThat(resultado).isNull();
     }
 
+
+    @Test
+    void validarUsuarioDevuelveNullSiElUsuarioEstaDesactivadoAunqueLaContrasenaSeaCorrecta() {
+        Usuario usuarioBD = new Usuario();
+        usuarioBD.setUsuario("antiguo");
+        usuarioBD.setPassword("$2a$10$hashValido");
+        usuarioBD.setRol("SUPER");
+        usuarioBD.setActivo(false);
+
+        when(usuarioDao.obtenerPorUsuario("antiguo")).thenReturn(usuarioBD);
+
+        assertThat(usuarioService.validarUsuario("antiguo", "laContrasenaCorrecta")).isNull();
+        org.mockito.Mockito.verifyNoInteractions(passwordEncoder);
+    }
     @Test
     void validarUsuarioNuncaComparaContrasenaEnTextoPlano() {
         // Si el hash almacenado fuese, por error, la propia contrasena en claro,

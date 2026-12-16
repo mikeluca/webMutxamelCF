@@ -17,9 +17,9 @@ import com.mikedev.mutxamelcf.service.JuegoService;
 import com.mikedev.mutxamelcf.serviceimpl.TiempoJuego;
 
 /**
- * Pantalla "Juego Mutxigol" (/admin/juego-mutxigol) de Administración de la App: los perfiles del juego con su cuenta
+ * Pantalla "Juego Mutxigol" (/admin/juego-mutxigol) de Administración General: los perfiles del juego con su cuenta
  * (nombre y email, solo aquí), cambiar un alias, ocultar o mostrar en el ranking y borrar una puntuación o todas las
- * de un perfil. Solo SUPER y ADMIN (SecurityConfig), como el resto de "Administración de la App". Cada acción redirige
+ * de un perfil. Solo SUPER y ADMIN (SecurityConfig), como el resto de "Administración General". Cada acción redirige
  * a la lista con un mensaje.
  */
 @Controller

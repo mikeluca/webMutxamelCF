@@ -115,7 +115,7 @@ class JugadorAdminBloqueTest {
                 .when(jugadorService).eliminarJugador(2L);
         doThrow(new RuntimeException("fallo raro de base de datos")).when(jugadorService).eliminarJugador(3L);
 
-        postJson("/admin/jugadores/borrar-multiple", ids(1, 2, 3), "ENTRENADOR")
+        postJson("/admin/jugadores/borrar-multiple", ids(1, 2, 3), "ADMIN")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.correctos", hasSize(1)))
                 .andExpect(jsonPath("$.correctos[0].id").value(1))
@@ -196,8 +196,8 @@ class JugadorAdminBloqueTest {
         // Un rol que no es del panel tampoco
         postJson("/admin/jugadores/borrar-multiple", ids(1), "FAMILIAR").andExpect(status().isForbidden());
 
-        // Los tres roles del panel sí, igual que en el borrado individual
-        for (String rol : List.of("SUPER", "ADMIN", "ENTRENADOR")) {
+        // Los roles del panel con acceso (SUPER y ADMIN) sí, igual que en el borrado individual
+        for (String rol : List.of("SUPER", "ADMIN")) {
             postJson("/admin/jugadores/borrar-multiple", ids(1), rol).andExpect(status().isOk());
             mockMvc.perform(post("/admin/jugadores/borrar/1").with(csrf()).with(user("u").roles(rol)))
                     .andExpect(status().isOk());
@@ -214,7 +214,7 @@ class JugadorAdminBloqueTest {
         doThrow(new IllegalStateException("El jugador ya está de baja.")).when(jugadorService).darDeBaja(2L);
         doThrow(new RuntimeException("x")).when(jugadorService).darDeBaja(3L);
 
-        postJson("/admin/jugadores/baja-multiple", ids(1, 2, 3), "ENTRENADOR")
+        postJson("/admin/jugadores/baja-multiple", ids(1, 2, 3), "ADMIN")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.correctos", hasSize(1)))
                 .andExpect(jsonPath("$.correctos[0].nombre").value("Pepe García"))
@@ -338,7 +338,7 @@ class JugadorAdminBloqueTest {
         when(jugadorService.obtenerActivos()).thenReturn(List.of());
         when(familiarService.obtenerTodos()).thenReturn(List.of());
 
-        mockMvc.perform(get("/admin/jugadores").with(user("u").roles("ENTRENADOR")))
+        mockMvc.perform(get("/admin/jugadores").with(user("u").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<option value=\"Veteranos\" selected"))));
     }

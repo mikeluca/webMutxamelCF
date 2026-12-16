@@ -7,6 +7,17 @@ public class Usuario {
 	private String password;
 	private String rol;
 
+	// USUARIOS.ACTIVO: con false el usuario no puede entrar en el panel
+	private boolean activo = true;
+
+	public boolean isActivo() {
+		return activo;
+	}
+
+	public void setActivo(boolean activo) {
+		this.activo = activo;
+	}
+
 	public Usuario() {
 		super();
 	}

@@ -30,6 +30,12 @@ public class UsuarioServiceImpl implements UsuarioService {
 
 		Usuario usuarioBD = usuarioDao.obtenerPorUsuario(usuario);
 
+		// Un usuario desactivado (ACTIVO = 0) falla igual que unas credenciales incorrectas: no se revela que existe
+		if (usuarioBD != null && !usuarioBD.isActivo()) {
+			logger.warn("Login rechazado, usuario desactivado: usuario={}", usuario);
+			return null;
+		}
+
 		boolean credencialesValidas = usuarioBD != null
 				&& usuarioBD.getPassword() != null
 				&& passwordEncoder.matches(password, usuarioBD.getPassword());
@@ -53,6 +59,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 		usuarioDTO.setUsuario(usuario.getUsuario());
 		usuarioDTO.setPassword(usuario.getPassword());
 		usuarioDTO.setRol(usuario.getRol());
+		usuarioDTO.setActivo(usuario.isActivo());
 
 		return usuarioDTO;
 	}

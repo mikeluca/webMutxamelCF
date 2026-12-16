@@ -21,6 +21,7 @@ public class UsuarioDaoImpl implements UsuarioDao {
 		usuario.setUsuario(rs.getString("usuario"));
 		usuario.setPassword(rs.getString("password"));
 		usuario.setRol(rs.getString("rol"));
+		usuario.setActivo(rs.getInt("activo") != 0);
 		return usuario;
 	};
 
@@ -32,7 +33,7 @@ public class UsuarioDaoImpl implements UsuarioDao {
 
 	public Usuario obtenerPorUsuario(String usuario) {
 		logger.debug("Inicio obtenerPorUsuario: usuario={}", usuario);
-		String sql = "SELECT usuario, password, rol FROM usuarios WHERE usuario = ?";
+		String sql = "SELECT usuario, password, rol, activo FROM usuarios WHERE usuario = ?";
 
 		try {
 			Usuario usuarioBD = jdbcTemplate.queryForObject(sql, usuarioRowMapper, usuario);

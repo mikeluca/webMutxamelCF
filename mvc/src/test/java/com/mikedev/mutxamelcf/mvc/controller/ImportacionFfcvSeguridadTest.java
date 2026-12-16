@@ -213,12 +213,11 @@ class ImportacionFfcvSeguridadTest {
     }
 
     @Test
-    void entrenadorNoVeElBotonImportarPartidosFfcv() throws Exception {
+    void oficinaNoEntraEnElCalendarioNiVeElBotonImportar() throws Exception {
         prepararCalendario();
 
-        mockMvc.perform(get("/admin/calendario-resultados").with(user("entrenador").roles("ENTRENADOR")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("Importar partidos FFCV"))));
+        mockMvc.perform(get("/admin/calendario-resultados").with(user("oficina").roles("OFICINA")))
+                .andExpect(status().isForbidden());
     }
 
 }

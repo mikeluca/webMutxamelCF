@@ -87,7 +87,7 @@ public class SecurityConfig {
                                                                 "/api/public/**",
                                                                 "/api/app/**"))
 
-                                .authorizeHttpRequests(authorize -> authorize
+                                .authorizeHttpRequests(authorize -> PermisosPanel.reglasAdmin(authorize
 
                                                 /*
                                                  * WEB PÚBLICA
@@ -149,76 +149,19 @@ public class SecurityConfig {
 
                                                 .requestMatchers(
                                                                 "/api/app/**")
-                                                .access(AccesoCuentaSinRoles.CON_ALGUN_ROL)
+                                                .access(AccesoCuentaSinRoles.CON_ALGUN_ROL))
 
                                                 /*
                                                  * ADMINISTRACIÓN WEB
-                                                 */
-                                                .requestMatchers(
-                                                                "/admin/pagos/**")
-                                                .hasRole("SUPER")
-
-                                                .requestMatchers(
-                                                                "/admin/usuarios-app/**")
-                                                .hasRole("SUPER")
-
-                                                /*
-                                                 * Importador de partidos FFCV y relaciones
-                                                 * competición -> equipo: solo SUPER y ADMIN
-                                                 * (no ENTRENADOR).
-                                                 */
-                                                .requestMatchers(
-                                                                "/admin/ffcv/**",
-                                                                "/admin/equipos-ffcv/**",
-                                                                "/admin/solicitudes-familia/**")
-                                                .hasAnyRole("SUPER", "ADMIN")
-
-                                                /*
-                                                 * Asistente "Nueva temporada": cambia la plantilla de todo el
-                                                 * club y activa la temporada; solo el rol SUPER.
-                                                 */
-                                                .requestMatchers(
-                                                                "/admin/nueva-temporada/**")
-                                                .hasRole("SUPER")
-
-                                                /*
-                                                 * Reparto de septiembre, historial de temporadas, categorias por
-                                                 * edad y fusion de cuerpo tecnico: solo administradores del panel
-                                                 * (SUPER y ADMIN).
-                                                 */
-                                                .requestMatchers(
-                                                                "/admin/reparto/**",
-                                                                "/admin/historial/**",
-                                                                "/admin/categorias-edad/**",
-                                                                "/admin/festivos/**",
-                                                                "/admin/equipajes/**",
-                                                                "/admin/fondos-carteles/**",
-                                                                "/admin/escudos-rivales/**",
-                                                                "/admin/juego-mutxigol/**",
-                                                                "/admin/cuerpo-tecnico/fusionar/**",
-                                                                "/admin/cuerpo-tecnico/fusionar")
-                                                .hasAnyRole("SUPER", "ADMIN")
-
-                                                /*
-                                                 * SEC-03: nunca solo authenticated() aqui.
-                                                 * Los roles web que existen hoy son SUPER,
-                                                 * ENTRENADOR y ADMIN (no hay ningun otro
-                                                 * hasRole/sec:authorize en toda la app), asi
-                                                 * que cualquier futuro controlador que cuelgue
-                                                 * de /admin/** sin marcar su propio hasRole()
-                                                 * queda protegido igualmente por defecto.
                                                  *
-                                                 * ADMIN es equivalente a ENTRENADOR a efectos
-                                                 * de acceso: entra al panel general, pero NO a
-                                                 * /admin/pagos ni /admin/usuarios-app (arriba),
-                                                 * que siguen exigiendo SUPER explicitamente.
-                                                 */
-                                                .requestMatchers(
-                                                                "/admin/**")
-                                                .hasAnyRole("SUPER", "ENTRENADOR", "ADMIN")
-
-                                                /*
-                                                 * RESTO DE PETICIONES
+                                                 * Tres roles web: SUPER, ADMIN y OFICINA (el rol web ENTRENADOR
+                                                 * ya no existe: los entrenadores trabajan desde la app). La
+                                                 * tabla de permisos por ruta está en PermisosPanel.REGLAS y en
+                                                 * docs/permisos-panel.md.
+                                                 *
+                                                 * SEC-03: nunca solo authenticated() aqui. Lo que cuelgue de
+                                                 * /admin/** y no figure en esa tabla es solo SUPER, asi que una
+                                                 * pantalla nueva sin regla propia no queda abierta por descuido.
                                                  */
                                                 .anyRequest()
                                                 .permitAll())
@@ -230,9 +173,7 @@ public class SecurityConfig {
                                  */
                                 .formLogin(form -> form
                                                 .loginPage("/login")
-                                                .defaultSuccessUrl(
-                                                                "/admin/admin",
-                                                                true)
+                                                .successHandler(new PanelAuthenticationSuccessHandler())
                                                 .failureHandler((request, response, exception) -> {
                                                         String motivo = exception instanceof LockedException
                                                                         ? "bloqueado"
