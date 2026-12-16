@@ -84,7 +84,7 @@ class AvisosCambioHorarioTest {
         assertThat(avisos.componerHorario("ca", ejemplo()))
                 .isEqualTo("dilluns i dimecres de 18:00 a 19:30 (Els Oms); divendres a les 17:30 (Hogar Provincial)");
         assertThat(avisos.componerHorario("en", ejemplo()))
-                .isEqualTo("monday and wednesday from 18:00 to 19:30 (Els Oms); friday at 17:30 (Hogar Provincial)");
+                .isEqualTo("Monday and Wednesday from 18:00 to 19:30 (Els Oms); Friday at 17:30 (Hogar Provincial)");
     }
 
     @Test
