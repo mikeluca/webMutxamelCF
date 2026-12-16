@@ -18,6 +18,7 @@ public class HorarioBorrador {
     private String lugar;
     private boolean activo = true;
     private boolean borrado;
+    private boolean editado;
     private Timestamp baseFechaActualizacion;
     private String usuarioPanel;
     private Timestamp fechaActualizacion;
@@ -52,6 +53,13 @@ public class HorarioBorrador {
     /** True si el horario publicado se quitará al cargar el borrador. */
     public boolean isBorrado() { return borrado; }
     public void setBorrado(boolean borrado) { this.borrado = borrado; }
+
+    /**
+     * True si la fila se ha tocado en el panel (guardar, borrar, recuperar; las nuevas siempre). Una fila copiada y sin tocar
+     * sigue a lo publicado: nunca cuenta como cambio del borrador.
+     */
+    public boolean isEditado() { return editado; }
+    public void setEditado(boolean editado) { this.editado = editado; }
 
     public Timestamp getBaseFechaActualizacion() { return baseFechaActualizacion; }
     public void setBaseFechaActualizacion(Timestamp baseFechaActualizacion) { this.baseFechaActualizacion = baseFechaActualizacion; }

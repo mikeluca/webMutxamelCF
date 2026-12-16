@@ -110,20 +110,28 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             HorarioBorrador f = c.fila();
             EquipoDeHorario equipo = contexto.equipos().get(f.getEquipoId());
 
+            // Una fila copiada y sin tocar en el panel sigue a la app: se pinta con lo publicado ahora, no con lo copiado
+            HorarioEntrenamiento p = !f.isEditado() && f.getHorarioId() != null ? c.publicado() : null;
+            Integer dia = p != null ? p.getDiaSemana() : f.getDiaSemana();
+            String hora = p != null ? p.getHora() : f.getHora();
+            String horaFin = p != null ? p.getHoraFin() : f.getHoraFin();
+            String lugar = p != null ? p.getLugar() : f.getLugar();
+            boolean activo = p != null ? p.isActivo() : f.isActivo();
+
             horarios.add(new HorarioBorradorFila(f.getId(), f.getHorarioId(), f.getEquipoId(), nombre(equipo, f),
                     equipo == null ? null : equipo.categoria(),
-                    contexto.posicion().getOrDefault(f.getEquipoId(), Integer.MAX_VALUE), f.getDiaSemana(), f.getHora(),
-                    f.getHoraFin(), f.getLugar(), f.isActivo(), c.estado(),
+                    contexto.posicion().getOrDefault(f.getEquipoId(), Integer.MAX_VALUE), dia, hora,
+                    horaFin, lugar, activo, c.estado(),
                     c.cambiadoEnApp() && !HorarioBorradorFila.SIN_CAMBIOS.equals(c.estado()),
                     c.publicado() == null || HorarioBorradorFila.SIN_CAMBIOS.equals(c.estado()) ? null
                             : datos(c.publicado())));
 
-            if (f.isActivo() && !f.isBorrado()) {
+            if (activo && !f.isBorrado()) {
                 conHorarioActivo.add(f.getEquipoId());
             }
 
-            if (f.getLugar() != null && !f.getLugar().isBlank()) {
-                lugares.add(f.getLugar());
+            if (lugar != null && !lugar.isBlank()) {
+                lugares.add(lugar);
             }
 
             if (!HorarioBorradorFila.SIN_CAMBIOS.equals(c.estado())) {
@@ -203,6 +211,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             fila.setLugar(limpiar(lugar));
             fila.setActivo(activo);
             fila.setBorrado(false);
+            fila.setEditado(true);
             fila.setUsuarioPanel(usuarioPanel);
             fila.setFechaActualizacion(ahora);
 
@@ -236,6 +245,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
                 borradorDao.eliminar(fila.getId());
             } else {
                 fila.setBorrado(true);
+                fila.setEditado(true);
                 fila.setUsuarioPanel(usuarioPanel);
                 fila.setFechaActualizacion(ahora);
                 borradorDao.actualizar(fila);
@@ -264,6 +274,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             }
 
             fila.setBorrado(false);
+            fila.setEditado(true);
             fila.setUsuarioPanel(usuarioPanel);
             fila.setFechaActualizacion(ahora());
             borradorDao.actualizar(fila);
@@ -299,6 +310,8 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
                 throw new IllegalArgumentException(MENSAJE_BORRADOR_CAMBIADO);
             }
 
+            refrescarSiNoEditada(fila);
+
             return fila;
         }
 
@@ -317,7 +330,33 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
                     + "Carga o descarta el borrador para poder cambiarlo.");
         }
 
+        refrescarSiNoEditada(fila);
+
         return fila;
+    }
+
+    /**
+     * Al tocar por primera vez una fila copiada y sin tocar, antes de aplicar el cambio se pone al día con lo publicado ahora
+     * (y su fecha de actualización como base): el punto de partida es lo que la persona veía en el cuadrante.
+     */
+    private void refrescarSiNoEditada(HorarioBorrador fila) {
+
+        if (fila.isEditado() || fila.getHorarioId() == null) {
+            return;
+        }
+
+        HorarioEntrenamiento publicado = horarioDao.obtenerPorId(fila.getHorarioId());
+
+        if (publicado == null || !fila.getTemporadaId().equals(publicado.getTemporadaId())) {
+            throw new IllegalArgumentException(MENSAJE_BORRADOR_CAMBIADO);
+        }
+
+        fila.setDiaSemana(publicado.getDiaSemana());
+        fila.setHora(publicado.getHora());
+        fila.setHoraFin(publicado.getHoraFin());
+        fila.setLugar(publicado.getLugar());
+        fila.setActivo(publicado.isActivo());
+        fila.setBaseFechaActualizacion(publicado.getFechaActualizacion());
     }
 
     // ---- Comparar con lo publicado ---------------------------------------------------------------------------------
@@ -570,6 +609,12 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             HorarioEntrenamiento publicado = publicados.get(f.getHorarioId());
 
             if (publicado == null) {
+                continue;
+            }
+
+            // Sin tocar en el panel: sigue a la app, nunca es un cambio del borrador ni un conflicto
+            if (!f.isEditado()) {
+                resultado.add(new Calculo(f, publicado, HorarioBorradorFila.SIN_CAMBIOS, false));
                 continue;
             }
 

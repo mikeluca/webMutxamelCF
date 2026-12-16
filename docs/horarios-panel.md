@@ -21,6 +21,18 @@ La app (`/api/app/horarios-entrenamiento/**` y Gestión del calendario) trabaja 
   **Descartar borrador** (con confirmación) y el interruptor «Ver lo que hay en la app», que pinta lo publicado en solo lectura.
 - Las demás temporadas siguen en solo lectura y siempre muestran lo publicado.
 
+### Solo cuentan como cambios del borrador las filas tocadas en el panel; lo demás sigue a la app
+
+`HORARIOS_BORRADOR.EDITADO` (SQL `2026-12-21_horarios_borrador_editado.sql`) distingue las filas **tocadas en el panel** (`EDITADO = 1`: guardar, borrar, recuperar y las filas nuevas)
+de las que solo se **copiaron** de lo publicado (`EDITADO = 0`).
+
+- Una fila con `EDITADO = 0` es siempre **sin cambios** y nunca es un conflicto, aunque coordinación haya cambiado ese horario en la app después de empezar el borrador.
+  El cuadrante la pinta con los **valores publicados actuales** (y de ahí salen también los «Equipos sin horario» y los lugares); si el publicado ya no está en la temporada, no se pinta.
+  Al cargar no se toca: lo que coordinación cambió en la app se queda y su equipo no recibe un aviso con el horario antiguo.
+- Al **tocar por primera vez** una fila con `EDITADO = 0`, antes de aplicar el cambio se **refresca** con lo publicado ahora (día, hora, fin, lugar, activo y
+  `BASE_FECHA_ACTUALIZACION` = su `FECHA_ACTUALIZACION` actual): el punto de partida es lo que la persona veía en el cuadrante.
+- El conflicto «cambiado en la app mientras tanto» solo cuenta en filas con `EDITADO = 1`: se editaron en el panel y, después, alguien las cambió en la app.
+
 ### Qué cambia el borrador respecto a lo publicado (`HorarioBorradorService.comparar`)
 
 | Tipo | Cuándo |
@@ -92,6 +104,7 @@ Los avisos a los equipos sí van en es/ca/en (`avisos_*.properties`). Detalle de
 
 `sql/2026-12-19_horarios_hora_fin.sql`: `HORA_FIN` en `HORARIOS_ENTRENAMIENTO` y `SESIONES_ENTRENAMIENTO`, y la tabla `HORARIO_AVISOS_PENDIENTES`.
 `sql/2026-12-20_horarios_borrador.sql`: la tabla `HORARIOS_BORRADOR` (`HORARIO_ID`, `BORRADO`, `BASE_FECHA_ACTUALIZACION`; ejecutar antes de desplegar el borrador).
+`sql/2026-12-21_horarios_borrador_editado.sql`: la columna `HORARIOS_BORRADOR.EDITADO` (0/1, por defecto 0; mejor descartar antes un borrador a medias).
 
 ## Solo la temporada activa
 

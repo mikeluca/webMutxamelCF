@@ -155,6 +155,10 @@ class HorarioBorradorServiceImplH2Test {
                 Timestamp.class, h2)).isEqualTo(ANTES);
         assertThat(cuenta("SELECT ACTIVO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", h2)).isZero();
 
+        // Solo la fila tocada cuenta como editada; la copiada sin tocar sigue a la app
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", h1)).isEqualTo(1);
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", h2)).isZero();
+
         // El cambio está en el borrador...
         assertThat(jdbc.queryForObject("SELECT DIA_SEMANA FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", Integer.class,
                 h1)).isEqualTo(3);
@@ -233,9 +237,13 @@ class HorarioBorradorServiceImplH2Test {
         servicio.guardar("ana", ACTIVA, null, null, ALEVIN_A, 5, "17:00", null, null, true);
         long nueva = jdbc.queryForObject("SELECT ID FROM HORARIOS_BORRADOR WHERE HORARIO_ID IS NULL", Long.class);
 
+        // Las filas nuevas nacen editadas
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE ID = ?", nueva)).isEqualTo(1);
+
         // Una publicada: se marca
         servicio.borrar("ana", ACTIVA, borradorDe(h1), null);
         assertThat(cuenta("SELECT BORRADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", h1)).isEqualTo(1);
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", h1)).isEqualTo(1);
 
         // Se recupera
         servicio.recuperar("ana", ACTIVA, borradorDe(h1));
@@ -311,6 +319,131 @@ class HorarioBorradorServiceImplH2Test {
 
         assertThat(c.creadosEnApp()).hasSize(1);
         assertThat(c.creadosEnApp().get(0).horarioId()).isEqualTo(creadoEnApp);
+    }
+
+    private void cambiaLaApp(long horarioId, String hora, String lugar, Timestamp fecha) {
+        jdbc.update("UPDATE HORARIOS_ENTRENAMIENTO SET HORA = ?, LUGAR = ?, FECHA_ACTUALIZACION = ? WHERE ID = ?", hora,
+                lugar, fecha, horarioId);
+    }
+
+    private static final Timestamp DESPUES = Timestamp.valueOf(LocalDateTime.of(2026, 10, 20, 9, 0));
+
+    @Test
+    void unCambioDeLaAppEnUnaFilaSinTocarNoEsCambioDelBorradorNiConflictoYSeQuedaAlCargar() {
+        long a = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+        long b = publicado(ALEVIN_B, 3, "17:00", null, "Els Oms", true);
+
+        // El borrador empieza cambiando A; después coordinación cambia B desde la app (copiado y sin tocar)
+        guardarPublicado(a, ALEVIN_A, 4, "18:00", null, null, true);
+        cambiaLaApp(b, "17:30", "Campo 2", DESPUES);
+
+        ComparacionBorrador c = servicio.comparar();
+        assertThat(c.modificados()).isEqualTo(1);
+        assertThat(c.conflictos()).isZero();
+        assertThat(c.nuevos() + c.borrados()).isZero();
+        assertThat(c.equiposAfectados()).isEqualTo(1);
+
+        // El cuadrante pinta B con lo que hay ahora en la app y sin marca
+        CuadranteBorradorResponse cuadrante = servicio.cuadrante(null);
+        assertThat(cuadrante.cambios()).isEqualTo(1);
+        HorarioBorradorFila filaB = cuadrante.horarios().stream().filter(f -> java.util.Objects.equals(f.horarioId(), b))
+                .findFirst().orElseThrow();
+        assertThat(filaB.hora()).isEqualTo("17:30");
+        assertThat(filaB.lugar()).isEqualTo("Campo 2");
+        assertThat(filaB.estado()).isEqualTo(HorarioBorradorFila.SIN_CAMBIOS);
+        assertThat(filaB.cambiadoEnApp()).isFalse();
+        assertThat(filaB.antes()).isNull();
+        assertThat(cuadrante.lugares()).contains("Campo 2");
+
+        // Al cargar solo se aplica A: B se queda con lo de la app y su equipo no recibe aviso
+        servicio.cargar("ana", false);
+
+        assertThat(jdbc.queryForObject("SELECT HORA FROM HORARIOS_ENTRENAMIENTO WHERE ID = ?", String.class, b))
+                .isEqualTo("17:30");
+        assertThat(jdbc.queryForObject("SELECT LUGAR FROM HORARIOS_ENTRENAMIENTO WHERE ID = ?", String.class, b))
+                .isEqualTo("Campo 2");
+        assertThat(jdbc.queryForObject("SELECT FECHA_ACTUALIZACION FROM HORARIOS_ENTRENAMIENTO WHERE ID = ?",
+                Timestamp.class, b)).isEqualTo(DESPUES);
+        assertThat(cuenta("SELECT DIA_SEMANA FROM HORARIOS_ENTRENAMIENTO WHERE ID = ?", a)).isEqualTo(4);
+        assertThat(jdbc.queryForList("SELECT EQUIPO_ID FROM HORARIO_AVISOS_PENDIENTES", Long.class))
+                .containsExactly(ALEVIN_A);
+    }
+
+    @Test
+    void unEquipoSinHorarioSigueALaAppEnLasFilasSinTocar() {
+        long a = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+        long b = publicado(ALEVIN_B, 3, "17:00", null, null, true);
+
+        guardarPublicado(a, ALEVIN_A, 4, "18:00", null, null, true);
+        // Coordinación desactiva B en la app: sin tocar en el panel, B ya no tiene horario activo
+        jdbc.update("UPDATE HORARIOS_ENTRENAMIENTO SET ACTIVO = 0, FECHA_ACTUALIZACION = ? WHERE ID = ?", DESPUES, b);
+
+        CuadranteBorradorResponse cuadrante = servicio.cuadrante(null);
+
+        assertThat(cuadrante.equiposSinHorario()).extracting("id").containsExactly(ALEVIN_B);
+        assertThat(cuadrante.horarios().stream().filter(f -> java.util.Objects.equals(f.horarioId(), b)).findFirst()
+                .orElseThrow().activo()).isFalse();
+    }
+
+    @Test
+    void alTocarPorPrimeraVezUnaFilaCopiadaSeRefrescaConLoPublicadoYNoHayConflicto() {
+        long a = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+        long b = publicado(ALEVIN_B, 3, "17:00", null, "Els Oms", true);
+
+        guardarPublicado(a, ALEVIN_A, 4, "18:00", null, null, true);
+        // Coordinación cambia B en la app y después alguien lo edita en el panel (solo el lugar)
+        cambiaLaApp(b, "17:30", "Els Oms", DESPUES);
+        servicio.guardar("ana", ACTIVA, borradorDe(b), null, null, 3, "17:30", null, "Campo 2", true);
+
+        // La fila se refrescó antes: la base es la fecha nueva y el punto de partida es lo que hay en la app
+        assertThat(jdbc.queryForObject("SELECT BASE_FECHA_ACTUALIZACION FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?",
+                Timestamp.class, b)).isEqualTo(DESPUES);
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", b)).isEqualTo(1);
+
+        ComparacionBorrador c = servicio.comparar();
+        assertThat(c.modificados()).isEqualTo(2);
+        assertThat(c.conflictos()).isZero();
+        CambioHorario cb = c.equipos().stream().flatMap(e -> e.cambios().stream())
+                .filter(x -> java.util.Objects.equals(x.horarioId(), b)).findFirst().orElseThrow();
+        assertThat(cb.antes().resumen()).isEqualTo("Miércoles 17:30 · Els Oms");
+        assertThat(cb.despues().resumen()).isEqualTo("Miércoles 17:30 · Campo 2");
+
+        // Borrar una fila sin tocar también la refresca
+        long c2 = publicado(ALEVIN_B, 5, "17:00", null, null, true);
+        jdbc.update("INSERT INTO HORARIOS_BORRADOR (TEMPORADA_ID, HORARIO_ID, EQUIPO_ID, DIA_SEMANA, HORA, ACTIVO, BORRADO,"
+                + " EDITADO, BASE_FECHA_ACTUALIZACION) VALUES (?, ?, ?, 5, '17:00', 1, 0, 0, ?)", ACTIVA, c2, ALEVIN_B,
+                ANTES);
+        cambiaLaApp(c2, "18:00", null, DESPUES);
+        servicio.borrar("ana", ACTIVA, borradorDe(c2), null);
+        assertThat(jdbc.queryForObject("SELECT HORA FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", String.class, c2))
+                .isEqualTo("18:00");
+    }
+
+    @Test
+    void elConflictoSigueFuncionandoEnLasFilasEditadasEnElPanel() {
+        long a = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+
+        guardarPublicado(a, ALEVIN_A, 4, "18:00", null, null, true);
+        cambiaLaApp(a, "19:00", "Otro", DESPUES);
+
+        ComparacionBorrador c = servicio.comparar();
+        assertThat(c.conflictos()).isEqualTo(1);
+        assertThatThrownBy(() -> servicio.cargar("ana", false)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Sustituir");
+        servicio.cargar("ana", true);
+        assertThat(cuenta("SELECT DIA_SEMANA FROM HORARIOS_ENTRENAMIENTO WHERE ID = ?", a)).isEqualTo(4);
+    }
+
+    @Test
+    void recuperarPoneLaFilaComoEditada() {
+        long a = publicado(ALEVIN_A, 2, "18:00", null, null, true);
+        guardarPublicado(a, ALEVIN_A, 2, "18:00", null, null, true);
+        jdbc.update("UPDATE HORARIOS_BORRADOR SET EDITADO = 0, BORRADO = 1");
+
+        servicio.recuperar("ana", ACTIVA, borradorDe(a));
+
+        assertThat(cuenta("SELECT EDITADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", a)).isEqualTo(1);
+        assertThat(cuenta("SELECT BORRADO FROM HORARIOS_BORRADOR WHERE HORARIO_ID = ?", a)).isZero();
     }
 
     @Test
