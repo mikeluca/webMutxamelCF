@@ -8,6 +8,7 @@ public class HorarioEntrenamiento {
     private Long equipoId;
     private Integer diaSemana;
     private String hora;
+    private String horaFin;
     private String lugar;
     private boolean activo;
     private Long usuarioActualizoId;
@@ -57,6 +58,15 @@ public class HorarioEntrenamiento {
 
     public void setHora(String hora) {
         this.hora = hora;
+    }
+
+    /** Hora de fin "HH:mm"; nula si no se ha indicado (SQL 2026-12-19). */
+    public String getHoraFin() {
+        return horaFin;
+    }
+
+    public void setHoraFin(String horaFin) {
+        this.horaFin = horaFin;
     }
 
     public String getLugar() {

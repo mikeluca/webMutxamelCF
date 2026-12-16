@@ -56,6 +56,7 @@ public final class PermisosPanel {
                     "/admin/historial/**",
                     "/admin/categorias-edad/**",
                     "/admin/festivos/**",
+                    "/admin/horarios/**",
                     "/admin/calendario-resultados/**",
                     "/admin/ffcv/**",
                     "/admin/equipos-ffcv/**" }, DEPORTIVA),

@@ -542,56 +542,82 @@ class SesionEntrenamientoServiceImplTest {
         verify(entrenamientoService).eliminarPorSesionEntrenamientoId(SESION_ID);
     }
 
-    // ---------- cancelarFuturasPorHorario ----------
+    // ---------- retirarFuturasPorHorario / actualizarFuturasPorHorario ----------
 
     @Test
-    void cancelarFuturasPorHorarioEliminaLasSesionesYLosEntrenamientosVinculados() {
-        SesionEntrenamiento sesion1 = sesion(LocalDate.now().plusDays(1), SesionEntrenamiento.ESTADO_PROGRAMADA);
-        sesion1.setId(31L);
-        SesionEntrenamiento sesion2 = sesion(LocalDate.now().plusDays(8), SesionEntrenamiento.ESTADO_PROGRAMADA);
-        sesion2.setId(32L);
+    void retirarFuturasPorHorarioBorraLasQueNoTienenActividadYCancelaLasQueSi() {
+        SesionEntrenamiento sinActividad = sesion(LocalDate.of(2026, 10, 28), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        sinActividad.setId(31L);
+        SesionEntrenamiento conActividad = sesion(LocalDate.of(2026, 11, 4), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        conActividad.setId(32L);
 
         when(sesionEntrenamientoDao.obtenerFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class)))
-                .thenReturn(List.of(sesion1, sesion2));
+                .thenReturn(List.of(sinActividad, conActividad));
+        when(sesionEntrenamientoDao.obtenerIdsConActividad(List.of(31L, 32L))).thenReturn(java.util.Set.of(32L));
 
-        service.cancelarFuturasPorHorario(HORARIO_ID);
+        var quitadas = service.retirarFuturasPorHorario(HORARIO_ID, "Cambio de horario");
 
-        verify(sesionEntrenamientoDao).eliminarFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class));
+        assertThat(quitadas.borradas()).isEqualTo(1);
+        assertThat(quitadas.canceladas()).isEqualTo(1);
+        verify(sesionEntrenamientoDao).cancelar(32L, "Cambio de horario");
+        verify(sesionEntrenamientoDao).eliminarPorIds(List.of(31L));
+        verify(justificacionFaltaEntrenamientoDao).eliminarPorSesionIds(List.of(31L));
         verify(entrenamientoService).eliminarPorSesionEntrenamientoId(31L);
         verify(entrenamientoService).eliminarPorSesionEntrenamientoId(32L);
-        verify(justificacionFaltaEntrenamientoDao).eliminarPorSesionIds(List.of(31L, 32L));
     }
 
     @Test
-    void cancelarFuturasPorHorarioBorraLasJustificacionesAntesDeEliminarLasSesiones() {
-        // N-11 (auditoría #3): FK_JUSTIF_FALTA_SESION no tiene ON DELETE
-        // CASCADE; si una familia ya justificó una falta en alguna de
-        // estas sesiones, eliminar la sesión antes de borrar su
-        // justificación provocaría ORA-02292 en Oracle real.
-        SesionEntrenamiento sesion1 = sesion(LocalDate.now().plusDays(1), SesionEntrenamiento.ESTADO_PROGRAMADA);
-        sesion1.setId(31L);
+    void retirarFuturasPorHorarioNoTocaLaDeHoyCuyaHoraYaHaPasado() {
+        // Hoy es el 21/10 a las 12:00: la de las 11:00 ya ha empezado; la de las 18:00 no
+        SesionEntrenamiento pasada = sesion(LocalDate.of(2026, 10, 21), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        pasada.setId(31L);
+        pasada.setHora("11:00");
+        SesionEntrenamiento porVenir = sesion(LocalDate.of(2026, 10, 21), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        porVenir.setId(32L);
 
         when(sesionEntrenamientoDao.obtenerFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class)))
-                .thenReturn(List.of(sesion1));
+                .thenReturn(List.of(pasada, porVenir));
+        when(sesionEntrenamientoDao.obtenerIdsConActividad(List.of(32L))).thenReturn(java.util.Set.of());
 
-        service.cancelarFuturasPorHorario(HORARIO_ID);
+        service.retirarFuturasPorHorario(HORARIO_ID, "Cambio de horario");
 
-        var orden = org.mockito.Mockito.inOrder(
-                justificacionFaltaEntrenamientoDao, sesionEntrenamientoDao);
-
-        orden.verify(justificacionFaltaEntrenamientoDao).eliminarPorSesionIds(List.of(31L));
-        orden.verify(sesionEntrenamientoDao).eliminarFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class));
+        verify(sesionEntrenamientoDao).eliminarPorIds(List.of(32L));
     }
 
     @Test
-    void cancelarFuturasPorHorarioNoLlamaAEliminarSiNoHaySesionesAfectadas() {
+    void retirarFuturasPorHorarioNoHaceNadaSiNoHaySesiones() {
         when(sesionEntrenamientoDao.obtenerFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class)))
                 .thenReturn(List.of());
 
-        service.cancelarFuturasPorHorario(HORARIO_ID);
+        var quitadas = service.retirarFuturasPorHorario(HORARIO_ID, "Cambio de horario");
 
+        assertThat(quitadas.borradas()).isZero();
+        assertThat(quitadas.canceladas()).isZero();
         verify(entrenamientoService, never()).eliminarPorSesionEntrenamientoId(any());
-        verify(justificacionFaltaEntrenamientoDao).eliminarPorSesionIds(List.of());
+        verify(sesionEntrenamientoDao, never()).eliminarPorIds(any());
+    }
+
+    @Test
+    void actualizarFuturasPorHorarioCambiaLasNoEditadasYDejaLasEditadasALaMano() {
+        SesionEntrenamiento sinEditar = sesion(LocalDate.of(2026, 10, 28), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        sinEditar.setId(31L);
+        SesionEntrenamiento editada = sesion(LocalDate.of(2026, 11, 4), SesionEntrenamiento.ESTADO_PROGRAMADA);
+        editada.setId(32L);
+        editada.setHora("19:30");
+
+        when(sesionEntrenamientoDao.obtenerFuturasProgramadasPorHorario(eq(HORARIO_ID), any(LocalDate.class)))
+                .thenReturn(List.of(sinEditar, editada));
+
+        int actualizadas = service.actualizarFuturasPorHorario(HORARIO_ID, "18:00", null, "Campo Municipal", "19:00",
+                "20:30", "Els Oms");
+
+        assertThat(actualizadas).isEqualTo(1);
+        assertThat(sinEditar.getHora()).isEqualTo("19:00");
+        assertThat(sinEditar.getHoraFin()).isEqualTo("20:30");
+        assertThat(sinEditar.getLugar()).isEqualTo("Els Oms");
+        assertThat(editada.getHora()).isEqualTo("19:30");
+        verify(sesionEntrenamientoDao).actualizar(sinEditar);
+        verify(sesionEntrenamientoDao, never()).actualizar(editada);
     }
 
     // ---------- justificar ----------

@@ -1,22 +1,38 @@
 package com.mikedev.mutxamelcf.serviceimpl;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mikedev.mutxamelcf.dao.EquipoGestionDao;
+import com.mikedev.mutxamelcf.dao.HorarioAvisoPendienteDao;
 import com.mikedev.mutxamelcf.dao.HorarioEntrenamientoDao;
+import com.mikedev.mutxamelcf.model.CuadranteClubResponse;
+import com.mikedev.mutxamelcf.model.EquipoDeHorario;
+import com.mikedev.mutxamelcf.model.EquipoSinHorarioResponse;
+import com.mikedev.mutxamelcf.model.HorarioClubResponse;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamiento;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamientoActualizarRequest;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamientoCrearRequest;
 import com.mikedev.mutxamelcf.model.HorarioEntrenamientoResponse;
+import com.mikedev.mutxamelcf.model.HorarioOperacionResponse;
+import com.mikedev.mutxamelcf.model.ResumenHorario;
+import com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo;
+import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.service.HorarioEntrenamientoService;
 import com.mikedev.mutxamelcf.service.SesionEntrenamientoService;
+import com.mikedev.mutxamelcf.service.TemporadaService;
 
 @Service
 public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoService {
@@ -34,57 +50,88 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     static final String MENSAJE_SOLO_COORDINACION = "El horario semanal lo gestionan los coordinadores. "
             + "Puedes cancelar un entrenamiento o crear uno suelto.";
 
+    static final String MOTIVO_CAMBIO_DE_HORARIO = "Cambio de horario";
+
     private final HorarioEntrenamientoDao horarioEntrenamientoDao;
     private final EquipoGestionDao equipoGestionDao;
     private final SesionEntrenamientoService sesionEntrenamientoService;
+    private final HorarioAvisoPendienteDao horarioAvisoPendienteDao;
+    private final TemporadaService temporadaService;
+    private final Clock clock;
 
     public HorarioEntrenamientoServiceImpl(
             HorarioEntrenamientoDao horarioEntrenamientoDao,
             EquipoGestionDao equipoGestionDao,
-            SesionEntrenamientoService sesionEntrenamientoService) {
+            SesionEntrenamientoService sesionEntrenamientoService,
+            HorarioAvisoPendienteDao horarioAvisoPendienteDao,
+            TemporadaService temporadaService,
+            Clock clock) {
 
         this.horarioEntrenamientoDao = horarioEntrenamientoDao;
         this.equipoGestionDao = equipoGestionDao;
         this.sesionEntrenamientoService = sesionEntrenamientoService;
+        this.horarioAvisoPendienteDao = horarioAvisoPendienteDao;
+        this.temporadaService = temporadaService;
+        this.clock = clock;
     }
+
+    // ---- Crear -----------------------------------------------------------------------------------------------------
 
     @Override
     @Transactional
     public HorarioEntrenamientoResponse crear(Long usuarioAppId, HorarioEntrenamientoCrearRequest request) {
+        return crear(usuarioAppId, null, request).horario();
+    }
 
-        validarUsuario(usuarioAppId);
-        exigirCoordinadorOAdmin(usuarioAppId);
+    @Override
+    @Transactional
+    public HorarioOperacionResponse crear(Long usuarioAppId, String usuarioPanel,
+            HorarioEntrenamientoCrearRequest request) {
+
+        exigirPermiso(usuarioAppId, usuarioPanel);
         validarRequest(request);
 
         if (!equipoGestionDao.existeEquipo(request.getEquipoId())) {
             throw new IllegalArgumentException("El equipo no existe");
         }
 
+        String hora = request.getHora().trim();
 
         HorarioEntrenamiento horario = new HorarioEntrenamiento();
 
         horario.setEquipoId(request.getEquipoId());
         horario.setDiaSemana(request.getDiaSemana());
-        horario.setHora(request.getHora());
+        horario.setHora(hora);
+        horario.setHoraFin(HorasEntrenamiento.validarFin(hora, limpiar(request.getHoraFin())));
         horario.setLugar(limpiar(request.getLugar()));
         horario.setActivo(true);
         horario.setUsuarioActualizoId(usuarioAppId);
-        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now()));
+        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now(clock)));
 
         horario = horarioEntrenamientoDao.crear(horario);
 
         sesionEntrenamientoService.generarSesiones(horario.getId(), ventanaGeneracion());
 
-        return construirResponse(horario);
+        marcarCambio(horario.getEquipoId());
+
+        return new HorarioOperacionResponse(construirResponse(horario), ResumenHorario.NINGUNO);
     }
+
+    // ---- Actualizar ------------------------------------------------------------------------------------------------
 
     @Override
     @Transactional
     public HorarioEntrenamientoResponse actualizar(Long usuarioAppId, Long horarioId,
             HorarioEntrenamientoActualizarRequest request) {
+        return actualizar(usuarioAppId, null, horarioId, request).horario();
+    }
 
-        validarUsuario(usuarioAppId);
-        exigirCoordinadorOAdmin(usuarioAppId);
+    @Override
+    @Transactional
+    public HorarioOperacionResponse actualizar(Long usuarioAppId, String usuarioPanel, Long horarioId,
+            HorarioEntrenamientoActualizarRequest request) {
+
+        exigirPermiso(usuarioAppId, usuarioPanel);
 
         if (horarioId == null || horarioId <= 0) {
             throw new IllegalArgumentException("El ID del horario no es válido");
@@ -98,53 +145,94 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
             throw new IllegalArgumentException("El horario no existe");
         }
 
-        boolean diaSemanaCambia = !request.getDiaSemana().equals(horario.getDiaSemana());
+        // Cómo estaba antes del cambio: las sesiones sin editar a mano son las que aún tienen estos valores
+        int diaAntes = horario.getDiaSemana();
+        String horaAntes = horario.getHora();
+        String horaFinAntes = horario.getHoraFin();
+        String lugarAntes = horario.getLugar();
+        boolean activoAntes = horario.isActivo();
+
+        String horaNueva = request.getHora().trim();
+        String horaFinNueva;
+
+        if (request.isHoraFinIndicada()) {
+            // Con valor se valida; con null explícito se borra
+            horaFinNueva = HorasEntrenamiento.validarFin(horaNueva, limpiar(request.getHoraFin()));
+        } else {
+            // Las apps 1.0.17 y 1.0.18 no la envían: se conserva la que tenía, salvo que con la hora nueva ya no valga
+            horaFinNueva = HorasEntrenamiento.finValido(horaNueva, horaFinAntes) ? horaFinAntes : null;
+        }
+
+        String lugarNuevo = limpiar(request.getLugar());
         boolean seguiraActivo = Boolean.TRUE.equals(request.getActivo());
 
+        boolean diaCambia = request.getDiaSemana() != diaAntes;
+        boolean horarioCambia = !HorasEntrenamiento.iguales(horaNueva, horaAntes)
+                || !HorasEntrenamiento.iguales(horaFinNueva, horaFinAntes)
+                || !HorasEntrenamiento.iguales(lugarNuevo, lugarAntes);
+
         horario.setDiaSemana(request.getDiaSemana());
-        horario.setHora(request.getHora());
-        horario.setLugar(limpiar(request.getLugar()));
+        horario.setHora(horaNueva);
+        horario.setHoraFin(horaFinNueva);
+        horario.setLugar(lugarNuevo);
         horario.setActivo(seguiraActivo);
         horario.setUsuarioActualizoId(usuarioAppId);
-        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now()));
+        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now(clock)));
 
         horarioEntrenamientoDao.actualizar(horario);
 
         /*
-         * Decisión de diseño (a confirmar con el cliente): si el
-         * horario se desactiva, o si cambia de día mientras sigue
-         * activo, las sesiones futuras PROGRAMADA generadas a partir de
-         * él ya no representan el horario real, así que se cancelan.
-         * Si solo cambian hora/lugar (mismo día), las sesiones futuras
-         * YA generadas NO se tocan (conservan su hora/lugar de cuando
-         * se generaron); el entrenador puede editarlas una a una con
-         * PUT /sesiones-entrenamiento/{id} si quiere igualarlas. Si
-         * sigue activo, siempre se llama a generarSesiones() para
-         * rellenar/mantener la ventana de 2 meses.
+         * Cambia el día o se desactiva: las sesiones futuras PROGRAMADA ya no representan el horario. Las que no tienen
+         * actividad se borran (no ha ocurrido nada que cancelar: las familias no ven "cancelados" que nunca existieron) y
+         * las que sí la tienen se cancelan. Cambian la hora, la de fin o el lugar con el mismo día: se actualizan las
+         * futuras que nadie ha editado a mano. Después, si sigue activo, se rellena la ventana de 2 meses (respetando
+         * los festivos).
          */
-        if (!seguiraActivo) {
+        ResumenHorario resumen;
 
-            sesionEntrenamientoService.cancelarFuturasPorHorario(horarioId);
+        if (!seguiraActivo || diaCambia) {
 
-        } else if (diaSemanaCambia) {
+            SesionesQuitadasPorFestivo quitadas = sesionEntrenamientoService.retirarFuturasPorHorario(horarioId,
+                    MOTIVO_CAMBIO_DE_HORARIO);
 
-            sesionEntrenamientoService.cancelarFuturasPorHorario(horarioId);
-            sesionEntrenamientoService.generarSesiones(horarioId, ventanaGeneracion());
+            resumen = new ResumenHorario(0, quitadas.borradas(), quitadas.canceladas());
+
+        } else if (horarioCambia) {
+
+            int actualizadas = sesionEntrenamientoService.actualizarFuturasPorHorario(horarioId, horaAntes, horaFinAntes,
+                    lugarAntes, horaNueva, horaFinNueva, lugarNuevo);
+
+            resumen = new ResumenHorario(actualizadas, 0, 0);
 
         } else {
 
+            resumen = ResumenHorario.NINGUNO;
+        }
+
+        if (seguiraActivo) {
             sesionEntrenamientoService.generarSesiones(horarioId, ventanaGeneracion());
         }
 
-        return construirResponse(horario);
+        if (diaCambia || horarioCambia || activoAntes != seguiraActivo) {
+            marcarCambio(horario.getEquipoId());
+        }
+
+        return new HorarioOperacionResponse(construirResponse(horario), resumen);
     }
+
+    // ---- Eliminar --------------------------------------------------------------------------------------------------
 
     @Override
     @Transactional
     public void eliminar(Long usuarioAppId, Long horarioId) {
+        eliminar(usuarioAppId, null, horarioId);
+    }
 
-        validarUsuario(usuarioAppId);
-        exigirCoordinadorOAdmin(usuarioAppId);
+    @Override
+    @Transactional
+    public HorarioOperacionResponse eliminar(Long usuarioAppId, String usuarioPanel, Long horarioId) {
+
+        exigirPermiso(usuarioAppId, usuarioPanel);
 
         if (horarioId == null || horarioId <= 0) {
             throw new IllegalArgumentException("El ID del horario no es válido");
@@ -158,12 +246,19 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
         horario.setActivo(false);
         horario.setUsuarioActualizoId(usuarioAppId);
-        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now()));
+        horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now(clock)));
 
         horarioEntrenamientoDao.actualizar(horario);
 
-        sesionEntrenamientoService.cancelarFuturasPorHorario(horarioId);
+        SesionesQuitadasPorFestivo quitadas = sesionEntrenamientoService.retirarFuturasPorHorario(horarioId,
+                MOTIVO_CAMBIO_DE_HORARIO);
+
+        marcarCambio(horario.getEquipoId());
+
+        return new HorarioOperacionResponse(null, new ResumenHorario(0, quitadas.borradas(), quitadas.canceladas()));
     }
+
+    // ---- Consultas -------------------------------------------------------------------------------------------------
 
     @Override
     public List<HorarioEntrenamientoResponse> obtenerActivosPorEquipo(Long usuarioAppId, Long equipoId) {
@@ -194,12 +289,93 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     }
 
     @Override
+    public CuadranteClubResponse obtenerCuadranteClub(Long usuarioAppId, Long temporadaId) {
+
+        validarUsuario(usuarioAppId);
+
+        if (!equipoGestionDao.esCoordinadorOAdmin(usuarioAppId)) {
+            throw new SecurityException("Solo los coordinadores pueden ver el cuadrante de horarios del club");
+        }
+
+        return cuadranteClub(temporadaId);
+    }
+
+    @Override
+    public CuadranteClubResponse cuadranteClub(Long temporadaId) {
+
+        TemporadaDTO temporada = temporadaId == null ? temporadaService.obtenerTemporadaActiva()
+                : temporadaService.obtenerPorId(temporadaId);
+
+        if (temporada == null) {
+            throw new IllegalArgumentException(
+                    temporadaId == null ? "No hay ninguna temporada activa" : "La temporada no existe");
+        }
+
+        Long id = temporada.getId();
+
+        // El orden del club: el de los listados de equipos (deporte, orden, nombre)
+        List<EquipoDeHorario> equipos = horarioEntrenamientoDao.obtenerEquiposDeTemporada(id);
+        Map<Long, Integer> posicion = new HashMap<>();
+        Map<Long, EquipoDeHorario> porId = new HashMap<>();
+
+        for (EquipoDeHorario equipo : equipos) {
+            posicion.put(equipo.id(), posicion.size() + 1);
+            porId.put(equipo.id(), equipo);
+        }
+
+        List<HorarioEntrenamiento> horarios = horarioEntrenamientoDao.obtenerPorTemporada(id);
+        Set<Long> conHorarioActivo = new HashSet<>();
+        List<HorarioClubResponse> filas = new ArrayList<>();
+
+        for (HorarioEntrenamiento h : horarios) {
+
+            EquipoDeHorario equipo = porId.get(h.getEquipoId());
+
+            if (h.isActivo()) {
+                conHorarioActivo.add(h.getEquipoId());
+            }
+
+            filas.add(new HorarioClubResponse(h.getId(), h.getEquipoId(), equipo == null ? null : equipo.nombre(),
+                    equipo == null ? null : equipo.categoria(), posicion.getOrDefault(h.getEquipoId(), Integer.MAX_VALUE),
+                    h.getDiaSemana(), h.getHora(), h.getHoraFin(), h.getLugar(), h.isActivo()));
+        }
+
+        filas.sort(Comparator.comparingInt(HorarioClubResponse::ordenEquipo)
+                .thenComparing(HorarioClubResponse::diaSemana)
+                .thenComparing(HorarioClubResponse::hora, Comparator.nullsLast(Comparator.naturalOrder())));
+
+        List<EquipoSinHorarioResponse> sinHorario = equipos.stream()
+                .filter(e -> e.activo() && !conHorarioActivo.contains(e.id()))
+                .map(e -> new EquipoSinHorarioResponse(e.id(), e.nombre(), e.categoria())).toList();
+
+        return new CuadranteClubResponse(id, filas, sinHorario, horarioEntrenamientoDao.obtenerLugaresDeTemporada(id));
+    }
+
+    @Override
     public boolean puedeGestionarHorario(Long usuarioAppId) {
         return usuarioAppId != null && usuarioAppId > 0 && equipoGestionDao.esCoordinadorOAdmin(usuarioAppId);
     }
 
-    // Crear, editar y borrar el horario semanal: solo coordinadores y ADMIN_APP (los entrenadores solo lo consultan)
-    private void exigirCoordinadorOAdmin(Long usuarioAppId) {
+    // ---- Utilidades ------------------------------------------------------------------------------------------------
+
+    /** Un cambio del horario semanal: el equipo recibirá un solo aviso unos minutos después del último cambio. */
+    private void marcarCambio(Long equipoId) {
+        horarioAvisoPendienteDao.marcar(equipoId, Timestamp.valueOf(LocalDateTime.now(clock)));
+    }
+
+    // Crear, editar y borrar el horario semanal: coordinadores y ADMIN_APP desde la app; el panel ya pasó la seguridad web
+    private void exigirPermiso(Long usuarioAppId, String usuarioPanel) {
+
+        if (usuarioAppId == null) {
+
+            if (usuarioPanel == null || usuarioPanel.isBlank()) {
+                throw new SecurityException("Usuario no válido");
+            }
+
+            return;
+        }
+
+        validarUsuario(usuarioAppId);
 
         if (!equipoGestionDao.esCoordinadorOAdmin(usuarioAppId)) {
             throw new SecurityException(MENSAJE_SOLO_COORDINACION);
@@ -207,7 +383,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
     }
 
     private LocalDate ventanaGeneracion() {
-        return LocalDate.now().plusMonths(MESES_VENTANA_GENERACION);
+        return LocalDate.now(clock).plusMonths(MESES_VENTANA_GENERACION);
     }
 
     private HorarioEntrenamientoResponse construirResponse(HorarioEntrenamiento horario) {
@@ -219,6 +395,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         response.setEquipo(equipoGestionDao.obtenerNombreEquipo(horario.getEquipoId()));
         response.setDiaSemana(horario.getDiaSemana());
         response.setHora(horario.getHora());
+        response.setHoraFin(horario.getHoraFin());
         response.setLugar(horario.getLugar());
         response.setActivo(horario.isActivo());
 

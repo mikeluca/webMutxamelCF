@@ -195,4 +195,43 @@ public class AppHorarioEntrenamientoController {
         }
     }
 
+    /**
+     * GET /api/app/horarios-entrenamiento/club?temporadaId=
+     *
+     * El cuadrante de todo el club (activos e inactivos, equipos sin horario y lugares usados). Solo coordinadores y
+     * ADMIN_APP; sin temporadaId, la activa.
+     */
+    @GetMapping("/club")
+    public ResponseEntity<?> obtenerClub(
+            @RequestParam(required = false) Long temporadaId,
+            Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Usuario no autenticado");
+        }
+
+        try {
+
+            Long usuarioId = Long.parseLong(authentication.getName());
+
+            return ResponseEntity.ok(horarioEntrenamientoService.obtenerCuadranteClub(usuarioId, temporadaId));
+
+        } catch (NumberFormatException e) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Usuario no autenticado");
+
+        } catch (SecurityException e) {
+
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+
+        } catch (Exception e) {
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al obtener el cuadrante del club");
+        }
+    }
+
 }

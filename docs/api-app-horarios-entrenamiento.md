@@ -9,6 +9,43 @@
 
 La comprobación va **antes** que cualquier otra (un entrenador recibe el 403 aunque el horario no exista).
 
+## Hora de fin (`horaFin`)
+
+`horaFin` ("HH:mm", opcional) viaja en horarios, sesiones y calendario. Se valida con la hora de inicio: tiene que ser **posterior** y el
+entrenamiento no puede durar **más de 3 horas**; si no, **400** con un mensaje claro.
+
+**Compatibilidad** (las apps 1.0.17 y 1.0.18 no la envían): en un `PUT` de horario o de sesión, si `horaFin` **no aparece** en el JSON se
+conserva la que tenía; solo se borra con un `null` explícito. Si la que se conserva deja de ser válida porque cambia la hora, se borra.
+Las sesiones generadas copian `HORA_FIN` del horario; una sesión suelta (`POST`) y el `PUT` de sesión aceptan `horaFin` con las mismas reglas.
+
+## Cuadrante del club: `GET /api/app/horarios-entrenamiento/club?temporadaId=`
+
+Solo **coordinadores y ADMIN_APP** (403 al resto). Sin `temporadaId`, la temporada activa. Devuelve:
+
+- `horarios`: todos los de la temporada, activos e inactivos: `id`, `equipoId`, `equipoNombre`, `categoria`, `ordenEquipo`, `diaSemana`,
+  `hora`, `horaFin`, `lugar`, `activo`.
+- `equiposSinHorario`: equipos activos de la temporada sin ningún horario activo (`id`, `nombre`, `categoria`), en el orden del club.
+- `lugares`: los lugares distintos usados en la temporada.
+
+## Qué pasa con las sesiones al cambiar un horario
+
+Todo en la misma transacción que el cambio del horario, solo sobre sesiones **PROGRAMADA de hoy en adelante** (las de hoy, si su hora aún no ha llegado):
+
+- Cambia el **día**, o el horario se **desactiva o borra**: las que no tienen actividad se **borran**; las que sí (falta justificada, lista
+  revisada o con aviso enviado, asistencia distinta de PRESENTE) se **cancelan** con el motivo «Cambio de horario». Es la misma lógica que los festivos.
+- Cambia la **hora, la hora de fin o el lugar** con el mismo día: se actualizan las que nadie ha editado a mano (las que aún tienen la hora,
+  la hora de fin y el lugar que tenía el horario antes del cambio).
+- Después se rellena la ventana de 2 meses respetando los festivos.
+
+El borrado de un horario es lógico (`ACTIVO = 0`).
+
+## Aviso al equipo
+
+Cada cambio (alta, edición, desactivación, borrado; desde la app o el panel) hace un `MERGE` en `HORARIO_AVISOS_PENDIENTES`. Un scheduler cada 5 minutos
+toma los equipos cuyo último cambio tiene más de 10 minutos, envía **un** aviso firmado por el club con el horario completo y borra el registro
+(también si el envío falla, y sin avisar si el equipo no tiene jugadores activos). Destinatarios: jugadores y familias del equipo y su cuerpo
+técnico, menos quien hizo el cambio si es del cuerpo técnico. Textos en `avisos_es/ca/en.properties` (`horario.*`).
+
 ## Sesiones (`/api/app/sesiones-entrenamiento`)
 
 Siguen como antes para el entrenador del equipo (`puedeGestionarEquipo`): crear una sesión **suelta** (sin horario), cancelarla con motivo y

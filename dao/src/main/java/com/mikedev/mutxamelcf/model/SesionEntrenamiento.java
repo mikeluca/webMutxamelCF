@@ -13,6 +13,7 @@ public class SesionEntrenamiento {
     private Long horarioId;
     private LocalDate fecha;
     private String hora;
+    private String horaFin;
     private String lugar;
     private String estado;
     private String motivoCancelacion;
@@ -60,6 +61,15 @@ public class SesionEntrenamiento {
 
     public void setHora(String hora) {
         this.hora = hora;
+    }
+
+    /** Hora de fin "HH:mm"; nula si no se ha indicado (SQL 2026-12-19). */
+    public String getHoraFin() {
+        return horaFin;
+    }
+
+    public void setHoraFin(String horaFin) {
+        this.horaFin = horaFin;
     }
 
     public String getLugar() {

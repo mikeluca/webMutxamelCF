@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<title>Horarios | Mutxamel C.F.</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+	<link th:href="@{/css/estilos.css}" rel="stylesheet">
+	<link rel="icon" href="/images/favicon.ico" type="image/x-icon">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous">
+	<style>
+		.cuadrante-scroll { overflow-x: auto; }
+		.cuadrante { display: grid; position: relative; min-width: 760px; border: 1px solid #dee2e6; background: #fff; }
+		.cuadrante .cabecera-dia { text-align: center; font-weight: 600; padding: .35rem; background: #f1f3f5; border-bottom: 1px solid #dee2e6; border-left: 1px solid #dee2e6; }
+		.cuadrante .etiqueta-hora { font-size: .72rem; color: #6c757d; text-align: right; padding-right: .3rem; border-top: 1px solid #f1f3f5; }
+		.cuadrante .celda { border-top: 1px solid #f1f3f5; border-left: 1px solid #dee2e6; cursor: pointer; }
+		.cuadrante .celda:hover { background: #f8f9fa; }
+		.bloque { margin: 1px; padding: 2px 5px; border-radius: 4px; color: #fff; font-size: .75rem; line-height: 1.15; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
+		.bloque.sin-fin { border-bottom: 2px dashed rgba(255, 255, 255, .85); }
+		.bloque.inactivo { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .45) 0 6px, transparent 6px 12px); filter: grayscale(1); opacity: .7; }
+		.leyenda-cat { display: inline-flex; align-items: center; gap: .3rem; margin-right: .9rem; font-size: .85rem; }
+		.leyenda-cat i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+		@media print { .no-print, nav { display: none !important; } }
+	</style>
+</head>
+
+<body>
+	<div th:replace="~{admin/cabeceraAdmin.html}"></div>
+
+	<main class="admin-screen-shell lead">
+		<p class="dashboard-eyebrow mb-1">Administración Deportiva</p>
+		<h1 class="admin-screen-title">Horarios de entrenamiento</h1>
+
+		<p class="text-muted no-print">
+			El horario semanal de todos los equipos. Al cambiarlo se actualizan los entrenamientos futuros ya generados y,
+			pasados unos minutos sin nuevos cambios, el equipo recibe <strong>un solo aviso</strong> con el horario completo.
+		</p>
+
+		<div th:if="${mensaje}" class="alert alert-success" role="status" th:text="${mensaje}"></div>
+		<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+
+		<div class="d-flex align-items-end gap-3 flex-wrap mb-3 no-print">
+			<form method="get" th:action="@{/admin/horarios}">
+				<label for="temporadaId" class="form-label mb-1">Temporada</label>
+				<select id="temporadaId" name="temporadaId" class="form-select form-select-sm" onchange="this.form.submit()">
+					<option th:each="t : ${temporadas}" th:value="${t.id}" th:text="${t.nombre}"
+						th:selected="${temporadaSeleccionada != null and t.id == temporadaSeleccionada.id}"></option>
+				</select>
+			</form>
+			<div>
+				<label for="filtroCategoria" class="form-label mb-1">Categoría</label>
+				<select id="filtroCategoria" class="form-select form-select-sm"><option value="">Todas</option></select>
+			</div>
+			<div>
+				<label for="filtroEquipo" class="form-label mb-1">Equipo</label>
+				<select id="filtroEquipo" class="form-select form-select-sm"><option value="">Todos</option></select>
+			</div>
+			<div class="form-check mb-1">
+				<input class="form-check-input" type="checkbox" id="filtroInactivos" th:checked="${mostrarInactivosPorDefecto}">
+				<label class="form-check-label" for="filtroInactivos">Mostrar inactivos</label>
+			</div>
+			<button type="button" class="btn btn-primary btn-sm ms-auto" id="btnNuevo"
+				th:disabled="${temporadaSeleccionada == null}"><i class="bi bi-plus-lg"></i> Nuevo horario</button>
+		</div>
+
+		<div id="leyenda" class="mb-2 no-print"></div>
+
+		<div class="cuadrante-scroll"><div id="cuadrante" class="cuadrante"></div></div>
+
+		<section class="mt-4 no-print">
+			<h2 class="h5">Equipos sin horario</h2>
+			<p class="text-muted" id="sinHorarioVacio" hidden>Todos los equipos tienen horario.</p>
+			<div id="sinHorario" class="d-flex flex-wrap gap-2"></div>
+		</section>
+
+		<section class="mt-4">
+			<h2 class="h5">Vista en tabla (para imprimir)</h2>
+			<button type="button" class="btn btn-outline-secondary btn-sm mb-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+			<table class="table table-sm table-striped w-100" id="tablaHorarios">
+				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Estado</th></tr></thead>
+				<tbody></tbody>
+			</table>
+		</section>
+	</main>
+
+	<!-- Modal de alta y edición -->
+	<div class="modal fade" id="modalHorario" tabindex="-1" aria-hidden="true">
+		<div class="modal-dialog">
+			<form method="post" th:action="@{/admin/horarios/guardar}" class="modal-content" id="formHorario">
+				<div class="modal-header">
+					<h5 class="modal-title" id="modalTitulo">Horario</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+				</div>
+				<div class="modal-body row g-3">
+					<input type="hidden" name="id" id="campoId">
+					<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada != null ? temporadaSeleccionada.id : ''}">
+					<div class="col-12">
+						<label class="form-label" for="campoEquipo">Equipo</label>
+						<select class="form-select" id="campoEquipo" name="equipoId" required></select>
+						<input type="text" class="form-control" id="campoEquipoTexto" readonly hidden>
+					</div>
+					<div class="col-12">
+						<label class="form-label" for="campoDia">Día</label>
+						<select class="form-select" id="campoDia" name="diaSemana" required>
+							<option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option>
+							<option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option>
+							<option value="7">Domingo</option>
+						</select>
+					</div>
+					<div class="col-6">
+						<label class="form-label" for="campoHora">Hora</label>
+						<input type="time" class="form-control" id="campoHora" name="hora" required>
+					</div>
+					<div class="col-6">
+						<label class="form-label" for="campoHoraFin">Hora de fin</label>
+						<input type="time" class="form-control" id="campoHoraFin" name="horaFin">
+					</div>
+					<div class="col-12">
+						<label class="form-label" for="campoLugar">Lugar</label>
+						<input type="text" class="form-control" id="campoLugar" name="lugar" list="listaLugares" maxlength="100" autocomplete="off">
+						<datalist id="listaLugares"></datalist>
+					</div>
+					<div class="col-12 form-check ms-2">
+						<input class="form-check-input" type="checkbox" id="campoActivo" name="activo" checked>
+						<label class="form-check-label" for="campoActivo">Activo</label>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline-danger me-auto" id="btnBorrar" hidden><i class="bi bi-trash"></i> Borrar</button>
+					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+					<button type="submit" class="btn btn-primary">Guardar</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<form method="post" th:action="@{/admin/horarios/borrar}" id="formBorrar" hidden>
+		<input type="hidden" name="id" id="borrarId">
+		<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada != null ? temporadaSeleccionada.id : ''}">
+	</form>
+
+	<script th:src="@{/js/filtros-panel.js}"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+	<script th:inline="javascript">
+		const DATOS = JSON.parse(/*[[${cuadranteJson}]]*/ '{}');
+		const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+		const PALETA = ['#0d6efd', '#198754', '#d63384', '#fd7e14', '#6f42c1', '#20c997', '#dc3545', '#0aa2c0', '#795548', '#5c636a'];
+		const PASO = 15; // minutos por fila
+		const DURACION_SIN_FIN = 90;
+
+		const aMin = h => { const p = (h || '').split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1] || '0', 10); };
+		const aHora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+		const el = id => document.getElementById(id);
+
+		// Categorías en el orden del club (por el orden de los equipos) y su color fijo
+		const equipos = new Map();
+		DATOS.horarios.forEach(h => equipos.set(h.equipoId, { id: h.equipoId, nombre: h.equipoNombre, categoria: h.categoria, orden: h.ordenEquipo }));
+		DATOS.equiposSinHorario.forEach(e => { if (!equipos.has(e.id)) equipos.set(e.id, { id: e.id, nombre: e.nombre, categoria: e.categoria, orden: 9999 }); });
+		const listaEquipos = Array.from(equipos.values()).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
+		const categorias = [];
+		listaEquipos.forEach(e => { if (e.categoria && !categorias.includes(e.categoria)) categorias.push(e.categoria); });
+		const colorDe = cat => PALETA[Math.max(0, categorias.indexOf(cat)) % PALETA.length];
+
+		const selCat = el('filtroCategoria'), selEq = el('filtroEquipo'), chkInact = el('filtroInactivos');
+		categorias.forEach(c => selCat.add(new Option(c, c)));
+		listaEquipos.forEach(e => { const o = new Option(e.nombre, e.id); o.dataset.categoria = e.categoria || ''; selEq.add(o); });
+		const selector = FiltrosPanel.crearSelectorDeEquipos(selEq, selCat);
+
+		// Los filtros vuelven de la URL
+		const params = new URLSearchParams(window.location.search);
+		FiltrosPanel.elegirSiExiste(selCat, params.get('categoria'));
+		selector.sincronizar();
+		FiltrosPanel.elegirSiExiste(selEq, params.get('equipo'));
+		if (params.has('inactivos')) chkInact.checked = params.get('inactivos') === '1';
+
+		DATOS.lugares.forEach(l => el('listaLugares').appendChild(new Option(l)));
+		el('leyenda').innerHTML = categorias.map(c => '<span class="leyenda-cat"><i style="background:' + colorDe(c) + '"></i>' + escapar(c) + '</span>').join('');
+
+		function escapar(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+
+		function visibles() {
+			return DATOS.horarios.filter(h =>
+				(chkInact.checked || h.activo)
+				&& (!selCat.value || h.categoria === selCat.value)
+				&& (!selEq.value || String(h.equipoId) === selEq.value));
+		}
+
+		function pintar() {
+			const hs = visibles();
+			FiltrosPanel.guardarEnUrl({ categoria: selCat.value, equipo: selEq.value, inactivos: chkInact.checked ? '1' : '0' });
+
+			const conFinde = DATOS.horarios.some(h => h.diaSemana >= 6);
+			const dias = conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || DATOS.horarios.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
+
+			let ini = 16 * 60, fin = 22 * 60;
+			hs.forEach(h => {
+				ini = Math.min(ini, Math.floor(aMin(h.hora) / 60) * 60);
+				fin = Math.max(fin, Math.ceil((h.horaFin ? aMin(h.horaFin) : aMin(h.hora) + DURACION_SIN_FIN) / 60) * 60);
+			});
+			const filas = (fin - ini) / PASO;
+
+			const g = el('cuadrante');
+			g.innerHTML = '';
+			g.style.gridTemplateColumns = '56px repeat(' + dias.length + ', minmax(110px, 1fr))';
+			g.style.gridTemplateRows = '34px repeat(' + filas + ', 18px)';
+
+			const corner = document.createElement('div'); corner.className = 'cabecera-dia'; g.appendChild(corner);
+			dias.forEach((d, i) => { const c = document.createElement('div'); c.className = 'cabecera-dia'; c.textContent = DIAS[d]; c.style.gridColumn = i + 2; c.style.gridRow = 1; g.appendChild(c); });
+
+			for (let r = 0; r < filas; r++) {
+				const m = ini + r * PASO;
+				const et = document.createElement('div'); et.className = 'etiqueta-hora'; et.style.gridColumn = 1; et.style.gridRow = r + 2;
+				if (m % 60 === 0) et.textContent = aHora(m);
+				g.appendChild(et);
+				dias.forEach((d, i) => {
+					const c = document.createElement('div'); c.className = 'celda'; c.style.gridColumn = i + 2; c.style.gridRow = r + 2;
+					c.title = 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
+					c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
+					g.appendChild(c);
+				});
+			}
+
+			// Bloques: los que se solapan en un día se reparten en columnas a lo ancho de la celda del día
+			dias.forEach((d, i) => {
+				const delDia = hs.filter(h => h.diaSemana === d).map(h => {
+					const a = aMin(h.hora);
+					return { h, a, b: h.horaFin ? aMin(h.horaFin) : a + DURACION_SIN_FIN };
+				}).sort((x, y) => x.a - y.a || x.b - y.b);
+
+				const grupos = [];
+				delDia.forEach(b => {
+					let grupo = grupos.length ? grupos[grupos.length - 1] : null;
+					if (!grupo || b.a >= grupo.fin) { grupo = { fin: 0, items: [] }; grupos.push(grupo); }
+					grupo.items.push(b); grupo.fin = Math.max(grupo.fin, b.b);
+				});
+
+				grupos.forEach(grupo => {
+					const cols = [];
+					grupo.items.forEach(b => {
+						let k = cols.findIndex(f => f <= b.a);
+						if (k < 0) { k = cols.length; cols.push(0); }
+						cols[k] = b.b; b.k = k;
+					});
+					grupo.items.forEach(b => {
+						const btn = document.createElement('button');
+						btn.type = 'button';
+						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo');
+						btn.style.background = colorDe(b.h.categoria);
+						btn.style.gridColumn = i + 2;
+						btn.style.gridRow = (2 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
+						btn.style.width = (100 / cols.length) + '%';
+						btn.style.marginLeft = (b.k * 100 / cols.length) + '%';
+						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong><br>' + b.h.hora
+							+ (b.h.horaFin ? '–' + b.h.horaFin : ' <em>(sin hora de fin)</em>')
+							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '');
+						btn.addEventListener('click', () => abrirEdicion(b.h));
+						g.appendChild(btn);
+					});
+				});
+			});
+
+			// Tabla imprimible
+			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
+			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
+				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + h.hora + (h.horaFin ? ' – ' + h.horaFin : '')
+				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td></tr>').join('')
+				|| '<tr><td colspan="5" class="text-center text-muted">No hay horarios.</td></tr>';
+		}
+
+		// Equipos sin horario: enlaces que abren "Nuevo horario"
+		function pintarSinHorario() {
+			el('sinHorarioVacio').hidden = DATOS.equiposSinHorario.length > 0;
+			el('sinHorario').innerHTML = '';
+			DATOS.equiposSinHorario.forEach(e => {
+				const a = document.createElement('a');
+				a.href = '#'; a.className = 'btn btn-outline-secondary btn-sm';
+				a.textContent = e.nombre + (e.categoria ? ' (' + e.categoria + ')' : '');
+				a.addEventListener('click', ev => { ev.preventDefault(); abrirNuevo({ equipoId: e.id }); });
+				el('sinHorario').appendChild(a);
+			});
+		}
+
+		const modal = new bootstrap.Modal(el('modalHorario'));
+
+		function rellenarEquipos(seleccion) {
+			const s = el('campoEquipo'); s.innerHTML = '';
+			listaEquipos.forEach(e => s.add(new Option(e.nombre, e.id)));
+			if (seleccion) s.value = seleccion;
+		}
+
+		function abrirNuevo(pre) {
+			el('modalTitulo').textContent = 'Nuevo horario';
+			el('campoId').value = '';
+			rellenarEquipos(pre.equipoId);
+			el('campoEquipo').hidden = false; el('campoEquipo').disabled = false; el('campoEquipoTexto').hidden = true;
+			el('campoDia').value = pre.diaSemana || 1;
+			el('campoHora').value = pre.hora || '18:00';
+			el('campoHoraFin').value = '';
+			el('campoLugar').value = '';
+			el('campoActivo').checked = true;
+			el('btnBorrar').hidden = true;
+			modal.show();
+		}
+
+		function abrirEdicion(h) {
+			el('modalTitulo').textContent = 'Editar horario';
+			el('campoId').value = h.id;
+			rellenarEquipos(h.equipoId);
+			// El equipo no se cambia al editar: se muestra solo lectura
+			el('campoEquipo').hidden = true; el('campoEquipo').disabled = true;
+			el('campoEquipoTexto').hidden = false; el('campoEquipoTexto').value = h.equipoNombre;
+			el('campoDia').value = h.diaSemana;
+			el('campoHora').value = h.hora;
+			el('campoHoraFin').value = h.horaFin || '';
+			el('campoLugar').value = h.lugar || '';
+			el('campoActivo').checked = h.activo;
+			el('btnBorrar').hidden = false;
+			el('btnBorrar').onclick = () => {
+				if (confirm('¿Borrar el horario de ' + h.equipoNombre + ' (' + DIAS[h.diaSemana] + ' ' + h.hora + ')? Se retirarán sus entrenamientos futuros.')) {
+					el('borrarId').value = h.id;
+					el('formBorrar').submit();
+				}
+			};
+			modal.show();
+		}
+
+		el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
+		selCat.addEventListener('change', () => { selector.sincronizar(); pintar(); });
+		selEq.addEventListener('change', pintar);
+		chkInact.addEventListener('change', pintar);
+
+		pintar();
+		pintarSinHorario();
+	</script>
+</body>
+
+</html>

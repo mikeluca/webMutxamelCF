@@ -28,10 +28,20 @@ public interface SesionEntrenamientoService {
     void generarSesionesParaTodosLosHorarios();
 
     /**
-     * Cancela (ESTADO = CANCELADA) todas las sesiones futuras que
-     * siguen PROGRAMADA de un horario, sin tocar las pasadas.
+     * Retira las sesiones futuras PROGRAMADA de un horario (al cambiar de día, desactivarlo o borrarlo): borra las que no
+     * tienen actividad y cancela con el motivo las que sí (misma definición de "actividad" que los festivos). Solo
+     * fechas de hoy en adelante; las de hoy, si su hora aún no ha llegado.
      */
-    void cancelarFuturasPorHorario(Long horarioId);
+    com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo retirarFuturasPorHorario(Long horarioId, String motivo);
+
+    /**
+     * Al cambiar la hora, la hora de fin o el lugar de un horario (mismo día), actualiza las sesiones futuras PROGRAMADA
+     * que no se hayan editado a mano, es decir, las que aún tienen los valores que tenía el horario antes del cambio.
+     * Devuelve cuántas ha actualizado.
+     */
+    int actualizarFuturasPorHorario(Long horarioId, String horaAntes, String horaFinAntes, String lugarAntes,
+            String horaNueva, String horaFinNueva, String lugarNuevo);
+
 
     /**
      * Quita las sesiones generadas por horario (nunca las sueltas) de esos equipos entre las dos fechas por un periodo

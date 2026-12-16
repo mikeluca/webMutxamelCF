@@ -149,7 +149,7 @@ class EstadisticasEquipoServiceImplH2Test {
 
         if (hora != null) {
             sesion = siguienteId++;
-            jdbc.update("INSERT INTO SESIONES_ENTRENAMIENTO VALUES (?, ?)", sesion, hora);
+            jdbc.update("INSERT INTO SESIONES_ENTRENAMIENTO (ID, HORA) VALUES (?, ?)", sesion, hora);
         }
 
         jdbc.update("INSERT INTO ENTRENAMIENTOS (ID, EQUIPO_ID, FECHA, USUARIO_ENTRENADOR_ID, SESION_ENTRENAMIENTO_ID,"

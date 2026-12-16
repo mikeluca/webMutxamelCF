@@ -166,6 +166,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
                 sesion.setHorarioId(horario.getId());
                 sesion.setFecha(fecha);
                 sesion.setHora(horario.getHora());
+                sesion.setHoraFin(horario.getHoraFin());
                 sesion.setLugar(horario.getLugar());
                 sesion.setEstado(SesionEntrenamiento.ESTADO_PROGRAMADA);
 
@@ -258,14 +259,25 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             return SesionesQuitadasPorFestivo.NINGUNA;
         }
 
+        return retirar(sesiones, "Festivo: " + nombreFestivo);
+    }
+
+    /**
+     * Borra las sesiones sin actividad y cancela con el motivo las que la tienen (una falta justificada, la lista
+     * revisada o con aviso enviado, o alguna asistencia distinta de PRESENTE). Lo usan los festivos y los cambios de horario.
+     */
+    private SesionesQuitadasPorFestivo retirar(List<SesionEntrenamiento> sesiones, String motivo) {
+
+        if (sesiones.isEmpty()) {
+            return SesionesQuitadasPorFestivo.NINGUNA;
+        }
+
         Set<Long> conActividad = sesionEntrenamientoDao.obtenerIdsConActividad(
                 sesiones.stream().map(SesionEntrenamiento::getId).toList());
 
         List<Long> aBorrar = new ArrayList<>();
         int canceladas = 0;
         java.util.Map<Long, List<LocalDate>> fechasPorEquipo = new java.util.LinkedHashMap<>();
-
-        String motivo = "Festivo: " + nombreFestivo;
 
         for (SesionEntrenamiento sesion : sesiones) {
 
@@ -338,36 +350,54 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
 
     @Override
     @Transactional
-    public void cancelarFuturasPorHorario(Long horarioId) {
+    public SesionesQuitadasPorFestivo retirarFuturasPorHorario(Long horarioId, String motivo) {
 
-        LocalDate hoy = LocalDate.now();
+        return retirar(futurasSinEmpezar(horarioId), motivo);
+    }
 
-        /*
-         * Necesitamos saber QUÉ sesiones se van a eliminar para poder
-         * borrar antes lo que las referencia: FK_ENTRENAMIENTOS_SESION y
-         * FK_JUSTIF_FALTA_SESION impiden eliminar una sesión mientras
-         * exista un ENTRENAMIENTO o una JUSTIFICACION_FALTA que la
-         * referencien (ninguna de las dos FK tiene ON DELETE CASCADE).
-         * Si una familia ya justificó una falta en alguna de estas
-         * sesiones y no se borrara antes, Oracle rechazaría el DELETE de
-         * la sesión con ORA-02292 y toda la operación (incluida la
-         * desactivación del horario) se revertiría.
-         */
-        List<SesionEntrenamiento> sesionesAEliminar = sesionEntrenamientoDao
-                .obtenerFuturasProgramadasPorHorario(horarioId, hoy);
+    @Override
+    @Transactional
+    public int actualizarFuturasPorHorario(Long horarioId, String horaAntes, String horaFinAntes, String lugarAntes,
+            String horaNueva, String horaFinNueva, String lugarNuevo) {
 
-        List<Long> idsSesionesAEliminar = sesionesAEliminar.stream()
-                .map(SesionEntrenamiento::getId)
-                .toList();
+        int actualizadas = 0;
 
-        justificacionFaltaEntrenamientoDao.eliminarPorSesionIds(idsSesionesAEliminar);
+        for (SesionEntrenamiento sesion : futurasSinEmpezar(horarioId)) {
 
-        for (SesionEntrenamiento sesion : sesionesAEliminar) {
-            entrenamientoService.eliminarPorSesionEntrenamientoId(sesion.getId());
+            // Editada a mano: su hora, su hora de fin o su lugar ya no son los del horario antes del cambio
+            boolean sinEditar = HorasEntrenamiento.iguales(sesion.getHora(), horaAntes)
+                    && HorasEntrenamiento.iguales(sesion.getHoraFin(), horaFinAntes)
+                    && HorasEntrenamiento.iguales(sesion.getLugar(), lugarAntes);
+
+            if (sinEditar) {
+                sesion.setHora(horaNueva);
+                sesion.setHoraFin(horaFinNueva);
+                sesion.setLugar(lugarNuevo);
+                sesionEntrenamientoDao.actualizar(sesion);
+                actualizadas++;
+            }
         }
 
-        sesionEntrenamientoDao.eliminarFuturasProgramadasPorHorario(horarioId, hoy);
+        return actualizadas;
     }
+
+    /** Sesiones PROGRAMADA del horario de hoy en adelante; las de hoy, solo si su hora aún no ha llegado. */
+    private List<SesionEntrenamiento> futurasSinEmpezar(Long horarioId) {
+
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        LocalDate hoy = ahora.toLocalDate();
+
+        return sesionEntrenamientoDao.obtenerFuturasProgramadasPorHorario(horarioId, hoy).stream()
+                .filter(s -> {
+                    if (!s.getFecha().equals(hoy)) {
+                        return true;
+                    }
+                    LocalTime hora = HoraTexto.leer(s.getHora());
+                    return hora == null || hora.isAfter(ahora.toLocalTime());
+                })
+                .toList();
+    }
+
 
     @Override
     @Transactional
@@ -409,6 +439,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         sesion.setHorarioId(null);
         sesion.setFecha(request.getFecha());
         sesion.setHora(limpiar(request.getHora()));
+        sesion.setHoraFin(HorasEntrenamiento.validarFin(sesion.getHora(), request.getHoraFin()));
         sesion.setLugar(limpiar(request.getLugar()));
         sesion.setEstado(SesionEntrenamiento.ESTADO_PROGRAMADA);
 
@@ -457,6 +488,14 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         if (request != null) {
             sesion.setHora(limpiar(request.getHora()));
             sesion.setLugar(limpiar(request.getLugar()));
+
+            if (request.isHoraFinIndicada()) {
+                // Con valor se valida; con null explícito se borra
+                sesion.setHoraFin(HorasEntrenamiento.validarFin(sesion.getHora(), limpiar(request.getHoraFin())));
+            } else if (!HorasEntrenamiento.finValido(sesion.getHora(), sesion.getHoraFin())) {
+                // Las apps que no envían horaFin conservan la que había, salvo que con la hora nueva ya no valga
+                sesion.setHoraFin(null);
+            }
         }
 
         sesionEntrenamientoDao.actualizar(sesion);
@@ -882,6 +921,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         response.setHorarioId(sesion.getHorarioId());
         response.setFecha(sesion.getFecha());
         response.setHora(sesion.getHora());
+        response.setHoraFin(sesion.getHoraFin());
         response.setLugar(sesion.getLugar());
         response.setEstado(sesion.getEstado());
         response.setMotivoCancelacion(sesion.getMotivoCancelacion());

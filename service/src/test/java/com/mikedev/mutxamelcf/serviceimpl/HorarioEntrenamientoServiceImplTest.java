@@ -39,16 +39,29 @@ class HorarioEntrenamientoServiceImplTest {
     @Mock
     private SesionEntrenamientoService sesionEntrenamientoService;
 
+    @Mock
+    private com.mikedev.mutxamelcf.dao.HorarioAvisoPendienteDao avisoPendienteDao;
+
+    @Mock
+    private com.mikedev.mutxamelcf.service.TemporadaService temporadaService;
+
     private HorarioEntrenamientoServiceImpl service;
 
     private static final Long USUARIO_ID = 1L;
     private static final Long EQUIPO_ID = 10L;
     private static final Long HORARIO_ID = 20L;
 
+    /** Miércoles 21/10/2026, 12:00 en Madrid. */
+    private static final java.time.Clock RELOJ = java.time.Clock.fixed(
+            LocalDate.of(2026, 10, 21).atTime(12, 0).atZone(java.time.ZoneId.of("Europe/Madrid")).toInstant(),
+            java.time.ZoneId.of("Europe/Madrid"));
+
     @BeforeEach
     void setUp() {
         service = new HorarioEntrenamientoServiceImpl(horarioEntrenamientoDao, equipoGestionDao,
-                sesionEntrenamientoService);
+                sesionEntrenamientoService, avisoPendienteDao, temporadaService, RELOJ);
+        Mockito.lenient().when(sesionEntrenamientoService.retirarFuturasPorHorario(any(), any()))
+                .thenReturn(com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo.NINGUNA);
     }
 
     private static HorarioEntrenamientoCrearRequest requestCrearValido() {
@@ -177,7 +190,7 @@ class HorarioEntrenamientoServiceImplTest {
 
         service.actualizar(USUARIO_ID, HORARIO_ID, request);
 
-        verify(sesionEntrenamientoService, never()).cancelarFuturasPorHorario(anyLong());
+        verify(sesionEntrenamientoService, never()).retirarFuturasPorHorario(anyLong(), any());
         verify(sesionEntrenamientoService).generarSesiones(eq(HORARIO_ID), any(LocalDate.class));
     }
 
@@ -193,7 +206,7 @@ class HorarioEntrenamientoServiceImplTest {
 
         service.actualizar(USUARIO_ID, HORARIO_ID, request);
 
-        verify(sesionEntrenamientoService).cancelarFuturasPorHorario(HORARIO_ID);
+        verify(sesionEntrenamientoService).retirarFuturasPorHorario(eq(HORARIO_ID), any());
         verify(sesionEntrenamientoService).generarSesiones(eq(HORARIO_ID), any(LocalDate.class));
     }
 
@@ -209,7 +222,7 @@ class HorarioEntrenamientoServiceImplTest {
 
         service.actualizar(USUARIO_ID, HORARIO_ID, request);
 
-        verify(sesionEntrenamientoService).cancelarFuturasPorHorario(HORARIO_ID);
+        verify(sesionEntrenamientoService).retirarFuturasPorHorario(eq(HORARIO_ID), any());
         verify(sesionEntrenamientoService, never()).generarSesiones(anyLong(), any());
     }
 
@@ -236,7 +249,7 @@ class HorarioEntrenamientoServiceImplTest {
 
         assertThat(horario.isActivo()).isFalse();
         verify(horarioEntrenamientoDao).actualizar(horario);
-        verify(sesionEntrenamientoService).cancelarFuturasPorHorario(HORARIO_ID);
+        verify(sesionEntrenamientoService).retirarFuturasPorHorario(eq(HORARIO_ID), any());
     }
 
     // ---------- obtenerActivosPorEquipo ----------
@@ -300,5 +313,141 @@ class HorarioEntrenamientoServiceImplTest {
         assertThat(service.puedeGestionarHorario(USUARIO_ID)).isTrue();
         assertThat(service.puedeGestionarHorario(null)).isFalse();
         verify(equipoGestionDao, never()).puedeGestionarEquipo(anyLong(), anyLong());
+    }
+    // ---------- hora de fin ----------
+
+    private HorarioEntrenamientoActualizarRequest actualizacion(String hora, String lugar) {
+        HorarioEntrenamientoActualizarRequest request = new HorarioEntrenamientoActualizarRequest();
+        request.setDiaSemana(2);
+        request.setHora(hora);
+        request.setLugar(lugar);
+        request.setActivo(true);
+        return request;
+    }
+
+    @Test
+    void unPutSinHoraFinConservaLaQueTenia() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setHoraFin("19:30");
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        // La app 1.0.17 no envía horaFin: setHoraFin no se llama
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "Campo Municipal"));
+
+        assertThat(existente.getHoraFin()).isEqualTo("19:30");
+    }
+
+    @Test
+    void unPutConHoraFinNulaExplicitaLaBorra() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setHoraFin("19:30");
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", "Campo Municipal");
+        request.setHoraFin(null);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        assertThat(existente.getHoraFin()).isNull();
+    }
+
+    @Test
+    void siLaHoraCambiaYLaFinConservadaYaNoVale_SeBorra() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setHoraFin("19:30");
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("20:00", "Campo Municipal"));
+
+        assertThat(existente.getHoraFin()).isNull();
+    }
+
+    @Test
+    void laHoraFinTieneQueSerPosteriorAlInicio() {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamientoCrearRequest request = requestCrearValido();
+        request.setHoraFin("17:30");
+
+        assertThatThrownBy(() -> service.crear(USUARIO_ID, request)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("posterior");
+    }
+
+    @Test
+    void elEntrenamientoNoPuedeDurarMasDeTresHoras() {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamientoCrearRequest request = requestCrearValido();
+        request.setHoraFin("21:30");
+
+        assertThatThrownBy(() -> service.crear(USUARIO_ID, request)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("3 horas");
+    }
+
+    // ---------- aviso al equipo ----------
+
+    @Test
+    void cadaCambioMarcaElAvisoPendienteDelEquipo() {
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("19:00", "Campo Municipal"));
+
+        verify(avisoPendienteDao).marcar(eq(EQUIPO_ID), any(java.sql.Timestamp.class));
+    }
+
+    @Test
+    void unPutSinCambiosNoMarcaAviso() {
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "Campo Municipal"));
+
+        verify(avisoPendienteDao, never()).marcar(any(), any());
+    }
+
+    @Test
+    void borrarMarcaElAvisoYDesdeElPanelNoHaceFaltaUsuarioApp() {
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
+
+        service.eliminar(null, "admin", HORARIO_ID);
+
+        verify(avisoPendienteDao).marcar(eq(EQUIPO_ID), any(java.sql.Timestamp.class));
+    }
+
+    // ---------- cuadrante del club ----------
+
+    @Test
+    void elCuadranteDelClubSoloLoVenCoordinadoresYAdmin() {
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.obtenerCuadranteClub(USUARIO_ID, null)).isInstanceOf(SecurityException.class);
+    }
+
+    @Test
+    void elCuadranteTraeHorariosEquiposSinHorarioYLugares() {
+        com.mikedev.mutxamelcf.model.TemporadaDTO temporada = new com.mikedev.mutxamelcf.model.TemporadaDTO();
+        temporada.setId(5L);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        when(temporadaService.obtenerTemporadaActiva()).thenReturn(temporada);
+        when(horarioEntrenamientoDao.obtenerEquiposDeTemporada(5L)).thenReturn(List.of(
+                new com.mikedev.mutxamelcf.model.EquipoDeHorario(EQUIPO_ID, "Alevín A", "Alevín", "FUTBOL", "1", true),
+                new com.mikedev.mutxamelcf.model.EquipoDeHorario(11L, "Alevín B", "Alevín", "FUTBOL", "2", true)));
+        HorarioEntrenamiento activo = horarioExistente(2, true);
+        activo.setHoraFin("19:30");
+        when(horarioEntrenamientoDao.obtenerPorTemporada(5L)).thenReturn(List.of(activo));
+        when(horarioEntrenamientoDao.obtenerLugaresDeTemporada(5L)).thenReturn(List.of("Campo Municipal"));
+
+        var cuadrante = service.obtenerCuadranteClub(USUARIO_ID, null);
+
+        assertThat(cuadrante.temporadaId()).isEqualTo(5L);
+        assertThat(cuadrante.horarios()).hasSize(1);
+        assertThat(cuadrante.horarios().get(0).equipoNombre()).isEqualTo("Alevín A");
+        assertThat(cuadrante.horarios().get(0).horaFin()).isEqualTo("19:30");
+        assertThat(cuadrante.equiposSinHorario()).extracting("nombre").containsExactly("Alevín B");
+        assertThat(cuadrante.lugares()).containsExactly("Campo Municipal");
     }
 }

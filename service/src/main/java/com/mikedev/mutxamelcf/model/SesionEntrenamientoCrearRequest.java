@@ -17,6 +17,7 @@ public class SesionEntrenamientoCrearRequest {
     private LocalDate fecha;
 
     private String hora;
+    private String horaFin;
 
     private String lugar;
 
@@ -45,6 +46,15 @@ public class SesionEntrenamientoCrearRequest {
 
     public void setHora(String hora) {
         this.hora = hora;
+    }
+
+    /** Hora de fin "HH:mm" (opcional). */
+    public String getHoraFin() {
+        return horaFin;
+    }
+
+    public void setHoraFin(String horaFin) {
+        this.horaFin = horaFin;
     }
 
     public String getLugar() {

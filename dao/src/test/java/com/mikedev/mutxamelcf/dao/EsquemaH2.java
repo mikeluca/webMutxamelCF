@@ -72,6 +72,7 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/acta_ffcv.sql");
         ejecutar(jdbc, "/h2/eventos_penalti.sql");
         ejecutar(jdbc, "/h2/usuarios_panel.sql");
+        ejecutar(jdbc, "/h2/horarios_hora_fin.sql");
     }
 
     /**
