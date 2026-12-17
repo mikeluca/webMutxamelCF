@@ -267,7 +267,7 @@ class HorariosAdminPaginaTest {
 
         org.assertj.core.api.Assertions.assertThat(js).contains("function tramosDeBloques(bloques)")
                 .contains("b.inicio < z && b.fin > a").contains("todoAncho")
-                .contains("DURACION_NORMAL = 90").contains("function codigoEquipo(").contains("function recorteDia(")
+                .contains("DURACION_NORMAL = 90").contains("function textoQueCabe(nombre, codigo, cabeNombre)").doesNotContain("ANCHO_COMPLETO").contains("function codigoEquipo(").contains("function recorteDia(")
                 .contains("['Primer Equipo', '1er Equipo']").contains("['Prebenjamín', 'PreB']").contains("['Veteranos', 'Vet']")
                 .doesNotContain("abreviarEquipo").doesNotContain("ABREVIATURAS").doesNotContain("'letra'");
     }
@@ -295,6 +295,9 @@ class HorariosAdminPaginaTest {
                 .contains(".cuadrante-scroll { overflow: auto").contains(".etiqueta-hora { position: sticky; left: 0")
                 .contains(".cabecera-dia { position: sticky; top: 0").contains("minCol: esDia ? 150 : 90")
                 .contains("recorteDia(")
+                // El nombre completo sale siempre que quepa de verdad (medido), sin umbral fijo de ancho
+                .contains("HorariosCuadrante.textoQueCabe(").contains("HorariosCuadrante.franjaQueCabe(").contains("class=\"medida\"")
+                .contains("getBoundingClientRect().width <= disponible")
                 // Sin el modo «solo la letra»: nombre completo o código corto, y separación entre horarios distintos
                 .doesNotContain("bloque.letra").doesNotContain("classList.toggle('letra'").contains("es-codigo").contains("l codigo")
                 .contains("'calc(' + (r.ancho * 100) + '% - 2px)'").contains("btn.style.marginLeft = 'calc(").contains("function separadores(")

@@ -27,6 +27,8 @@
 		.selector-dia .btn { min-width: 2.4rem; }
 		.bloque { position: relative; margin: 0; padding: 3px 6px; border-radius: 0; border-left: 1px solid #fff; border-right: 1px solid #fff; color: #fff; font-size: .75rem; line-height: 1.2; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
 		.bloque .contenido { display: block; min-width: 0; width: 100%; box-sizing: border-box; }
+		.bloque .medida { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; }
+		.bloque .medida > span { display: block; width: max-content; }
 		.bloque .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 		.bloque .l.nombre { font-weight: 700; }
 		.bloque .l.codigo { text-align: center; font-weight: 700; font-size: .8rem; text-overflow: clip; }
@@ -513,26 +515,31 @@
 				const rc = e.btn.getBoundingClientRect();
 				const cont = e.btn.querySelector('.contenido');
 				if (e.texto) {
-					const n = HorariosCuadrante.nivelTexto(rc.width, rc.height);
+					// Sin umbrales de ancho: el nombre completo sale siempre que quepa de verdad (se mide con un medidor oculto con
+					// la misma letra); si no cabe, el código corto; y la franja completa, solo la hora de inicio o nada según el sitio
+					const unaLinea = HorariosCuadrante.nivelTexto(rc.height).unaLinea;
+					const med = e.btn.querySelector('.medida');
 					const nombre = e.h.equipoNombre;
-					const hora = escapar(e.h.hora);
+					const franja = e.h.hora + (e.h.horaFin ? '–' + e.h.horaFin : '');
+					cont.style.paddingRight = e.anchoMarcas ? e.anchoMarcas + 'px' : ''; cont.style.paddingLeft = ''; cont.style.paddingTop = '';
+					const disponible = cont.clientWidth - e.anchoMarcas;
+					const cabe = c => med.querySelector(c).getBoundingClientRect().width <= disponible + 0.01;
+					const t = HorariosCuadrante.textoQueCabe(nombre, HorariosCuadrante.codigoEquipo(nombre), cabe('.m-n'));
 					let html;
-					if (n.modo === 'completo') {
-						html = '<span class="l nombre">' + escapar(nombre) + '</span>'
-							+ (n.unaLinea ? '' : '<span class="l">' + hora + (e.h.horaFin ? '–' + escapar(e.h.horaFin) : '') + '</span>');
+					if (t.modo === 'completo') {
+						const segunda = unaLinea ? '' : HorariosCuadrante.franjaQueCabe(franja, e.h.hora, cabe('.m-f'), cabe('.m-h'));
+						html = '<span class="l nombre">' + escapar(nombre) + '</span>' + (segunda ? '<span class="l">' + escapar(segunda) + '</span>' : '');
 					} else {
 						// Código corto centrado y, debajo, la hora de inicio si cabe; el código nunca se recorta con «…»
-						html = '<span class="l codigo">' + escapar(HorariosCuadrante.codigoEquipo(nombre)) + '</span>'
-							+ (n.unaLinea || rc.width < 34 ? '' : '<span class="l hora">' + hora + '</span>');
+						html = '<span class="l codigo">' + escapar(t.texto) + '</span>'
+							+ (unaLinea || !cabe('.m-h') ? '' : '<span class="l hora">' + escapar(e.h.hora) + '</span>');
+						// Con punto o aviso en la esquina: el código centrado cede sitio por los dos lados, o baja si no hay ancho
+						if (e.anchoMarcas) {
+							if (rc.width - 2 * e.anchoMarcas >= 36) { cont.style.paddingRight = e.anchoMarcas + 'px'; cont.style.paddingLeft = e.anchoMarcas + 'px'; }
+							else cont.style.paddingTop = '12px';
+						}
 					}
-					e.btn.classList.toggle('es-codigo', n.modo === 'codigo');
-					// Con punto o aviso en la esquina: el código centrado cede sitio por los dos lados, o baja si no hay ancho
-					cont.style.paddingRight = ''; cont.style.paddingLeft = ''; cont.style.paddingTop = '';
-					if (e.anchoMarcas) {
-						if (n.modo === 'completo') cont.style.paddingRight = e.anchoMarcas + 'px';
-						else if (rc.width - 2 * e.anchoMarcas >= 36) { cont.style.paddingRight = e.anchoMarcas + 'px'; cont.style.paddingLeft = e.anchoMarcas + 'px'; }
-						else cont.style.paddingTop = '12px';
-					}
+					e.btn.classList.toggle('es-codigo', t.modo === 'codigo');
 					if (cont.dataset.html !== html) { cont.innerHTML = html; cont.dataset.html = html; }
 					const codigo = cont.querySelector('.codigo');
 					if (codigo) ajustarCodigo(codigo);
@@ -726,6 +733,12 @@
 				return tramos.filter(t => t[1] > t[0]).map(t => '<span class="sep ' + lado + '" style="left:' + ((t[0] - a) / r.ancho * 100) + '%;width:' + ((t[1] - t[0]) / r.ancho * 100) + '%"></span>').join('');
 			}
 
+			// Medidor oculto del texto natural (nombre en negrita, franja, hora) para saber si cabe; no se ve ni se imprime
+			function medidor(h) {
+				return '<span class="medida" aria-hidden="true"><span class="m-n"><strong>' + escapar(h.equipoNombre) + '</strong></span><span class="m-f">'
+					+ escapar(h.hora + (h.horaFin ? '–' + h.horaFin : '')) + '</span><span class="m-h">' + escapar(h.hora) + '</span></span>';
+			}
+
 			function dibujarHorario(x, b, rectangulos, posicionColumna, columnas) {
 				const h = b.h;
 				const estado = h.estado || 'SIN_CAMBIOS';
@@ -767,7 +780,7 @@
 						if (conPuntos && estado !== 'SIN_CAMBIOS') marcas += '<span class="punto ' + estado.toLowerCase() + '"></span>';
 						if (h.cambiadoEnApp) marcas += '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>';
 					}
-					btn.innerHTML = '<span class="contenido"></span>' + (marcas ? '<span class="marcas">' + marcas + '</span>' : '')
+					btn.innerHTML = '<span class="contenido"></span>' + (j === mayor ? medidor(h) : '') + (marcas ? '<span class="marcas">' + marcas + '</span>' : '')
 						+ separadores(r, previo, 'arriba') + separadores(r, siguiente, 'abajo');
 					entradas.push({ btn, h, texto: j === mayor, ultimo, etiquetaDur, anchoMarcas: marcas ? (marcas.indexOf('conflicto') >= 0 && marcas.indexOf('punto') >= 0 ? 30 : 16) : 0 });
 					g.appendChild(btn);

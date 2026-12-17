@@ -70,8 +70,8 @@ const HorariosCuadrante = (function () {
 		['Veteranos', 'Vet']
 	];
 
-	/** Ancho (px) a partir del cual cabe el nombre completo, y alto mínimo para dos líneas. */
-	const ANCHO_COMPLETO = 110, ALTO_DOS_LINEAS = 36;
+	/** Alto (px) a partir del cual caben dos líneas (nombre y franja). */
+	const ALTO_DOS_LINEAS = 36;
 
 	const sinTildes = t => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -97,9 +97,19 @@ const HorariosCuadrante = (function () {
 		return base + (letra ? '-' + letra : '');
 	}
 
-	/** Lo que se pinta en un bloque de ese tamaño real en px: 'completo' o 'codigo', y si cabe una sola línea. */
-	function nivelTexto(ancho, alto) {
-		return { modo: ancho >= ANCHO_COMPLETO ? 'completo' : 'codigo', unaLinea: alto < ALTO_DOS_LINEAS };
+	/** Solo decide si hay altura para dos líneas (nombre y franja debajo); el ancho se mide al pintar. */
+	function nivelTexto(alto) {
+		return { unaLinea: alto < ALTO_DOS_LINEAS };
+	}
+
+	/** Nombre completo si cabe (medido al pintar); si no, el código corto. */
+	function textoQueCabe(nombre, codigo, cabeNombre) {
+		return cabeNombre ? { modo: 'completo', texto: nombre } : { modo: 'codigo', texto: codigo };
+	}
+
+	/** La franja completa si cabe; si no, solo la hora de inicio si cabe; si no, nada. */
+	function franjaQueCabe(franja, hora, cabeFranja, cabeHora) {
+		return cabeFranja ? franja : cabeHora ? hora : '';
 	}
 
 	/** Etiqueta de duración solo si no es la normal: "1 h", "2 h", "45 min", "1 h 15"; "sin fin" sin hora de fin; '' si es la normal. */
@@ -134,5 +144,5 @@ const HorariosCuadrante = (function () {
 		return Math.floor((m.alto - m.titulo - m.cabeceras - m.reserva) / filas * 100) / 100;
 	}
 
-	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, etiquetaDuracion, recorteDia, IMPRESION, alturaFila };
+	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, textoQueCabe, franjaQueCabe, etiquetaDuracion, recorteDia, IMPRESION, alturaFila };
 })();
