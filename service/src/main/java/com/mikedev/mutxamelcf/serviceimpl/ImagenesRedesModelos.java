@@ -13,7 +13,7 @@ public final class ImagenesRedesModelos {
 
     /** Cómo acabó (o no) un partido, para la etiqueta pequeña bajo el marcador. */
     public enum Estado {
-        VICTORIA, EMPATE, DERROTA, SIN_RESULTADO, APLAZADO
+        VICTORIA, EMPATE, DERROTA, SIN_RESULTADO, APLAZADO, RIVAL_RETIRADO
     }
 
     /**

@@ -38,7 +38,7 @@ import com.mikedev.mutxamelcf.service.NotificacionAppService;
 class ImagenesRedesServiceImplTest {
 
     private static final LocalDate VIERNES = LocalDate.of(2026, 11, 13);
-    private static final LocalDate DOMINGO = VIERNES.plusDays(2);
+    private static final LocalDate LUNES = VIERNES.plusDays(3);
 
     private final ImagenRedesDao dao = mock(ImagenRedesDao.class);
     private final ImagenesRedesRenderer renderer = mock(ImagenesRedesRenderer.class);
@@ -68,7 +68,7 @@ class ImagenesRedesServiceImplTest {
         when(usuarioAppDao.obtenerIdioma(9L)).thenReturn("es");
         when(renderer.renderizar(any())).thenReturn(new byte[] { 1 });
         when(dao.versionMaxima(anyString(), any())).thenReturn(2);
-        when(dao.partidosEntre(VIERNES, DOMINGO)).thenReturn(partidos(9));
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(partidos(9));
         when(dao.listar(VIERNES)).thenReturn(List.of());
     }
 
@@ -87,7 +87,7 @@ class ImagenesRedesServiceImplTest {
     }
 
     private static ImagenRedes generada(String tipo) {
-        return new ImagenRedes(1L, tipo, "F8", 1, 1, VIERNES, DOMINGO, LocalDateTime.of(2026, 11, 13, 12, 0), 1);
+        return new ImagenRedes(1L, tipo, "F8", 1, 1, VIERNES, LUNES, LocalDateTime.of(2026, 11, 13, 12, 0), 1);
     }
 
     // ---- permisos ------------------------------------------------------------------------------------
@@ -125,8 +125,8 @@ class ImagenesRedesServiceImplTest {
 
         // 9 partidos de F8 (el Primer Equipo está excluido) -> 2 páginas (5 + 4)
         verify(dao).borrar("PREVIA", VIERNES);
-        verify(dao).insertar(eq("PREVIA"), eq("F8"), eq(1), eq(2), eq(VIERNES), eq(DOMINGO), any(), any(), eq(3));
-        verify(dao).insertar(eq("PREVIA"), eq("F8"), eq(2), eq(2), eq(VIERNES), eq(DOMINGO), any(), any(), eq(3));
+        verify(dao).insertar(eq("PREVIA"), eq("F8"), eq(1), eq(2), eq(VIERNES), eq(LUNES), any(), any(), eq(3));
+        verify(dao).insertar(eq("PREVIA"), eq("F8"), eq(2), eq(2), eq(VIERNES), eq(LUNES), any(), any(), eq(3));
     }
 
     @Test
@@ -157,7 +157,7 @@ class ImagenesRedesServiceImplTest {
         var respuesta = servicio.listar(7L, LocalDate.of(2026, 11, 11));
 
         assertThat(respuesta.desde()).isEqualTo(VIERNES);
-        assertThat(respuesta.hasta()).isEqualTo(DOMINGO);
+        assertThat(respuesta.hasta()).isEqualTo(LUNES);
         assertThat(respuesta.textoPrevia()).endsWith("#somMTX #mareaAzul #MutxamelCF");
         assertThat(respuesta.textoResultados()).endsWith("#somMTX #mareaAzul #MutxamelCF");
     }
@@ -288,7 +288,7 @@ class ImagenesRedesServiceImplTest {
     @Test
     void contraUnFilialSeMarcaElRivalComoPropioYNoSePideEscudoDeRival() {
 
-        when(dao.partidosEntre(VIERNES, DOMINGO)).thenReturn(List.of(
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(List.of(
                 new PartidoImagen(20L, 20L, "Juvenil A", "20", "F11", "Mutxamel C.F. B", 77L, VIERNES.plusDays(1),
                         "10:00", "Campo", true, false, null, null, null),
                 new PartidoImagen(21L, 21L, "Juvenil B", "21", "F11", "Pego C.F.", 78L, VIERNES.plusDays(1), "12:00",
@@ -309,5 +309,90 @@ class ImagenesRedesServiceImplTest {
         assertThat(filas.get(1).rivalPropio()).isFalse();
         assertThat(filas.get(1).escudo()).containsExactly(9);
         verify(dao, never()).escudoRival(77L);
+    }
+
+    // ---- fin de semana de viernes a lunes ------------------------------------------------------------
+
+    private ImagenesRedesServiceImpl servicioEn(String instante) {
+        return new ImagenesRedesServiceImpl(dao, renderer, equipoGestionDao, notificaciones, push,
+                Clock.fixed(Instant.parse(instante), ZoneId.of("Europe/Madrid")), new TextosAvisos(),
+                new IdiomasUsuarios(usuarioAppDao), "Primer Equipo");
+    }
+
+    private List<com.mikedev.mutxamelcf.serviceimpl.ImagenesRedesModelos.Fila> filasGeneradas(String tipo,
+            ImagenesRedesServiceImpl s) {
+
+        s.regenerar(7L, tipo, VIERNES);
+
+        ArgumentCaptor<com.mikedev.mutxamelcf.serviceimpl.ImagenesRedesModelos.Imagen> imagen = ArgumentCaptor
+                .forClass(com.mikedev.mutxamelcf.serviceimpl.ImagenesRedesModelos.Imagen.class);
+        verify(renderer).renderizar(imagen.capture());
+
+        return imagen.getValue().filas();
+    }
+
+    @Test
+    void laPreviaIncluyeLosPartidosDelViernesYDelLunes() {
+
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(List.of(
+                new PartidoImagen(20L, 20L, "Cadete A", "20", "F11", "Pego", null, VIERNES, "20:00", "Campo", true,
+                        false, null, null, null),
+                new PartidoImagen(21L, 21L, "Cadete B", "21", "F11", "Pego", null, LUNES, "20:00", "Campo", true,
+                        false, null, null, null)));
+
+        var filas = filasGeneradas("PREVIA", servicio);
+
+        assertThat(filas).extracting(f -> f.equipo()).containsExactly("CADETE A", "CADETE B");
+        assertThat(filas.get(1).fecha()).isEqualTo("16/11");
+        verify(dao).insertar(eq("PREVIA"), eq("F11"), eq(1), eq(1), eq(VIERNES), eq(LUNES), any(), any(), eq(3));
+    }
+
+    @Test
+    void losResultadosDelLunesPorLaMananaNoLlevanElPartidoDeEsaNocheYPorLaNocheSi() {
+
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(List.of(
+                new PartidoImagen(20L, 20L, "Cadete A", "20", "F11", "Pego", null, VIERNES.plusDays(1), "10:00",
+                        "Campo", true, false, 2, 1, null),
+                new PartidoImagen(21L, 21L, "Cadete B", "21", "F11", "Pego", null, LUNES, "20:00", "Campo", true,
+                        false, null, null, null)));
+
+        // Lunes 16/11 09:00 en Madrid
+        var manana = filasGeneradas("RESULTADOS", servicioEn("2026-11-16T08:00:00Z"));
+        assertThat(manana).extracting(f -> f.equipo()).containsExactly("CADETE A");
+
+        // Lunes 16/11 23:00 en Madrid (el partido ya ha acabado y tiene resultado)
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(List.of(
+                new PartidoImagen(21L, 21L, "Cadete B", "21", "F11", "Pego", null, LUNES, "20:00", "Campo", true,
+                        false, 3, 3, null)));
+        org.mockito.Mockito.clearInvocations(renderer);
+
+        var noche = filasGeneradas("RESULTADOS", servicioEn("2026-11-16T22:00:00Z"));
+        assertThat(noche).extracting(f -> f.equipo()).containsExactly("CADETE B");
+        assertThat(noche.get(0).marcador()).isEqualTo("3 - 3");
+    }
+
+    @Test
+    void elRivalRetiradoSaleEnLaPreviaYEnLosResultadosConSuEstadoYSuEscudo() {
+
+        when(dao.partidosEntre(VIERNES, LUNES)).thenReturn(List.of(
+                new PartidoImagen(20L, 20L, "Cadete A", "20", "F11", "C.D. Ejemplo \"A\" (Retirado)", 55L,
+                        VIERNES.plusDays(1), "10:00", "Campo", true, false, null, null, null)));
+        when(dao.escudoRival(55L)).thenReturn(new byte[] { 7 });
+
+        var previa = filasGeneradas("PREVIA", servicio);
+
+        assertThat(previa).hasSize(1);
+        assertThat(previa.get(0).estado())
+                .isEqualTo(com.mikedev.mutxamelcf.serviceimpl.ImagenesRedesModelos.Estado.RIVAL_RETIRADO);
+        assertThat(previa.get(0).rival()).isEqualTo("VS C.D. EJEMPLO “A”");
+        assertThat(previa.get(0).escudo()).containsExactly(7);
+
+        org.mockito.Mockito.clearInvocations(renderer);
+
+        var resultados = filasGeneradas("RESULTADOS", servicio);
+
+        assertThat(resultados.get(0).estado())
+                .isEqualTo(com.mikedev.mutxamelcf.serviceimpl.ImagenesRedesModelos.Estado.RIVAL_RETIRADO);
+        assertThat(resultados.get(0).marcador()).isNull();
     }
 }

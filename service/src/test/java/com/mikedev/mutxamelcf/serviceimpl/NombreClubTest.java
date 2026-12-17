@@ -89,4 +89,30 @@ class NombreClubTest {
     void otrosClubesConMutxamelEnElNombreNoSonPropios(String nombre) {
         assertThat(NombreClub.esPropio(nombre)).isFalse();
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "C.D. Ejemplo \"A\" (Retirado)|CD EJEMPLO|C.D. Ejemplo",
+            "Ejemplo (RETIRADA)|EJEMPLO|Ejemplo",
+            "Ejemplo retirado|EJEMPLO|Ejemplo",
+            "C.D. Ejemplo A (Retirat)|CD EJEMPLO A RETIRAT|C.D. Ejemplo A (Retirat)",
+            "Ejemplo(Retirado)|EJEMPLO|Ejemplo",
+            "C.D. Ejemplo 'B'  (retirado)  |CD EJEMPLO|C.D. Ejemplo" })
+    void laMarcaDeRivalRetiradoAlFinalNoFormaParteDelNombreDelClub(String entrada, String normalizado, String visible) {
+        assertThat(NombreClub.normalizar(entrada)).isEqualTo(normalizado);
+        assertThat(NombreClub.nombreVisible(entrada)).isEqualTo(visible);
+    }
+
+    @Test
+    void siSoloQuedaLaMarcaNoQuedaNombreDeClub() {
+        assertThat(NombreClub.normalizar("RETIRADO")).isEmpty();
+        assertThat(NombreClub.normalizar("(Retirada)")).isEmpty();
+        assertThat(NombreClub.nombreVisible("RETIRADO")).isEmpty();
+    }
+
+    @Test
+    void retiradoSoloSeQuitaEnPosicionFinal() {
+        assertThat(NombreClub.normalizar("Retirados C.F.")).isEqualTo("RETIRADOS CF");
+        assertThat(NombreClub.normalizar("Club Retirado Norte")).isEqualTo("CLUB RETIRADO NORTE");
+    }
 }

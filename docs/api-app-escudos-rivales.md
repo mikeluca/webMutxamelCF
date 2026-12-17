@@ -139,3 +139,8 @@ Borrar un partido desde el panel (en cascada) **no** borra su club rival.
    los partidos existentes.
 5. Revisar el filtro **Sin escudo**, unir los duplicados que haya (mismo club con nombres muy distintos) y subir los escudos.
 6. La app solo tiene que leer `escudoRivalUrl` / `escudoUrl` / `rivalEsPropio`: no hay nada más que configurar.
+
+## Rival retirado
+
+El "(Retirado)" del final del nombre no forma parte del club. "Generar clubes" vuelve a enlazar los partidos de rival retirado con el club bueno y el
+resumen (`clubesConRetirado`) avisa de los clubes sin escudo con RETIRADO en el nombre para unirlos a mano. Ver `docs/partidos-rival-retirado.md`.

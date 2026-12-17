@@ -145,34 +145,96 @@ class CoordinacionServiceImplH2Test {
     // ---- fin de semana de referencia -------------------------------------------------------------
 
     @Test
-    void elFinDeSemanaDeReferenciaPorCadaDiaDeLaSemana() {
-        // Semana del 19 al 25 de octubre de 2026 (lunes a domingo).
-        LocalDate proximo = LocalDate.of(2026, 10, 23);
-        LocalDate siguiente = LocalDate.of(2026, 10, 30);
-
-        for (int dia = 19; dia <= 22; dia++) {
-            assertThat(CoordinacionServiceImpl.viernesDeReferencia(LocalDate.of(2026, 10, dia)))
-                    .as("lunes a jueves: el próximo viernes (%d)", dia).isEqualTo(proximo);
-        }
-
-        for (int dia = 23; dia <= 25; dia++) {
-            assertThat(CoordinacionServiceImpl.viernesDeReferencia(LocalDate.of(2026, 10, dia)))
-                    .as("viernes a domingo: el actual (%d)", dia).isEqualTo(proximo);
-        }
-
-        // El lunes siguiente ya mira al fin de semana posterior.
-        assertThat(CoordinacionServiceImpl.viernesDeReferencia(LocalDate.of(2026, 10, 26))).isEqualTo(siguiente);
-    }
-
-    @Test
     void laFechaDeLaPeticionManda_ySinFechaSeUsaHoy() {
         assertThat(service.obtenerFinDeSemana(COORDINADOR, null).desde()).isEqualTo(VIERNES);
-        assertThat(service.obtenerFinDeSemana(COORDINADOR, null).hasta()).isEqualTo(VIERNES.plusDays(2));
+        assertThat(service.obtenerFinDeSemana(COORDINADOR, null).hasta()).isEqualTo(VIERNES.plusDays(3));
 
         FinDeSemanaResponse otro = service.obtenerFinDeSemana(COORDINADOR, LocalDate.of(2026, 10, 31));
 
         assertThat(otro.desde()).isEqualTo(LocalDate.of(2026, 10, 30));
-        assertThat(otro.hasta()).isEqualTo(LocalDate.of(2026, 11, 1));
+        assertThat(otro.hasta()).isEqualTo(LocalDate.of(2026, 11, 2));
+    }
+
+    // ---- fin de semana de viernes a lunes -------------------------------------------------------------
+
+    private long partidoRival(long equipo, String rival, LocalDate dia, String hora) {
+        long id = siguienteId++;
+        jdbc.update("INSERT INTO PARTIDOS (ID, EQUIPO_ID, RIVAL, DIA, HORA) VALUES (?, ?, ?, ?, ?)",
+                id, equipo, rival, Date.valueOf(dia), hora);
+        return id;
+    }
+
+    @Test
+    void unPartidoDelLunesSinConvocatoriaSaleYElEquipoNoEstaSinPartido() {
+        relacionFfcv(1);
+        relacionFfcv(2);
+
+        LocalDate lunes = VIERNES.plusDays(3);
+        long partido = partido(1, lunes, "20:00", false, null, null);
+
+        FinDeSemanaResponse r = service.obtenerFinDeSemana(COORDINADOR, null);
+
+        assertThat(r.hasta()).isEqualTo(lunes);
+        assertThat(r.sinConvocatoria()).extracting(FinDeSemanaResponse.PartidoSinConvocatoria::partidoId)
+                .containsExactly(partido);
+        assertThat(r.sinConvocatoria().get(0).dia()).isEqualTo(lunes);
+        // Solo el equipo 2 (sin partido ni descanso): el del lunes ya tiene su partido.
+        assertThat(r.sinPartido()).extracting(FinDeSemanaResponse.SinPartido::equipo).containsExactly("Cadete A");
+    }
+
+    @Test
+    void elMartesYaNoEsDelFinDeSemanaYElDescansoDelSabadoLlegaHastaElLunes() {
+        partido(1, VIERNES.plusDays(4), "20:00", false, null, null);
+        descanso(2, VIERNES.plusDays(1), 4);
+
+        FinDeSemanaResponse r = service.obtenerFinDeSemana(COORDINADOR, null);
+
+        assertThat(r.sinConvocatoria()).isEmpty();
+        assertThat(r.descansan()).extracting(FinDeSemanaResponse.Descanso::equipo).containsExactly("Cadete A");
+        assertThat(r.descansan().get(0).rivalRetirado()).isFalse();
+        assertThat(r.descansan().get(0).rival()).isNull();
+    }
+
+    @Test
+    void elLunesElPanelEnsenaElFinDeSemanaEnCurso() {
+        partido(1, VIERNES.plusDays(3), "20:00", false, null, null);
+
+        FinDeSemanaResponse r = service.obtenerFinDeSemana(COORDINADOR, VIERNES.plusDays(3));
+
+        assertThat(r.desde()).isEqualTo(VIERNES);
+        assertThat(r.hasta()).isEqualTo(VIERNES.plusDays(3));
+        assertThat(r.sinConvocatoria()).hasSize(1);
+
+        // El martes ya es el siguiente.
+        assertThat(service.obtenerFinDeSemana(COORDINADOR, VIERNES.plusDays(4)).desde())
+                .isEqualTo(VIERNES.plusDays(7));
+    }
+
+    @Test
+    void conUnRivalRetiradoElEquipoDescansaYNoPideConvocatoria() {
+        relacionFfcv(1);
+        relacionFfcv(2);
+        relacionFfcv(3);
+
+        partidoRival(1, "C.D. Ejemplo \"A\" (Retirado)", VIERNES.plusDays(1), "10:00");
+        // Con otro partido que sí se juega ese fin de semana no descansa.
+        partidoRival(2, "C.D. Ejemplo (Retirado)", VIERNES.plusDays(1), "10:00");
+        partidoRival(2, "Rival", VIERNES.plusDays(2), "10:00");
+
+        FinDeSemanaResponse r = service.obtenerFinDeSemana(COORDINADOR, null);
+
+        assertThat(r.descansan()).hasSize(1);
+        assertThat(r.descansan().get(0).equipo()).isEqualTo("Primer Equipo");
+        assertThat(r.descansan().get(0).rivalRetirado()).isTrue();
+        assertThat(r.descansan().get(0).rival()).isEqualTo("C.D. Ejemplo");
+        assertThat(r.descansan().get(0).jornada()).isNull();
+
+        // El retirado no se convoca; el otro partido del equipo 2 sí queda sin convocatoria.
+        assertThat(r.sinConvocatoria()).extracting(FinDeSemanaResponse.PartidoSinConvocatoria::equipo)
+                .containsExactly("Cadete A");
+        // Los dos tienen actividad ese fin de semana: solo el 3 está sin partido.
+        assertThat(r.sinPartido()).extracting(FinDeSemanaResponse.SinPartido::equipo).containsExactly("Infantil A");
+        assertThat(r.resumen().descansan()).isEqualTo(1);
     }
 
     // ---- los cuatro bloques ----------------------------------------------------------------------

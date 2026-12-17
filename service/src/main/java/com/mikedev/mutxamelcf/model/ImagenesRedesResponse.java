@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Las imágenes para redes de un fin de semana (de viernes a domingo) y los textos sugeridos para publicarlas. */
+/** Las imágenes para redes de un fin de semana (de viernes a lunes) y los textos sugeridos para publicarlas. */
 public record ImagenesRedesResponse(
         LocalDate desde,
         LocalDate hasta,

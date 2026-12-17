@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Panel del fin de semana para coordinación. {@code desde} y {@code hasta} son el
- * viernes y el domingo del fin de semana de referencia.
+ * viernes y el lunes del fin de semana de referencia (de viernes a lunes).
  */
 public record FinDeSemanaResponse(
         LocalDate desde,
@@ -26,7 +26,15 @@ public record FinDeSemanaResponse(
             int diasDeRetraso) {
     }
 
-    public record Descanso(Long equipoId, String equipo, Integer jornada) {
+    /**
+     * {@code rivalRetirado}: el equipo descansa porque su rival se ha retirado (el partido no se juega); {@code rival}
+     * es entonces el nombre del rival sin el "(Retirado)". En los descansos de la FFCV: false y null.
+     */
+    public record Descanso(Long equipoId, String equipo, Integer jornada, boolean rivalRetirado, String rival) {
+
+        public Descanso(Long equipoId, String equipo, Integer jornada) {
+            this(equipoId, equipo, jornada, false, null);
+        }
     }
 
     public record SinPartido(Long equipoId, String equipo) {

@@ -226,6 +226,55 @@ class SeleccionImagenesRedesTest {
         assertThat(SeleccionImagenesRedes.estado(cancelado("Cadete B", "11", "F11"))).isEqualTo(Estado.APLAZADO);
     }
 
+    // ---- fin de semana de viernes a lunes y rival retirado -----------------------------------------
+
+    private static PartidoImagen en(String equipo, LocalDate dia, String hora, String rival, Integer favor,
+            Integer contra) {
+        return new PartidoImagen(1L, 1L, equipo, "10", "F11", rival, null, dia, hora, "Campo", true, false, favor,
+                contra, null);
+    }
+
+    @Test
+    void enResultadosElPartidoDelLunesPorLaTardeNoSaleSiSeGeneraElLunesPorLaManana() {
+
+        LocalDate lunes = LocalDate.of(2026, 11, 17);
+        List<PartidoImagen> partidos = List.of(
+                en("Cadete A", SABADO, "10:00", "Pego", 2, 1),
+                en("Cadete B", SABADO, "12:00", "Pego", null, null), // jugado sin resultado: se queda
+                en("Cadete C", lunes, "20:00", "Pego", null, null)); // aún no ha empezado
+
+        assertThat(nombres(SeleccionImagenesRedes.seleccionar(partidos, "RESULTADOS", Set.of(),
+                lunes.atTime(9, 0)).get("F11"))).containsExactly("Cadete A", "Cadete B");
+
+        // Generadas el lunes por la noche, entra con su resultado.
+        List<PartidoImagen> conResultado = List.of(
+                en("Cadete A", SABADO, "10:00", "Pego", 2, 1), en("Cadete C", lunes, "20:00", "Pego", 0, 0));
+
+        assertThat(nombres(SeleccionImagenesRedes.seleccionar(conResultado, "RESULTADOS", Set.of(),
+                lunes.atTime(23, 0)).get("F11"))).containsExactly("Cadete A", "Cadete C");
+
+        // Y en la previa el del lunes siempre sale (también el del viernes).
+        assertThat(nombres(SeleccionImagenesRedes.seleccionar(
+                List.of(en("Cadete C", lunes, "20:00", "Pego", null, null),
+                        en("Cadete A", lunes.minusDays(3), "19:00", "Pego", null, null)),
+                "PREVIA", Set.of(), lunes.atTime(9, 0)).get("F11"))).containsExactly("Cadete A", "Cadete C");
+    }
+
+    @Test
+    void elRivalRetiradoEsUnEstadoPropioYSuLineaVaSinElSufijo() {
+
+        PartidoImagen retirado = en("Cadete A", SABADO, "10:00", "C.D. Ejemplo \"A\" (Retirado)", null, null);
+
+        assertThat(SeleccionImagenesRedes.estado(retirado)).isEqualTo(Estado.RIVAL_RETIRADO);
+        assertThat(SeleccionImagenesRedes.lineaRival(retirado.rival())).isEqualTo("VS C.D. EJEMPLO “A”");
+
+        // Sale en las dos imágenes.
+        assertThat(nombres(SeleccionImagenesRedes.seleccionar(List.of(retirado), "PREVIA", Set.of()).get("F11")))
+                .containsExactly("Cadete A");
+        assertThat(nombres(SeleccionImagenesRedes.seleccionar(List.of(retirado), "RESULTADOS", Set.of(),
+                SABADO.atTime(8, 0)).get("F11"))).containsExactly("Cadete A");
+    }
+
     @Test
     void paginasEquilibradasSinDejarUnaUltimaConUnoODosPartidos() {
 

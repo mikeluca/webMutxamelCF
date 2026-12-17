@@ -537,6 +537,16 @@ public class PartidoDaoImpl implements PartidoDao {
 	}
 
 	@Override
+	public List<Partido> obtenerRivalRetiradoConClub(LocalDate hasta) {
+		String sql = "SELECT " + CAMPOS_SELECT
+				+ " FROM PARTIDOS P WHERE P.CLUB_RIVAL_ID IS NOT NULL AND UPPER(P.RIVAL) LIKE '%RETIRAD%'"
+				+ (hasta == null ? "" : " AND (P.DIA IS NULL OR P.DIA <= ?)") + " ORDER BY P.ID";
+
+		return hasta == null ? jdbcTemplate.query(sql, PARTIDO_ROW_MAPPER)
+				: jdbcTemplate.query(sql, PARTIDO_ROW_MAPPER, java.sql.Date.valueOf(hasta));
+	}
+
+	@Override
 	public void actualizarDatosFfcv(Partido partido) {
 		logger.debug("Inicio actualizarDatosFfcv: id={}", partido.getId());
 

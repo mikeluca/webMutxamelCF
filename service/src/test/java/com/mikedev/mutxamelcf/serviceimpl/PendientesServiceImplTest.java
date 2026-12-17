@@ -403,44 +403,62 @@ class PendientesServiceImplTest {
     private static final LocalDate VIERNES = LocalDate.of(2026, 11, 27);
 
     @Test
-    void rrssLaPreviaDesdeElViernesALasDoceHastaElDomingo() {
+    void rrssLaPreviaDesdeElJuevesALas18HastaElLunes() {
         when(imagenesRedesService.hayGeneradas("PREVIA", VIERNES)).thenReturn(false);
+        lenient().when(imagenesRedesService.hayGeneradas(eq("RESULTADOS"), any())).thenReturn(true);
 
-        // Viernes 11:59: todavía no.
-        assertThat(obtener(VIERNES.atTime(11, 59), "RRSS").grupos()).isEmpty();
+        LocalDate jueves = VIERNES.minusDays(1);
 
-        // Viernes 12:00, sábado y domingo: sí, con el viernes del fin de semana.
-        for (LocalDateTime momento : List.of(VIERNES.atTime(12, 0), VIERNES.plusDays(1).atTime(10, 0),
-                VIERNES.plusDays(2).atTime(23, 0))) {
+        // Jueves 17:59: todavía no.
+        assertThat(obtener(jueves.atTime(17, 59), "RRSS").grupos()).isEmpty();
+
+        // Jueves 18:00, viernes, sábado, domingo y lunes: sí, con el viernes del fin de semana.
+        for (LocalDateTime momento : List.of(jueves.atTime(18, 0), VIERNES.atTime(10, 0),
+                VIERNES.plusDays(1).atTime(10, 0), VIERNES.plusDays(2).atTime(23, 0),
+                VIERNES.plusDays(3).atTime(8, 0), VIERNES.plusDays(3).atTime(22, 0))) {
 
             Grupo g = grupo(obtener(momento, "RRSS"), "IMAGENES_PREVIA");
 
-            assertThat(g.cantidad()).isEqualTo(1);
+            assertThat(g.cantidad()).as(momento.toString()).isEqualTo(1);
             assertThat(g.elementos().get(0).destino()).isEqualTo("IMAGENES_PREVIA:2026-11-27");
             assertThat(g.elementos().get(0).fecha()).isEqualTo(VIERNES);
         }
 
-        // Lunes por la mañana: ya no es la previa (y los resultados todavía no tocan hasta las 9:00).
-        assertThat(obtener(VIERNES.plusDays(3).atTime(8, 0), "RRSS").grupos()).isEmpty();
+        // Martes: ya no es la previa.
+        assertThat(obtener(VIERNES.plusDays(4).atTime(10, 0), "RRSS").grupos()).isEmpty();
     }
 
     @Test
     void rrssLosResultadosDesdeElLunesALasNueveHastaElMartes() {
         when(imagenesRedesService.hayGeneradas("RESULTADOS", VIERNES)).thenReturn(false);
+        lenient().when(imagenesRedesService.hayGeneradas(eq("PREVIA"), any())).thenReturn(true);
         LocalDate lunes = VIERNES.plusDays(3);
 
         assertThat(obtener(lunes.atTime(8, 59), "RRSS").grupos()).isEmpty();
 
+        // Lunes 9:00 (la previa del mismo fin de semana también está en su ventana, pero ya está generada) y martes.
         for (LocalDateTime momento : List.of(lunes.atTime(9, 0), lunes.plusDays(1).atTime(20, 0))) {
 
             Grupo g = grupo(obtener(momento, "RRSS"), "IMAGENES_RESULTADOS");
 
             assertThat(g.cantidad()).isEqualTo(1);
             assertThat(g.elementos().get(0).destino()).isEqualTo("IMAGENES_RESULTADOS:2026-11-27");
+            assertThat(g.elementos().get(0).fecha()).isEqualTo(VIERNES);
         }
 
         // Miércoles: fuera de las dos ventanas.
         assertThat(obtener(lunes.plusDays(2).atTime(10, 0), "RRSS").grupos()).isEmpty();
+    }
+
+    @Test
+    void rrssElLunesLasDosVentanasPuedenSolaparse() {
+        when(imagenesRedesService.hayGeneradas(eq("PREVIA"), eq(VIERNES))).thenReturn(false);
+        when(imagenesRedesService.hayGeneradas(eq("RESULTADOS"), eq(VIERNES))).thenReturn(false);
+
+        var r = obtener(VIERNES.plusDays(3).atTime(10, 0), "RRSS");
+
+        assertThat(grupo(r, "IMAGENES_PREVIA").cantidad()).isEqualTo(1);
+        assertThat(grupo(r, "IMAGENES_RESULTADOS").cantidad()).isEqualTo(1);
     }
 
     @Test

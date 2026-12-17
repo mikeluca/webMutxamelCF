@@ -244,6 +244,14 @@ public class ImagenesRedesRenderer {
     /** PREVIA: reloj con la hora, calendario con el día y la chincheta con el campo. */
     private void pintarHorario(Graphics2D g, Fila fila, int centroY) {
 
+        // Rival retirado: el partido no se juega, en lugar de hora, fecha y campo va el aviso en gris.
+        if (fila.estado() == Estado.RIVAL_RETIRADO) {
+            g.setColor(GRIS);
+            g.setFont(negrita.deriveFont(42f));
+            centrar(g, "RIVAL RETIRADO", DERECHA_X + DERECHA_ANCHO / 2, centroY + 14);
+            return;
+        }
+
         int arriba = centroY - 20;
         int abajo = centroY + 26;
 
@@ -272,7 +280,7 @@ public class ImagenesRedesRenderer {
         int centroX = DERECHA_X + DERECHA_ANCHO / 2;
         Estado estado = fila.estado();
 
-        if (fila.marcador() != null && estado != Estado.APLAZADO) {
+        if (fila.marcador() != null && estado != Estado.APLAZADO && estado != Estado.RIVAL_RETIRADO) {
             g.setColor(AZUL);
             g.setFont(ultraNegrita.deriveFont(66f));
             centrar(g, fila.marcador(), centroX, centroY + 14);
@@ -294,6 +302,7 @@ public class ImagenesRedesRenderer {
             case DERROTA -> "DERROTA";
             case SIN_RESULTADO -> "SIN RESULTADO";
             case APLAZADO -> "APLAZADO";
+            case RIVAL_RETIRADO -> "RIVAL RETIRADO";
         };
 
         g.setColor(switch (estado) {

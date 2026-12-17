@@ -6,7 +6,7 @@ ficha); `ADMIN_APP` solo lo concede el panel web (SUPER).
 
 - **RETRANSMISION**: solo el partido en directo del Primer Equipo.
 - **RRSS**: solo las imágenes para redes (previa, resultados y carteles del Primer Equipo y del Filial) y sus
-  recordatorios (viernes 12:00 y lunes 09:00, si no están generadas; si no hay ninguna cuenta con RRSS, van a `ADMIN_APP`).
+  recordatorios (jueves 18:00 y lunes 09:00, si no están generadas; si no hay ninguna cuenta con RRSS, van a `ADMIN_APP`).
 - **ADMIN_APP**: acceso a **toda** la API de la app (`/api/app/**`). Lo que depende de tener jugadores o familiares
   vinculados (Mis jugadores, justificar ausencias, convocatoria de "mi jugador", Mi ficha) no aplica si la cuenta no los tiene:
   la comprobación es el vínculo, no el rol.

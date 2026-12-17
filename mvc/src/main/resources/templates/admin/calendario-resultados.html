@@ -601,6 +601,9 @@
 				} else if (fila.cambios && fila.cambios.length) {
 					detalle.textContent = fila.cambios.join(' · ');
 				}
+				if (fila.rivalRetirado) {
+					detalle.appendChild(ffcvCrear('div', 'Rival retirado: no se juega', 'badge text-bg-warning'));
+				}
 				tr.appendChild(detalle);
 
 				cuerpo.appendChild(tr);

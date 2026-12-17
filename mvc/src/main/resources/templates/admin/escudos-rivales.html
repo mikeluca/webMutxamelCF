@@ -30,6 +30,10 @@
 			<strong th:text="${resumen.clubesCreados()}"></strong> club(es) creado(s),
 			<strong th:text="${resumen.aliasAnadidos()}"></strong> alias añadido(s) y
 			<strong th:text="${resumen.partidosEnlazados()}"></strong> partido(s) enlazado(s).
+			<div th:if="${!resumen.clubesConRetirado().isEmpty()}" class="mt-2">
+				Hay clubes sin escudo con «RETIRADO» en el nombre: únelos a mano con «Unir» al club bueno:
+				<strong th:text="${#strings.listJoin(resumen.clubesConRetirado(), ', ')}"></strong>.
+			</div>
 		</div>
 
 		<div class="d-flex flex-wrap align-items-center gap-3 mb-3">

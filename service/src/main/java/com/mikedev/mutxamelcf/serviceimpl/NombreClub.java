@@ -25,12 +25,29 @@ public final class NombreClub {
     private static final Pattern SUFIJO_VISIBLE = Pattern
             .compile("\\s+[-‐‑‒–—―]?\\s*[(\\[]?['\"`´‘’“”«»]*[A-Za-z]['\"`´‘’“”«»]*[)\\]]?\\s*$");
 
+    // "(Retirado)", "(RETIRADA)" o "retirado" al final del nombre (la FFCV marca así al rival que se retira).
+    private static final Pattern SUFIJO_RETIRADO = Pattern
+            .compile("(?iu)(?:(?:^|\\s+)[(\\[]?\\s*retirad[oa]\\s*[)\\]]?|[(\\[]\\s*retirad[oa]\\s*[)\\]])\\s*$");
+
     private NombreClub() {
     }
 
     /**
+     * El nombre sin la marca de rival retirado del final: "C.D. Ejemplo \"A\" (Retirado)" es "C.D. Ejemplo \"A\"";
+     * "RETIRADO" a secas es "". Solo en posición final y sin distinguir mayúsculas ni acentos. Nunca devuelve null.
+     */
+    public static String sinRetirado(String nombre) {
+
+        if (nombre == null) {
+            return "";
+        }
+
+        return SUFIJO_RETIRADO.matcher(nombre.trim()).replaceFirst("").trim();
+    }
+
+    /**
      * Mayúsculas, sin acentos (Ñ y Ç como N y C), sin puntos, comillas, guiones ni paréntesis, espacios colapsados y
-     * sin el sufijo de equipo (una letra suelta, entre comillas o no).
+     * sin el sufijo de equipo (una letra suelta, entre comillas o no) y sin la marca "(Retirado)" del final.
      * "C.D. Alicante 'A'" → "CD ALICANTE"; "Atlético Mutxamel" → "ATLETICO MUTXAMEL". Nunca devuelve null.
      */
     public static String normalizar(String nombre) {
@@ -39,7 +56,7 @@ public final class NombreClub {
             return "";
         }
 
-        String t = Normalizer.normalize(nombre, Normalizer.Form.NFD);
+        String t = Normalizer.normalize(sinRetirado(nombre), Normalizer.Form.NFD);
         t = MARCAS.matcher(t).replaceAll("");
         t = t.toUpperCase(Locale.ROOT);
         t = A_ELIMINAR.matcher(t).replaceAll("");
@@ -66,7 +83,7 @@ public final class NombreClub {
             return "";
         }
 
-        String t = ESPACIOS.matcher(nombre.trim()).replaceAll(" ");
+        String t = ESPACIOS.matcher(sinRetirado(nombre)).replaceAll(" ");
         java.util.regex.Matcher m = SUFIJO_VISIBLE.matcher(t);
 
         if (m.find() && m.start() > 0) {

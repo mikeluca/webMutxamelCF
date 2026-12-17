@@ -358,6 +358,54 @@ class ClubRivalServiceImplH2Test {
         assertThat(clubDao.listar()).hasSize(5);
     }
 
+    @Test
+    void generarEnlazaDeNuevoLosPartidosDeRivalRetiradoConElClubBuenoYAvisaDelClubEquivocado() {
+        importar();
+
+        // El club "bueno" existe; otro con RETIRADO en el nombre y sin escudo se creó antes de ignorar el sufijo.
+        long bueno = clubDao.crear("C.D. Ejemplo", null);
+        clubDao.anadirAlias(bueno, "CD EJEMPLO");
+        long malo = clubDao.crear("C.D. Ejemplo (Retirado)", null);
+        clubDao.anadirAlias(malo, "CD EJEMPLO RETIRADO");
+
+        long idPartido = partido("C.D. Ejemplo \"A\" (Retirado)");
+        partidoDao.actualizarClubRival(idPartido, malo);
+
+        ResumenGeneracionClubes resumen = service.generar();
+
+        assertThat(jdbc.queryForObject("SELECT CLUB_RIVAL_ID FROM PARTIDOS WHERE ID = ?", Long.class, idPartido))
+                .isEqualTo(bueno);
+        assertThat(resumen.partidosEnlazados()).isGreaterThanOrEqualTo(1);
+        assertThat(resumen.clubesConRetirado()).containsExactly("C.D. Ejemplo (Retirado)");
+        // No se borra nada automáticamente.
+        assertThat(clubDao.obtenerPorId(malo)).isNotNull();
+
+        assertThat(service.generar().clubesConRetirado()).containsExactly("C.D. Ejemplo (Retirado)");
+    }
+
+    @Test
+    void unPartidoDeRivalRetiradoNuevoSeEnlazaConElClubSinElSufijoYNoCreaOtro() {
+        importar();
+        long bueno = clubDao.crear("C.D. Ejemplo", null);
+        clubDao.anadirAlias(bueno, "CD EJEMPLO");
+        int antes = clubDao.listar().size();
+
+        long idPartido = partido("C.D. Ejemplo \"A\" (Retirado)");
+        service.enlazarPartido(idPartido, "C.D. Ejemplo \"A\" (Retirado)");
+
+        assertThat(jdbc.queryForObject("SELECT CLUB_RIVAL_ID FROM PARTIDOS WHERE ID = ?", Long.class, idPartido))
+                .isEqualTo(bueno);
+        assertThat(clubDao.listar()).hasSize(antes);
+
+        // "RETIRADO" a secas no enlaza con ningún club.
+        long suelto = partido("RETIRADO");
+        service.enlazarPartido(suelto, "RETIRADO");
+
+        assertThat(jdbc.queryForObject("SELECT CLUB_RIVAL_ID FROM PARTIDOS WHERE ID = ?", Long.class, suelto))
+                .isNull();
+        assertThat(clubDao.listar()).hasSize(antes);
+    }
+
     // ---- escudo -----------------------------------------------------------------------------------
 
     private static byte[] png(int ancho, int alto, boolean transparenteEnLaEsquina) {

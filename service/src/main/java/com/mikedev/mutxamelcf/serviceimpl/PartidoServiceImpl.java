@@ -899,7 +899,7 @@ public class PartidoServiceImpl implements PartidoService {
 	/*
 	 * El equipo descansa si tiene un descanso registrado (importador FFCV)
 	 * para el fin de semana en curso o el próximo (la fecha del descanso es
-	 * el primer día del fin de semana, que dura dos días) y no tiene un
+	 * el primer día del fin de semana, que llega hasta el LUNES) y no tiene un
 	 * partido pendiente hasta el final de ese fin de semana.
 	 */
 	private boolean descansa(Long equipoId, Partido partidoRelevante) {
@@ -916,7 +916,7 @@ public class PartidoServiceImpl implements PartidoService {
 			return false;
 		}
 
-		LocalDate finDeSemana = descansos.get(0).getFecha().plusDays(1);
+		LocalDate finDeSemana = FinDeSemana.lunes(FinDeSemana.viernes(descansos.get(0).getFecha()));
 
 		/*
 		 * Pendiente = partido por jugar (hoy o más adelante) sin resultado,

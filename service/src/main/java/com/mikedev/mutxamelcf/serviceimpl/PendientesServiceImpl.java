@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -62,7 +61,7 @@ public class PendientesServiceImpl implements PendientesService {
     static final int HORAS_SIN_LIBERAR = 12;
 
     private static final LocalTime HORA_POR_DEFECTO = LocalTime.of(0, 0);
-    private static final LocalTime VIERNES_PREVIA = LocalTime.of(12, 0);
+    private static final LocalTime JUEVES_PREVIA = LocalTime.of(18, 0);
     private static final LocalTime LUNES_RESULTADOS = LocalTime.of(9, 0);
 
     private final UsuarioAppService usuarioAppService;
@@ -345,19 +344,20 @@ public class PendientesServiceImpl implements PendientesService {
 
     // ---- redes sociales ------------------------------------------------------------------------------------------
 
-    /** Las mismas ventanas que los recordatorios: la previa de viernes 12:00 a domingo; los resultados, de lunes 9:00 a martes. */
+    /** Las mismas ventanas que los recordatorios: la previa, del jueves 18:00 al lunes (fin de semana de viernes a lunes); los resultados, del lunes 9:00 al martes (del fin de semana en curso o recién terminado). */
     private void imagenesParaRedes(Contexto c) {
 
         LocalDate hoy = c.hoy();
         DayOfWeek dia = hoy.getDayOfWeek();
         LocalTime hora = c.ahora.toLocalTime();
 
-        boolean ventanaPrevia = dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY
-                || (dia == DayOfWeek.FRIDAY && !hora.isBefore(VIERNES_PREVIA));
+        boolean ventanaPrevia = dia == DayOfWeek.FRIDAY || dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY
+                || dia == DayOfWeek.MONDAY
+                || (dia == DayOfWeek.THURSDAY && !hora.isBefore(JUEVES_PREVIA));
 
         if (ventanaPrevia) {
 
-            LocalDate viernes = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY));
+            LocalDate viernes = FinDeSemana.viernes(hoy);
 
             if (!imagenesRedesService.hayGeneradas(ImagenesRedesService.TIPO_PREVIA, viernes)) {
                 c.anadir(IMAGENES_PREVIA, "pendientes.imagenesPrevia.titulo", List.of(
@@ -373,7 +373,7 @@ public class PendientesServiceImpl implements PendientesService {
 
         if (ventanaResultados) {
 
-            LocalDate viernes = hoy.with(TemporalAdjusters.previous(DayOfWeek.FRIDAY));
+            LocalDate viernes = FinDeSemana.viernes(hoy.minusDays(1));
 
             if (!imagenesRedesService.hayGeneradas(ImagenesRedesService.TIPO_RESULTADOS, viernes)) {
                 c.anadir(IMAGENES_RESULTADOS, "pendientes.imagenesResultados.titulo", List.of(

@@ -1,9 +1,7 @@
 package com.mikedev.mutxamelcf.serviceimpl;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,9 +12,9 @@ import com.mikedev.mutxamelcf.service.ImagenesRedesService;
 
 /**
  * Las imágenes de la previa y de los resultados ya NO se generan solas: las genera Retransmisión (o un administrador
- * de la app) a mano. Este scheduler solo recuerda hacerlo: la PREVIA los viernes a las 12:00 (partidos del fin de
- * semana que empieza ese viernes) y los RESULTADOS los lunes a las 09:00 (los del fin de semana anterior), hora de
- * Madrid. Si ya están generadas no avisa a nadie.
+ * de la app) a mano. Este scheduler solo recuerda hacerlo: la PREVIA los jueves a las 18:00 (partidos del fin de
+ * semana de viernes a lunes que empieza al día siguiente) y los RESULTADOS los lunes a las 09:00 (los del fin de semana en
+ * curso, que incluye ese lunes), hora de Madrid. Si ya están generadas no avisa a nadie.
  */
 @Component
 public class ImagenesRedesScheduler {
@@ -31,7 +29,7 @@ public class ImagenesRedesScheduler {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "0 0 12 * * FRI", zone = "Europe/Madrid")
+    @Scheduled(cron = "0 0 18 * * THU", zone = "Europe/Madrid")
     public void recordarPrevia() {
         recordarPrevia(LocalDate.now(clock));
     }
@@ -41,14 +39,14 @@ public class ImagenesRedesScheduler {
         recordarResultados(LocalDate.now(clock));
     }
 
-    /** La previa del fin de semana que empieza el viernes de {@code hoy}. */
+    /** La previa del fin de semana que empieza el día siguiente (el jueves a las 18:00 es el viernes de {@code hoy} + 1). */
     void recordarPrevia(LocalDate hoy) {
-        recordar(ImagenesRedesService.TIPO_PREVIA, hoy.with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY)));
+        recordar(ImagenesRedesService.TIPO_PREVIA, FinDeSemana.viernes(hoy.plusDays(1)));
     }
 
-    /** Los resultados del fin de semana anterior: su viernes es el anterior a {@code hoy}. */
+    /** Los resultados del fin de semana en curso (el lunes de las 09:00 es su último día): su viernes es el anterior a {@code hoy}. */
     void recordarResultados(LocalDate hoy) {
-        recordar(ImagenesRedesService.TIPO_RESULTADOS, hoy.with(TemporalAdjusters.previous(DayOfWeek.FRIDAY)));
+        recordar(ImagenesRedesService.TIPO_RESULTADOS, FinDeSemana.viernes(hoy));
     }
 
     private void recordar(String tipo, LocalDate viernes) {

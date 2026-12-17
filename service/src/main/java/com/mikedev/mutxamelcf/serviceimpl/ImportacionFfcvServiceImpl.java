@@ -220,8 +220,8 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 	public boolean hayImportacionParaFinDeSemana(LocalDate sabado) {
 
 		// Viernes a lunes: los CSV de fútbol sala o aplazados pueden empezar el viernes.
-		LocalDate desde = sabado.minusDays(1);
-		LocalDate hasta = sabado.plusDays(2);
+		LocalDate desde = FinDeSemana.viernes(sabado);
+		LocalDate hasta = FinDeSemana.lunes(desde);
 
 		boolean hayPartidosFfcv = partidoDao.obtenerPorRangoFechas(desde, hasta).stream()
 				.anyMatch(p -> Partido.ORIGEN_FFCV.equals(p.getOrigen()));
@@ -329,6 +329,12 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 			} else if (fila.estado() == EstadoFilaFfcv.SIN_EQUIPO) {
 				avisos.add("Sin equipo asignado, no se ha importado: " + fila.competicion()
 						+ (fila.letra() != null ? " \"" + fila.letra() + "\"" : "") + ".");
+			}
+
+			if (fila.rivalRetirado() && fila.estado() != EstadoFilaFfcv.SIN_EQUIPO
+					&& fila.estado() != EstadoFilaFfcv.CONFLICTO_MANUAL) {
+				avisos.add(fila.equipoNombre() + ": el " + fila.fecha().format(FORMATO_FECHA)
+						+ " no juega, el rival (" + NombreClub.nombreVisible(fila.rival()) + ") se ha retirado.");
 			}
 		}
 

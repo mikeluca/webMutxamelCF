@@ -1,11 +1,9 @@
 package com.mikedev.mutxamelcf.serviceimpl;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -70,17 +68,6 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 		this.dias = Math.max(1, dias);
 	}
 
-	/**
-	 * El viernes del fin de semana de referencia: de lunes a jueves, el próximo
-	 * viernes-domingo; de viernes a domingo, el actual.
-	 */
-	static LocalDate viernesDeReferencia(LocalDate hoy) {
-
-		return hoy.getDayOfWeek().getValue() >= DayOfWeek.FRIDAY.getValue()
-				? hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY))
-				: hoy.with(TemporalAdjusters.next(DayOfWeek.FRIDAY));
-	}
-
 	// ---- fin de semana -----------------------------------------------------------------------
 
 	@Override
@@ -92,12 +79,12 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 		LocalDateTime ahora = LocalDateTime.now(clock);
 		LocalDate hoy = ahora.toLocalDate();
 
-		LocalDate viernes = viernesDeReferencia(fecha != null ? fecha : hoy);
-		LocalDate domingo = viernes.plusDays(2);
+		LocalDate viernes = FinDeSemana.viernes(fecha != null ? fecha : hoy);
+		LocalDate lunes = FinDeSemana.lunes(viernes);
 
 		LocalDate desdePendientes = hoy.minusDays(DIAS_RESULTADOS_PENDIENTES);
 
-		List<PartidoCoordinacion> delFinDeSemana = coordinacionDao.partidosEntre(viernes, domingo);
+		List<PartidoCoordinacion> delFinDeSemana = coordinacionDao.partidosEntre(viernes, lunes);
 
 		List<PartidoSinConvocatoria> sinConvocatoria = delFinDeSemana.stream()
 				.filter(p -> !p.cancelado() && !p.rivalRetirado() && !p.conConvocatoria())
@@ -114,11 +101,25 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 						(int) ChronoUnit.DAYS.between(p.dia(), hoy)))
 				.toList();
 
-		List<EquipoCoordinacion> descansos = coordinacionDao.descansosEntre(viernes, domingo);
+		List<EquipoCoordinacion> descansos = coordinacionDao.descansosEntre(viernes, lunes);
 
-		List<Descanso> descansan = descansos.stream()
-				.map(d -> new Descanso(d.equipoId(), d.equipo(), d.jornada()))
-				.toList();
+		List<Descanso> descansan = new ArrayList<>(descansos.stream()
+				.map(d -> new Descanso(d.equipoId(), d.equipo(), d.jornada(), false, null))
+				.toList());
+
+		// Rival retirado: ese partido no se juega, así que el equipo descansa ese fin de semana (salvo que tenga otro
+		// partido que sí se juegue o que ya figure con el descanso de la FFCV).
+		Set<Long> yaDescansan = new HashSet<>();
+		descansos.forEach(d -> yaDescansan.add(d.equipoId()));
+
+		Set<Long> conPartidoReal = new HashSet<>();
+		delFinDeSemana.stream().filter(p -> !p.rivalRetirado()).forEach(p -> conPartidoReal.add(p.equipoId()));
+
+		for (PartidoCoordinacion p : delFinDeSemana) {
+			if (p.rivalRetirado() && !conPartidoReal.contains(p.equipoId()) && yaDescansan.add(p.equipoId())) {
+				descansan.add(new Descanso(p.equipoId(), p.equipo(), null, true, NombreClub.nombreVisible(p.rival())));
+			}
+		}
 
 		// Un partido cancelado sigue siendo un partido del calendario: no es una jornada sin importar.
 		Set<Long> conActividad = new HashSet<>();
@@ -131,7 +132,7 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 				.toList();
 
 		return new FinDeSemanaResponse(
-				viernes, domingo, sinConvocatoria, pendientes, descansan, sinPartido,
+				viernes, lunes, sinConvocatoria, pendientes, descansan, sinPartido,
 				new Resumen(sinConvocatoria.size(), pendientes.size(), descansan.size(), sinPartido.size(),
 						coordinacionDao.ultimaImportacionFfcv()));
 	}

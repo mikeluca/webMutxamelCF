@@ -948,6 +948,27 @@ class PartidoServiceImplTest {
     }
 
     @Test
+    void unEquipoQueDescansaElSabadoNoTieneProximoPartidoPendienteHastaElLunes() {
+        LocalDate sabado = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.SATURDAY));
+
+        for (int dias : new int[] { 1, 2 }) { // domingo y lunes: dentro del fin de semana, no descansa
+            when(equipoDao.obtenerActivosPublicosPorDeporte("F")).thenReturn(List.of(equipo(1L)));
+            when(partidoDao.obtenerMasRelevantePorEquipo(1L)).thenReturn(partidoPendiente(1L, sabado.plusDays(dias)));
+            when(descansoEquipoDao.obtenerDesde(org.mockito.ArgumentMatchers.eq(1L), any()))
+                    .thenReturn(List.of(new com.mikedev.mutxamelcf.model.DescansoEquipo(1L, 1L, sabado, null)));
+
+            assertThat(service.obtenerResultados("F")).as("+%d días", dias).singleElement()
+                    .satisfies(r -> assertThat(r.isDescansa()).isFalse());
+        }
+
+        // El martes ya es otro fin de semana: el descanso sigue en pie.
+        when(partidoDao.obtenerMasRelevantePorEquipo(1L)).thenReturn(partidoPendiente(1L, sabado.plusDays(3)));
+
+        assertThat(service.obtenerResultados("F")).singleElement()
+                .satisfies(r -> assertThat(r.isDescansa()).isTrue());
+    }
+
+    @Test
     void obtenerResultadosNoMarcaDescansaSiElPartidoPendienteEsAnteriorAlDescanso() {
         LocalDate sabado = LocalDate.now().plusDays(8);
         when(equipoDao.obtenerActivosPublicosPorDeporte("F")).thenReturn(List.of(equipo(1L)));

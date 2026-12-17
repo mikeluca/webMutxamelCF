@@ -3,6 +3,8 @@ package com.mikedev.mutxamelcf.model;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Fila del CSV ya resuelta contra la base de datos. Al confirmar solo se
  * leen los datos del CSV (fecha...jornada): el estado y el equipo se
@@ -26,6 +28,12 @@ public record FfcvFilaPrevisualizacion(
         String equipoNombre,
         Long partidoId,
         List<String> cambios) {
+
+    /** El rival se ha retirado (viene como "Nombre (Retirado)"): el partido se importa pero no se juega. */
+    @JsonProperty("rivalRetirado")
+    public boolean rivalRetirado() {
+        return RivalRetirado.es(rival);
+    }
 
     public FfcvFilaCsv aFilaCsv() {
         return new FfcvFilaCsv(fecha, competicion, letra, local, rival, campo, hora, jornada);

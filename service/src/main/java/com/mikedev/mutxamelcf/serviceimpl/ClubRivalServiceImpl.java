@@ -25,6 +25,7 @@ import com.mikedev.mutxamelcf.model.ClubRivalFila;
 import com.mikedev.mutxamelcf.model.Equipo;
 import com.mikedev.mutxamelcf.model.Partido;
 import com.mikedev.mutxamelcf.model.ResumenGeneracionClubes;
+import com.mikedev.mutxamelcf.model.RivalRetirado;
 import com.mikedev.mutxamelcf.model.Temporada;
 import com.mikedev.mutxamelcf.service.ClubRivalService;
 
@@ -233,9 +234,25 @@ public class ClubRivalServiceImpl implements ClubRivalService {
 			}
 		}
 
+		// Rival retirado: los partidos ya importados con un club equivocado (el de "...RETIRADO") pasan al club bueno.
+		for (Partido partido : partidoDao.obtenerRivalRetiradoConClub(hasta)) {
+
+			Long clubId = asegurarDeClasificacion(null, partido.getRival(), false, c);
+
+			if (clubId != null && !clubId.equals(partido.getClubRivalId())) {
+				partidoDao.actualizarClubRival(partido.getId(), clubId);
+				c.partidos++;
+			}
+		}
+
+		List<String> conRetirado = clubRivalDao.listar().stream()
+				.filter(club -> !club.isTieneEscudo() && RivalRetirado.es(club.getNombre()))
+				.map(ClubRival::getNombre)
+				.toList();
+
 		logger.info("Clubes generados: creados={}, alias={}, partidos={}", c.clubes, c.alias, c.partidos);
 
-		return new ResumenGeneracionClubes(c.clubes, c.alias, c.partidos);
+		return new ResumenGeneracionClubes(c.clubes, c.alias, c.partidos, conRetirado);
 	}
 
 	// ------------------------------------------------------------------

@@ -213,8 +213,8 @@ y generarlas a mano no avisa a nadie. Contrato completo en `docs/api-app-imagene
 
 | Clave | Cuándo | A quién | Push distinto |
 | --- | --- | --- | --- |
-| `imagenesRedes.recordatorioPrevia.titulo` / `.texto` | Viernes 12:00 (Europe/Madrid), si para el fin de semana que empieza ese viernes **no hay** imágenes de PREVIA generadas | Cuentas activas con rol `RRSS` (ya no `RETRANSMISION`); si no hay ninguna, las de `ADMIN_APP` (bandeja + push, en el idioma de cada cuenta) | No |
-| `imagenesRedes.recordatorioResultados.titulo` / `.texto` | Lunes 09:00 (Europe/Madrid), si para el fin de semana anterior **no hay** imágenes de RESULTADOS generadas | Igual | No |
+| `imagenesRedes.recordatorioPrevia.titulo` / `.texto` | Jueves 18:00 (Europe/Madrid), si para el fin de semana que empieza al día siguiente (viernes a lunes) **no hay** imágenes de PREVIA generadas | Cuentas activas con rol `RRSS` (ya no `RETRANSMISION`); si no hay ninguna, las de `ADMIN_APP` (bandeja + push, en el idioma de cada cuenta) | No |
+| `imagenesRedes.recordatorioResultados.titulo` / `.texto` | Lunes 09:00 (Europe/Madrid), si para el fin de semana en curso (el que acaba ese lunes) **no hay** imágenes de RESULTADOS generadas | Igual | No |
 
 Si ya están generadas no se manda nada. Se respeta la preferencia de comunicaciones de cada cuenta.
 

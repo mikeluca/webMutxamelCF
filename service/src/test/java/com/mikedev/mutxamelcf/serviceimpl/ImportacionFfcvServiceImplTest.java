@@ -498,6 +498,38 @@ class ImportacionFfcvServiceImplTest {
         verify(partidoDao, never()).cancelar(anyLong());
     }
 
+    // ---- rival retirado ---------------------------------------------------
+
+    @Test
+    void unRivalRetiradoMarcaLaFilaYDejaUnAvisoPorPartidoPeroSeImportaIgual() {
+        byte[] archivo = csv(
+                "Listado de Partidos",
+                " ",
+                "  17-10-2026, (Sábado)",
+                " Segona FFCV\t, Grup - 7" + CABECERA,
+                partidoCsv("Mutxamel C.F. \"B\"", true, "C.D. Ejemplo \"A\" (Retirado)", "Camp Nou", "19:30", 4));
+
+        PrevisualizacionFfcv previa = service.previsualizar(archivo);
+        FfcvFilaPrevisualizacion filial = fila(previa, SEGONA, "B");
+
+        assertThat(filial.rivalRetirado()).isTrue();
+        assertThat(filial.estado()).isEqualTo(EstadoFilaFfcv.NUEVO);
+
+        ResultadoImportacionFfcv resultado = service.confirmar("coordinador", previa, List.of());
+
+        assertThat(resultado.creados()).isEqualTo(1);
+        assertThat(resultado.avisos()).anyMatch(a -> a.contains("no juega, el rival (C.D. Ejemplo) se ha retirado"));
+    }
+
+    @Test
+    void unRivalNormalNoLlevaMarcaNiAviso() {
+        PrevisualizacionFfcv previa = service.previsualizar(archivoBasico());
+
+        assertThat(previa.filas()).noneMatch(FfcvFilaPrevisualizacion::rivalRetirado);
+        assertThat(service.confirmar("coordinador", previa, List.of()).avisos())
+                .noneMatch(a -> a.contains("retirado"));
+    }
+
     @Test
     void confirmarNoToqueLosPartidosSinCambiosNiLosConflictosManuales() {
         partidos.add(partido(50L, FILIAL, SABADO, "FFCV", "C.F. Calpe", "19:30", "Camp Nou", 4));

@@ -140,8 +140,8 @@ total. `titulo` y `texto` van en el idioma de la cuenta (`es`, `ca` o `en`).
 | | `SOLICITUDES_FAMILIA` | solicitudes de familia de **todos** los equipos | `SOLICITUDES_FAMILIA` |
 | `ADMIN_APP` | `MODERACION` | reportes de moderación pendientes | `MODERACION` |
 | | `USUARIOS_CADUCADAS` | invitaciones de cuenta caducadas sin activar (`id` = cuenta) | `USUARIOS_CADUCADAS` |
-| `RRSS` (o `ADMIN_APP` si **nadie** tiene RRSS) | `IMAGENES_PREVIA` | del **viernes 12:00 al domingo**: la previa del fin de semana sin generar | `IMAGENES_PREVIA:2026-11-27` (el viernes) |
-| | `IMAGENES_RESULTADOS` | del **lunes 9:00 al martes**: los resultados del fin de semana anterior sin generar | `IMAGENES_RESULTADOS:2026-11-27` (el viernes) |
+| `RRSS` (o `ADMIN_APP` si **nadie** tiene RRSS) | `IMAGENES_PREVIA` | del **jueves 18:00 al lunes**: la previa del fin de semana (viernes a lunes) sin generar | `IMAGENES_PREVIA:2026-11-27` (el viernes) |
+| | `IMAGENES_RESULTADOS` | del **lunes 9:00 al martes**: los resultados del fin de semana en curso o recién terminado sin generar (el lunes se solapan con la previa) | `IMAGENES_RESULTADOS:2026-11-27` (el viernes) |
 
 Una cuenta con varios roles recibe la unión de sus grupos y un mismo código no se repite: un coordinador que también
 entrena recibe los grupos de Fin de semana (todos los equipos), y además sus listas sin pasar y los jugadores a liberar.

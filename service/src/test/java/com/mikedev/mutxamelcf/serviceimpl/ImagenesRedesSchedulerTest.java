@@ -23,19 +23,19 @@ class ImagenesRedesSchedulerTest {
             Clock.system(ZoneId.of("Europe/Madrid")));
 
     @Test
-    void elRecordatorioDeLaPreviaDelViernesEsDeEseMismoFinDeSemana() {
+    void elRecordatorioDeLaPreviaDelJuevesEsDelFinDeSemanaDelDiaSiguiente() {
 
-        // Viernes 13/11/2026
-        scheduler.recordarPrevia(LocalDate.of(2026, 11, 13));
+        // Jueves 12/11/2026 18:00 -> fin de semana 13-16/11
+        scheduler.recordarPrevia(LocalDate.of(2026, 11, 12));
 
         verify(servicio).recordarSiPendiente("PREVIA", LocalDate.of(2026, 11, 13));
         verifyNoMoreInteractions(servicio);
     }
 
     @Test
-    void elRecordatorioDeResultadosDelLunesEsDelViernesAnterior() {
+    void elRecordatorioDeResultadosDelLunesEsDelFinDeSemanaEnCurso() {
 
-        // Lunes 16/11/2026 -> fin de semana 13-15/11
+        // Lunes 16/11/2026 -> fin de semana 13-16/11 (incluye ese lunes)
         scheduler.recordarResultados(LocalDate.of(2026, 11, 16));
 
         verify(servicio).recordarSiPendiente("RESULTADOS", LocalDate.of(2026, 11, 13));
@@ -65,7 +65,7 @@ class ImagenesRedesSchedulerTest {
         Scheduled previa = anotacion("recordarPrevia");
         Scheduled resultados = anotacion("recordarResultados");
 
-        assertThat(previa.cron()).isEqualTo("0 0 12 * * FRI");
+        assertThat(previa.cron()).isEqualTo("0 0 18 * * THU");
         assertThat(previa.zone()).isEqualTo("Europe/Madrid");
         assertThat(resultados.cron()).isEqualTo("0 0 9 * * MON");
         assertThat(resultados.zone()).isEqualTo("Europe/Madrid");

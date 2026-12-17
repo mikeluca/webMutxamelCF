@@ -147,3 +147,8 @@ Solo `ADMIN_APP` (403 al resto), como las demás rutas de `/api/app/admin/ffcv`.
 primera por nombre), y añade `competiciones`: la lista de todas las del equipo, cada una con esos mismos cuatro campos. Los
 equipos de la FFCV tienen una sola; Veteranos, la Liga y la Copa. Las versiones antiguas de la app siguen viendo la
 principal.
+
+## Rival retirado
+
+Cada fila de la vista previa lleva `rivalRetirado` (boolean): el rival viene como "Nombre (Retirado)" y el partido no se va a jugar. Se importa como siempre; los
+`avisos` del resultado añaden "{equipo}: el {fecha} no juega, el rival ({nombre}) se ha retirado.". Ver `docs/partidos-rival-retirado.md`.

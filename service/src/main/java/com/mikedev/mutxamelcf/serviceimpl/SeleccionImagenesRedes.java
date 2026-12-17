@@ -1,6 +1,7 @@
 package com.mikedev.mutxamelcf.serviceimpl;
 
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -38,6 +39,16 @@ public final class SeleccionImagenesRedes {
      */
     public static Map<String, List<PartidoImagen>> seleccionar(List<PartidoImagen> partidos, String tipo,
             Set<String> excluidos) {
+        return seleccionar(partidos, tipo, excluidos, null);
+    }
+
+    /**
+     * Igual, y en RESULTADOS (si se da {@code ahora}) sin los partidos que aún no han empezado: el del lunes por la
+     * tarde no sale como "sin resultado" si las imágenes se generan el lunes por la mañana. Los aplazados, los ya
+     * jugados sin resultado y los de rival retirado se quedan.
+     */
+    public static Map<String, List<PartidoImagen>> seleccionar(List<PartidoImagen> partidos, String tipo,
+            Set<String> excluidos, LocalDateTime ahora) {
 
         Set<String> fuera = excluidos == null ? Set.of() : excluidos;
         Map<String, List<PartidoImagen>> porModalidad = new LinkedHashMap<>();
@@ -56,6 +67,12 @@ public final class SeleccionImagenesRedes {
             }
 
             if (ImagenesRedesModelos.PREVIA.equals(tipo) && p.cancelado()) {
+                continue;
+            }
+
+            if (ahora != null && ImagenesRedesModelos.RESULTADOS.equals(tipo) && !p.cancelado() && !p.rivalRetirado()
+                    && !CriterioResultadoPartido.tieneResultado(p.golesFavor(), p.resultado())
+                    && CriterioResultadoPartido.inicio(p.dia(), p.hora()).isAfter(ahora)) {
                 continue;
             }
 
@@ -189,7 +206,7 @@ public final class SeleccionImagenesRedes {
     /** "VS CLUB “B”": el rival en mayúsculas y con la letra del equipo final entre comillas. */
     public static String lineaRival(String rival) {
 
-        String texto = rival == null ? "" : rival.trim().replaceAll("\\s+", " ");
+        String texto = rival == null ? "" : NombreClub.sinRetirado(rival).replaceAll("\\s+", " ");
         Matcher m = LETRA_FINAL.matcher(texto);
 
         if (m.matches()) {
@@ -218,6 +235,10 @@ public final class SeleccionImagenesRedes {
     }
 
     public static Estado estado(PartidoImagen p) {
+
+        if (p.rivalRetirado()) {
+            return Estado.RIVAL_RETIRADO;
+        }
 
         if (p.cancelado()) {
             return Estado.APLAZADO;

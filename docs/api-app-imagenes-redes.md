@@ -26,8 +26,15 @@ El `ImagenesRedesScheduler` solo recuerda generarlas (Europe/Madrid):
 
 | Cuándo | Qué fin de semana | Se recuerda si… |
 | --- | --- | --- |
-| Viernes 12:00 | El que empieza ese viernes (PREVIA) | no hay imágenes de PREVIA generadas para ese fin de semana |
-| Lunes 09:00 | El anterior (RESULTADOS) | no hay imágenes de RESULTADOS generadas para ese fin de semana |
+| **Jueves 18:00** | El que empieza al día siguiente, el viernes (PREVIA) | no hay imágenes de PREVIA generadas para ese fin de semana |
+| Lunes 09:00 | El que está en curso, que incluye ese lunes (RESULTADOS) | no hay imágenes de RESULTADOS generadas para ese fin de semana |
+
+El fin de semana es de **viernes a lunes** (`FinDeSemana`, ver `docs/fin-de-semana.md`): la previa y los resultados cubren los partidos de
+esos cuatro días y el texto sugerido dice "del 14 al 17 de noviembre" (o "del 30 de octubre al 2 de noviembre" si cruza de mes). Un partido
+todavía **sin empezar** (p. ej. el del lunes por la noche si los resultados se generan el lunes por la mañana) no sale como "sin
+resultado" en RESULTADOS; generados por la noche, sale con su resultado. Los aplazados y los jugados sin resultado se quedan como
+antes. Un partido de **rival retirado** sale en las dos imágenes con el aviso gris "RIVAL RETIRADO" (en la previa en lugar de hora, fecha
+y campo; en los resultados en lugar del marcador), con el escudo del club rival y el nombre sin el "(Retirado)".
 
 El recordatorio es bandeja + push, en el idioma de cada cuenta, para las cuentas activas con rol `RRSS` (ya no a `RETRANSMISION`); si no
 hay ninguna, para las de `ADMIN_APP`. Si ya están generadas no se manda nada. Textos y datos del push (`tipo`,

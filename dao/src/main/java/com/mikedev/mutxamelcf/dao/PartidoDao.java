@@ -71,6 +71,9 @@ public interface PartidoDao {
      */
     List<Partido> obtenerSinClubRival(LocalDate hasta);
 
+    /** Los partidos de rival retirado (su nombre lleva "retirado"/"retirada") que ya tienen club, hasta esa fecha. */
+    List<Partido> obtenerRivalRetiradoConClub(LocalDate hasta);
+
     /**
      * Marca FECHA_IMPORTACION = ahora en esos partidos de origen FFCV (los que procesa
      * la confirmación del importador, hayan cambiado o no). FECHA_ACTUALIZACION no se

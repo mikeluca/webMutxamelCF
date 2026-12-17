@@ -156,13 +156,13 @@ public class ImagenesRedesServiceImpl implements ImagenesRedesService {
 	/** Sustituye las imágenes de ese tipo y fin de semana. Devuelve cuántas ha generado. */
 	private int generar(String tipo, LocalDate viernes) {
 
-		LocalDate domingo = viernes.plusDays(2);
+		LocalDate lunes = FinDeSemana.lunes(viernes);
 		LocalDateTime ahora = LocalDateTime.now(clock);
 
-		// Rival retirado: el partido no se juega, ni cartel de próximo partido ni de resultado
-		List<PartidoImagen> partidos = imagenRedesDao.partidosEntre(viernes, domingo).stream()
-				.filter(p -> !p.rivalRetirado()).toList();
-		Map<String, List<PartidoImagen>> seleccion = SeleccionImagenesRedes.seleccionar(partidos, tipo, excluidos);
+		// Rival retirado: sale en la fila con el aviso "RIVAL RETIRADO" (en los carteles de próximo partido, no)
+		List<PartidoImagen> partidos = imagenRedesDao.partidosEntre(viernes, lunes);
+		Map<String, List<PartidoImagen>> seleccion = SeleccionImagenesRedes.seleccionar(partidos, tipo, excluidos,
+				ahora);
 
 		int version = imagenRedesDao.versionMaxima(tipo, viernes) + 1;
 		imagenRedesDao.borrar(tipo, viernes);
@@ -184,7 +184,7 @@ public class ImagenesRedesServiceImpl implements ImagenesRedesService {
 
 				byte[] png = renderer.renderizar(new Imagen(tipo, grupo.getKey(), i + 1, paginas.size(), filas));
 
-				imagenRedesDao.insertar(tipo, grupo.getKey(), i + 1, paginas.size(), viernes, domingo, png, ahora,
+				imagenRedesDao.insertar(tipo, grupo.getKey(), i + 1, paginas.size(), viernes, lunes, png, ahora,
 						version);
 				generadas++;
 			}
@@ -280,7 +280,7 @@ public class ImagenesRedesServiceImpl implements ImagenesRedesService {
 
 	private ImagenesRedesResponse respuesta(LocalDate viernes) {
 
-		LocalDate domingo = viernes.plusDays(2);
+		LocalDate lunes = FinDeSemana.lunes(viernes);
 
 		List<ImagenesRedesResponse.Imagen> imagenes = new ArrayList<>();
 
@@ -289,13 +289,13 @@ public class ImagenesRedesServiceImpl implements ImagenesRedesService {
 					i.id(), i.tipo(), i.modalidad(), i.pagina(), i.totalPaginas(), i.version(), i.fechaGeneracion()));
 		}
 
-		return new ImagenesRedesResponse(viernes, domingo, imagenes, TextoPublicacionRedes.previa(viernes, domingo),
-				TextoPublicacionRedes.resultados(viernes, domingo));
+		return new ImagenesRedesResponse(viernes, lunes, imagenes, TextoPublicacionRedes.previa(viernes, lunes),
+				TextoPublicacionRedes.resultados(viernes, lunes));
 	}
 
 	/** El viernes del fin de semana (mismo criterio que el panel Fin de semana de coordinación). */
 	private LocalDate viernesDe(LocalDate fecha) {
-		return CoordinacionServiceImpl.viernesDeReferencia(fecha != null ? fecha : LocalDate.now(clock));
+		return FinDeSemana.viernes(fecha != null ? fecha : LocalDate.now(clock));
 	}
 
 	private static String normalizarTipo(String tipo) {
