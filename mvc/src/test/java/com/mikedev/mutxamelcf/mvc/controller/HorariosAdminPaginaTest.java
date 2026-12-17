@@ -266,7 +266,34 @@ class HorariosAdminPaginaTest {
                 .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 
         org.assertj.core.api.Assertions.assertThat(js).contains("function tramosDeBloques(bloques)")
-                .contains("b.inicio < z && b.fin > a").contains("todoAncho");
+                .contains("b.inicio < z && b.fin > a").contains("todoAncho")
+                .contains("DURACION_NORMAL = 90").contains("function abreviarEquipo(").contains("function recorteDia(")
+                .contains("['Primer Equipo', '1.er Eq.']").contains("['Veteranos', 'Vet.']");
+    }
+
+    @Test
+    void elCuadranteSeLeeMejorBloquesLimpiosFichaLeyendaConFiltroYScrollConColumnasFijas() throws Exception {
+        String html = mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                // La leyenda son botones con aria-pressed y el contador de horarios a la vista
+                .contains("aria-pressed=\"'").contains("data-cat=\"").contains("' (' + cuenta(c) + ')")
+                .contains("Ver todas").contains("params.get('resaltar')").contains("resaltar: Array.from(categoriasResaltadas)")
+                .contains(".bloque.atenuado { opacity: .25")
+                // Con un borrador solo de horarios nuevos no salen los puntos de estado
+                .contains("(h.estado || 'SIN_CAMBIOS') !== 'NUEVO'").contains("conPuntos && estado !== 'SIN_CAMBIOS'")
+                // La duración normal ya no se repite en cada bloque: solo la etiqueta cuando no es la normal
+                .doesNotContain("· 1 h 30").doesNotContain("class=\"etq\"").doesNotContain("btn.title")
+                .contains("etiquetaDuracion(").contains("className = 'dur'")
+                // Texto según el tamaño real, medido después de pintar y al cambiar el tamaño
+                .contains("getBoundingClientRect()").contains("new ResizeObserver(")
+                // Ficha flotante en vez del title del navegador (también con el teclado)
+                .contains("id=\"ficha\"").contains("addEventListener('focus'").contains("pointer-events: none")
+                // Cuadrante con scroll propio, columna de horas y cabeceras fijas, y mínimo por sub-columna
+                .contains(".cuadrante-scroll { overflow: auto").contains(".etiqueta-hora { position: sticky; left: 0")
+                .contains(".cabecera-dia { position: sticky; top: 0").contains("(esDia ? 150 : 90)")
+                .contains("recorteDia(");
     }
 
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------

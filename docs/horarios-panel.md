@@ -150,3 +150,33 @@ bloque cuando cambia con quién coincide. Lo calcula `static/js/horarios-cuadran
 4. Los rectángulos de un horario se ven como una pieza (mismo color, sin separación, `data-horario-id` común, se resaltan a la vez y abren el mismo formulario);
    el texto va en el más grande y el `title` en todos. Los rectángulos de menos de 1/3 de ancho no llevan texto, solo el color y un punto con el estado del borrador.
 5. Campo entero cuenta como activo en Mitad 1 y Mitad 2 (como los demás en el reparto) y siempre se pinta a todo el ancho sobre las dos. Sin hora de fin cuenta 90 minutos.
+
+## Cuadrante más legible (presentación)
+
+Solo cambia la presentación; el cálculo de tramos (`tramosDeBloques`), la API y el SQL siguen igual.
+
+**Texto del bloque según su tamaño real.** Se decide después de pintar, con `getBoundingClientRect()` del rectángulo con texto, y se repite con un `ResizeObserver` al cambiar el tamaño de la ventana o del cuadrante:
+
+| Ancho del rectángulo | Texto |
+|---|---|
+| ≥ 110 px | nombre completo en negrita y, debajo, la franja `17:30–19:00` |
+| 60–110 px | nombre abreviado (`Benj. A`) y, debajo, la hora de inicio |
+| < 60 px | solo la letra del equipo, grande y centrada; sin letra (Primer Equipo, Filial…), la abreviatura corta |
+
+Con menos de 36 px de alto, una sola línea. Nunca se parte una palabra: se recorta con «…». Las abreviaturas están en la tabla `ABREVIATURAS` de `horarios-cuadrante.js` (Prebenj., Benj., Alev., Inf., Cad., Juv., 1.er Eq., Filial, Esc., Vet.); lo que no está, sus 5 primeras letras y «.». La letra del equipo es la última palabra si es una sola letra (o una letra entre comillas).
+
+**Duración.** Ya no se repite en cada bloque. `DURACION_NORMAL = 90`; si dura otra cosa, etiqueta pequeña abajo a la derecha del último rectángulo («1 h», «2 h», «45 min»); sin hora de fin, «sin fin» y borde inferior discontinuo. La trama de los menores de 1 h 30 se mantiene.
+
+**Marcas del borrador.** Sin etiquetas dentro del bloque ni borde grueso: un punto de 10 px arriba a la derecha del rectángulo con texto (verde Nuevo, naranja Modificado, gris Se quitará; «Se quitará» además en gris y con el nombre tachado). El aviso de «cambiado en la app» es un icono pequeño junto al punto. Si todos los horarios del borrador son nuevos no se pinta ningún punto (ya lo dice la banda amarilla). Con borrador, una línea de leyenda «● Nuevo ● Modificado ● Se quitará» bajo la banda (se oculta al ver lo que hay en la app).
+
+**Ficha al pasar el ratón** (o al enfocar con el teclado) en lugar del `title`: tarjeta flotante junto al bloque, sin capturar el puntero, con equipo y categoría con su color, franja y duración, lugar y zona, observaciones (3 líneas), estado del borrador, «En la app: …» y avisos. Es la misma para todos los trozos de un horario. Al pulsar se abre el formulario. Todo pasa por `escapar(...)`.
+
+**Más espacio.**
+- El día se recorta: de la hora en punto anterior al primer inicio a la hora en punto siguiente al último fin de los horarios que se ven en la semana (los inactivos solo si están a la vista); sin horarios, de 15:00 a 23:00. Es el mismo recorte para todos los días de Semana (y para la vista Día) para que las filas cuadren. El formulario sigue permitiendo de 15:00 a 23:00. Función pura `recorteDia`.
+- Filas de Semana un 40 % más altas (25 px por cada 15 min); Día, 22 px.
+- Mínimo 90 px por sub-columna en Semana (150 en Día); el cuadrante tiene su propio scroll (horizontal y vertical) con la columna de horas fija a la izquierda y las cabeceras de día y sub-columna fijas arriba (`position: sticky`). Los días se separan con una línea gruesa.
+- Pulsar un hueco vacío sigue abriendo «Nuevo horario» con ese día y esa hora.
+
+**Leyenda con filtro rápido.** Cada categoría es un botón (`aria-pressed`) con el número de horarios a la vista («Benjamín (6)»). Al marcar una o varias, esas se ven normales y el resto se atenúa (25 % de opacidad, sin ficha, pero se puede pulsar); «Ver todas» quita el filtro. Solo resalta: no oculta ni recoloca nada, así que no cambia tramos ni anchos, y convive con el filtro de Categoría del formulario (que sí oculta). Va en la URL (`?resaltar=Benjamín,Alevín`), también en la vista Día.
+
+**Tests.** El proyecto no tiene infraestructura de tests de JS: las funciones puras (`abreviarEquipo`, `letraEquipo`, `nivelTexto`, `etiquetaDuracion`, `recorteDia`, `tramosDeBloques`) están en `horarios-cuadrante.js`, y `HorariosAdminPaginaTest` comprueba que la página y el JS contienen lo anterior.
