@@ -9,6 +9,7 @@ public class HorarioEntrenamientoResponse {
     private String hora;
     private String horaFin;
     private String lugar;
+    private String observaciones;
     private boolean activo;
 
     public HorarioEntrenamientoResponse() {
@@ -69,6 +70,15 @@ public class HorarioEntrenamientoResponse {
 
     public void setLugar(String lugar) {
         this.lugar = lugar;
+    }
+
+    /** Solo para el cuerpo técnico del equipo, coordinación y ADMIN_APP: al resto va siempre a null. */
+    public String getObservaciones() {
+        return observaciones;
+    }
+
+    public void setObservaciones(String observaciones) {
+        this.observaciones = observaciones;
     }
 
     public boolean isActivo() {

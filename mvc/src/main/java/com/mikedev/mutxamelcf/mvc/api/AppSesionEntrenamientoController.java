@@ -64,7 +64,7 @@ public class AppSesionEntrenamientoController {
             RangoFechasHelper.validar(desde, hasta);
 
             List<SesionEntrenamientoResponse> sesiones = sesionEntrenamientoService.obtenerPorEquipoYRango(
-                    equipoId, desde, hasta);
+                    Long.parseLong(authentication.getName()), equipoId, desde, hasta);
 
             return ResponseEntity.ok(sesiones);
 
@@ -92,7 +92,7 @@ public class AppSesionEntrenamientoController {
 
         try {
 
-            SesionEntrenamientoResponse sesion = sesionEntrenamientoService.obtenerPorId(id);
+            SesionEntrenamientoResponse sesion = sesionEntrenamientoService.obtenerPorId(Long.parseLong(authentication.getName()), id);
 
             return ResponseEntity.ok(sesion);
 

@@ -10,6 +10,7 @@ public class HorarioEntrenamiento {
     private String hora;
     private String horaFin;
     private String lugar;
+    private String observaciones;
     private boolean activo;
     private Long usuarioActualizoId;
     private Timestamp fechaActualizacion;
@@ -100,4 +101,12 @@ public class HorarioEntrenamiento {
     public void setFechaActualizacion(Timestamp fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
     }
+    public String getObservaciones() {
+        return observaciones;
+    }
+
+    public void setObservaciones(String observaciones) {
+        this.observaciones = observaciones;
+    }
+
 }

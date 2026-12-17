@@ -168,6 +168,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
                 sesion.setHora(horario.getHora());
                 sesion.setHoraFin(horario.getHoraFin());
                 sesion.setLugar(horario.getLugar());
+                sesion.setObservaciones(horario.getObservaciones());
                 sesion.setEstado(SesionEntrenamiento.ESTADO_PROGRAMADA);
 
                 sesionEntrenamientoDao.crear(sesion);
@@ -381,6 +382,26 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         return actualizadas;
     }
 
+    @Override
+    @Transactional
+    public int actualizarObservacionesFuturasPorHorario(Long horarioId, String observacionesAntes,
+            String observacionesNuevas) {
+
+        int actualizadas = 0;
+
+        for (SesionEntrenamiento sesion : futurasSinEmpezar(horarioId)) {
+
+            // Escritas a mano en la sesión: ya no son las del horario antes del cambio
+            if (HorasEntrenamiento.iguales(sesion.getObservaciones(), observacionesAntes)) {
+                sesion.setObservaciones(observacionesNuevas);
+                sesionEntrenamientoDao.actualizar(sesion);
+                actualizadas++;
+            }
+        }
+
+        return actualizadas;
+    }
+
     /** Sesiones PROGRAMADA del horario de hoy en adelante; las de hoy, solo si su hora aún no ha llegado. */
     private List<SesionEntrenamiento> futurasSinEmpezar(Long horarioId) {
 
@@ -440,7 +461,8 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         sesion.setFecha(request.getFecha());
         sesion.setHora(limpiar(request.getHora()));
         sesion.setHoraFin(HorasEntrenamiento.validarFin(sesion.getHora(), request.getHoraFin()));
-        sesion.setLugar(limpiar(request.getLugar()));
+        sesion.setLugar(LugaresEntrenamiento.normalizar(request.getLugar()));
+        sesion.setObservaciones(ObservacionesEntrenamiento.limpiar(request.getObservaciones()));
         sesion.setEstado(SesionEntrenamiento.ESTADO_PROGRAMADA);
 
         sesion = sesionEntrenamientoDao.crear(sesion);
@@ -451,7 +473,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
                 sesion.getFecha(),
                 usuarioAppId);
 
-        SesionEntrenamientoResponse response = construirResponse(sesion);
+        SesionEntrenamientoResponse response = construirResponse(sesion, true);
 
         // En un festivo del equipo se permite, pero la app pide confirmación: se le dice cuál es.
         List<PeriodoFestivo> festivos = periodoFestivoDao.obtenerQueAfectanAEquipo(sesion.getEquipoId(),
@@ -487,7 +509,12 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
 
         if (request != null) {
             sesion.setHora(limpiar(request.getHora()));
-            sesion.setLugar(limpiar(request.getLugar()));
+            sesion.setLugar(LugaresEntrenamiento.normalizar(request.getLugar()));
+
+            // Las apps anteriores no envían observaciones: si el campo no viene se conservan; con null explícito se borran
+            if (request.isObservacionesIndicadas()) {
+                sesion.setObservaciones(ObservacionesEntrenamiento.limpiar(request.getObservaciones()));
+            }
 
             if (request.isHoraFinIndicada()) {
                 // Con valor se valida; con null explícito se borra
@@ -500,7 +527,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
 
         sesionEntrenamientoDao.actualizar(sesion);
 
-        return construirResponse(sesion);
+        return construirResponse(sesion, true);
     }
 
     @Override
@@ -578,6 +605,11 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
 
     @Override
     public SesionEntrenamientoResponse obtenerPorId(Long sesionId) {
+        return obtenerPorId(null, sesionId);
+    }
+
+    @Override
+    public SesionEntrenamientoResponse obtenerPorId(Long usuarioAppId, Long sesionId) {
 
         if (sesionId == null) {
             throw new IllegalArgumentException("El ID de la sesión no es válido");
@@ -589,11 +621,17 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             throw new IllegalArgumentException("La sesión no existe");
         }
 
-        return construirResponse(sesion);
+        return construirResponse(sesion, puedeVerObservaciones(usuarioAppId, sesion.getEquipoId()));
     }
 
     @Override
     public List<SesionEntrenamientoResponse> obtenerPorEquipoYRango(Long equipoId, LocalDate desde, LocalDate hasta) {
+        return obtenerPorEquipoYRango(null, equipoId, desde, hasta);
+    }
+
+    @Override
+    public List<SesionEntrenamientoResponse> obtenerPorEquipoYRango(Long usuarioAppId, Long equipoId, LocalDate desde,
+            LocalDate hasta) {
 
         if (equipoId == null) {
             throw new IllegalArgumentException("El equipo es obligatorio");
@@ -603,12 +641,14 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             throw new IllegalArgumentException("El rango de fechas es obligatorio");
         }
 
+        boolean ver = puedeVerObservaciones(usuarioAppId, equipoId);
+
         List<SesionEntrenamiento> sesiones = sesionEntrenamientoDao.obtenerPorEquipoYRango(equipoId, desde, hasta);
 
         List<SesionEntrenamientoResponse> respuesta = new ArrayList<>();
 
         for (SesionEntrenamiento sesion : sesiones) {
-            respuesta.add(construirResponse(sesion));
+            respuesta.add(construirResponse(sesion, ver));
         }
 
         return respuesta;
@@ -632,7 +672,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
             throw new SecurityException("No tienes permiso para consultar este jugador");
         }
 
-        List<SesionEntrenamientoResponse> respuesta = obtenerPorEquipoYRango(equipoId, desde, hasta);
+        List<SesionEntrenamientoResponse> respuesta = obtenerPorEquipoYRango(usuarioAppId, equipoId, desde, hasta);
 
         LocalDate hoy = LocalDate.now();
 
@@ -911,7 +951,15 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         return respuesta;
     }
 
-    private SesionEntrenamientoResponse construirResponse(SesionEntrenamiento sesion) {
+    /**
+     * Las observaciones solo las ven quienes gestionan el equipo (su cuerpo técnico, coordinación y ADMIN_APP): jugadores y
+     * familias, aunque entrenen otro equipo, nunca. Sin usuario, tampoco.
+     */
+    private boolean puedeVerObservaciones(Long usuarioAppId, Long equipoId) {
+        return usuarioAppId != null && equipoId != null && equipoGestionDao.puedeGestionarEquipo(usuarioAppId, equipoId);
+    }
+
+    private SesionEntrenamientoResponse construirResponse(SesionEntrenamiento sesion, boolean conObservaciones) {
 
         SesionEntrenamientoResponse response = new SesionEntrenamientoResponse();
 
@@ -923,6 +971,7 @@ public class SesionEntrenamientoServiceImpl implements SesionEntrenamientoServic
         response.setHora(sesion.getHora());
         response.setHoraFin(sesion.getHoraFin());
         response.setLugar(sesion.getLugar());
+        response.setObservaciones(conObservaciones ? sesion.getObservaciones() : null);
         response.setEstado(sesion.getEstado());
         response.setMotivoCancelacion(sesion.getMotivoCancelacion());
 

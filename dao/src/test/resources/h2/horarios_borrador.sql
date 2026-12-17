@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS HORARIOS_BORRADOR (
     HORA                      VARCHAR2(10) NOT NULL,
     HORA_FIN                  VARCHAR2(10) NULL,
     LUGAR                     VARCHAR2(150) NULL,
+    OBSERVACIONES             VARCHAR2(500 CHAR) NULL,
     ACTIVO                    NUMBER(1) DEFAULT 1 NOT NULL,
     BORRADO                   NUMBER(1) DEFAULT 0 NOT NULL,
     EDITADO                   NUMBER(1) DEFAULT 0 NOT NULL,

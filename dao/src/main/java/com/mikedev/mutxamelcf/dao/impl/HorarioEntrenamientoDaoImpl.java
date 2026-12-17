@@ -37,12 +37,13 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
                     HORA,
                     HORA_FIN,
                     LUGAR,
+                    OBSERVACIONES,
                     ACTIVO,
                     USUARIO_ACTUALIZO_ID,
                     FECHA_ACTUALIZACION,
                     TEMPORADA_ID
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -56,16 +57,17 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
             ps.setString(3, horario.getHora());
             ps.setString(4, horario.getHoraFin());
             ps.setString(5, horario.getLugar());
-            ps.setInt(6, horario.isActivo() ? 1 : 0);
+            ps.setString(6, horario.getObservaciones());
+            ps.setInt(7, horario.isActivo() ? 1 : 0);
 
             if (horario.getUsuarioActualizoId() != null) {
-                ps.setLong(7, horario.getUsuarioActualizoId());
+                ps.setLong(8, horario.getUsuarioActualizoId());
             } else {
-                ps.setNull(7, Types.NUMERIC);
+                ps.setNull(8, Types.NUMERIC);
             }
 
-            ps.setTimestamp(8, horario.getFechaActualizacion());
-            ps.setLong(9, temporadaId);
+            ps.setTimestamp(9, horario.getFechaActualizacion());
+            ps.setLong(10, temporadaId);
 
             return ps;
         }, keyHolder);
@@ -90,6 +92,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
                     HORA = ?,
                     HORA_FIN = ?,
                     LUGAR = ?,
+                    OBSERVACIONES = ?,
                     ACTIVO = ?,
                     USUARIO_ACTUALIZO_ID = ?,
                     FECHA_ACTUALIZACION = ?
@@ -102,6 +105,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
                 horario.getHora(),
                 horario.getHoraFin(),
                 horario.getLugar(),
+                horario.getObservaciones(),
                 horario.isActivo() ? 1 : 0,
                 horario.getUsuarioActualizoId(),
                 horario.getFechaActualizacion(),
@@ -112,7 +116,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
     public HorarioEntrenamiento obtenerPorId(Long id) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, ACTIVO,
+                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ACTIVO,
                        USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, TEMPORADA_ID
                 FROM HORARIOS_ENTRENAMIENTO
                 WHERE ID = ?
@@ -127,7 +131,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
     public List<HorarioEntrenamiento> obtenerActivosPorEquipo(Long equipoId) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, ACTIVO,
+                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ACTIVO,
                        USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, TEMPORADA_ID
                 FROM HORARIOS_ENTRENAMIENTO
                 WHERE EQUIPO_ID = ?
@@ -146,7 +150,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
     public List<HorarioEntrenamiento> obtenerTodosActivos() {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, ACTIVO,
+                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ACTIVO,
                        USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, TEMPORADA_ID
                 FROM HORARIOS_ENTRENAMIENTO
                 WHERE ACTIVO = 1
@@ -164,7 +168,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
     public List<HorarioEntrenamiento> obtenerPorTemporada(Long temporadaId) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, ACTIVO,
+                SELECT ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ACTIVO,
                        USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, TEMPORADA_ID
                 FROM HORARIOS_ENTRENAMIENTO
                 WHERE TEMPORADA_ID = ?
@@ -227,6 +231,7 @@ public class HorarioEntrenamientoDaoImpl implements HorarioEntrenamientoDao {
         horario.setHora(rs.getString("HORA"));
         horario.setHoraFin(rs.getString("HORA_FIN"));
         horario.setLugar(rs.getString("LUGAR"));
+        horario.setObservaciones(rs.getString("OBSERVACIONES"));
         horario.setActivo(rs.getInt("ACTIVO") == 1);
 
         long usuarioActualizoId = rs.getLong("USUARIO_ACTUALIZO_ID");

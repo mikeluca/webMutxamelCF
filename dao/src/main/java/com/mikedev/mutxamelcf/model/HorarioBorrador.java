@@ -16,6 +16,7 @@ public class HorarioBorrador {
     private String hora;
     private String horaFin;
     private String lugar;
+    private String observaciones;
     private boolean activo = true;
     private boolean borrado;
     private boolean editado;
@@ -69,4 +70,7 @@ public class HorarioBorrador {
 
     public Timestamp getFechaActualizacion() { return fechaActualizacion; }
     public void setFechaActualizacion(Timestamp fechaActualizacion) { this.fechaActualizacion = fechaActualizacion; }
+    public String getObservaciones() { return observaciones; }
+    public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
+
 }

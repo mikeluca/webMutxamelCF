@@ -80,7 +80,7 @@ public class AppCalendarioController {
             List<SesionEntrenamientoResponse> sesiones = jugadorId != null
                     ? sesionEntrenamientoService.obtenerPorEquipoYRangoParaJugador(
                             usuarioId, equipoId, desde, hasta, jugadorId)
-                    : sesionEntrenamientoService.obtenerPorEquipoYRango(equipoId, desde, hasta);
+                    : sesionEntrenamientoService.obtenerPorEquipoYRango(usuarioId, equipoId, desde, hasta);
 
             List<PartidoDTO> partidos = jugadorId != null
                     ? partidoService.obtenerPorEquipoYRangoFechas(equipoId, desde, hasta, jugadorId)

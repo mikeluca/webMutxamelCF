@@ -92,13 +92,14 @@ public class HorariosAdminController {
     public String guardar(@RequestParam(required = false) Long borradorId, @RequestParam(required = false) Long horarioId,
             @RequestParam Long temporadaId, @RequestParam(required = false) Long equipoId, @RequestParam Integer diaSemana,
             @RequestParam String hora, @RequestParam(required = false) String horaFin,
-            @RequestParam(required = false) String lugar, @RequestParam(required = false) String activo,
+            @RequestParam(required = false) String lugar, @RequestParam(required = false) String observaciones,
+            @RequestParam(required = false) String activo,
             Authentication authentication, RedirectAttributes redirect) {
 
         try {
 
             borradorService.guardar(authentication.getName(), temporadaId, borradorId, horarioId, equipoId, diaSemana,
-                    hora, horaFin, lugar, activo != null);
+                    hora, horaFin, lugar, observaciones, activo != null);
 
             redirect.addFlashAttribute("mensaje", MENSAJE_GUARDADO);
 

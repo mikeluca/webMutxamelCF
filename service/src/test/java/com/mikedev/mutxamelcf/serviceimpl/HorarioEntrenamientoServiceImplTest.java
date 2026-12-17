@@ -548,6 +548,72 @@ class HorarioEntrenamientoServiceImplTest {
         assertThat(cuadrante.equiposSinHorario()).extracting("nombre").containsExactly("Alevín B");
         assertThat(cuadrante.lugares()).containsExactly("Campo Municipal");
     }
+    // ---------- observaciones y lugar predefinido ----------
+
+    @Test
+    void unPutSinObservacionesConservaLasQueTenia() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setObservaciones("Traer petos");
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "Campo Municipal"));
+
+        assertThat(existente.getObservaciones()).isEqualTo("Traer petos");
+    }
+
+    @Test
+    void unPutConObservacionesNulasExplicitasLasBorra() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setObservaciones("Traer petos");
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", "Campo Municipal");
+        request.setObservaciones(null);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        assertThat(existente.getObservaciones()).isNull();
+        verify(sesionEntrenamientoService).actualizarObservacionesFuturasPorHorario(HORARIO_ID, "Traer petos", null);
+    }
+
+    @Test
+    void masDe500CaracteresDeObservacionesEsError() {
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", "Campo Municipal");
+        request.setObservaciones("x".repeat(501));
+
+        assertThatThrownBy(() -> service.actualizar(USUARIO_ID, HORARIO_ID, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("500");
+        verify(horarioEntrenamientoDao, never()).actualizar(any());
+    }
+
+    @Test
+    void cambiarSoloLasObservacionesActualizaLasSesionesYNoMarcaAviso() {
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(horarioExistente(2, true));
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", "Campo Municipal");
+        request.setObservaciones("  Traer balones ");
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        verify(sesionEntrenamientoService).actualizarObservacionesFuturasPorHorario(HORARIO_ID, null, "Traer balones");
+        verify(avisoPendienteDao, never()).marcar(any(), any());
+    }
+
+    @Test
+    void elLugarSeGuardaConElTextoExactoDeLaOpcionPredefinida() {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "hogar provincial de alicante"));
+
+        assertThat(existente.getLugar()).isEqualTo("Hogar Provincial de Alicante");
+    }
+
     // ---------- solo la temporada activa ----------
 
     private void haciaOtraTemporada(HorarioEntrenamiento horario) {

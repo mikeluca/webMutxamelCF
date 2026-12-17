@@ -58,7 +58,7 @@ class AppSesionEntrenamientoControllerRangoTest {
 
         LocalDate desde = LocalDate.of(2026, 1, 1);
         LocalDate hasta = LocalDate.of(2026, 1, 31);
-        when(service.obtenerPorEquipoYRango(1L, desde, hasta)).thenReturn(List.of());
+        when(service.obtenerPorEquipoYRango(1L, 1L, desde, hasta)).thenReturn(List.of());
 
         ResponseEntity<?> response = controller.obtenerPorEquipoYRango(1L, desde, hasta, autenticado("1"));
 

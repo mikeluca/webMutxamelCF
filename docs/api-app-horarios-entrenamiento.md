@@ -69,3 +69,19 @@ enseña el horario sin botones de añadir, editar ni borrar. También devuelve `
 
 El aviso se borra con `DELETE ... WHERE FECHA_ULTIMO_CAMBIO <= limite`: un cambio que llega mientras se envía el aviso deja el registro y sale otro aviso 10 minutos después.
 `PUT` y `DELETE` de un horario de otra temporada que no es la activa dan 400 («Solo se puede cambiar el horario de la temporada activa.»).
+
+## Lugar predefinido y observaciones
+
+- **Lugares**: `GET /api/app/lugares-entrenamiento` (con sesión, 401 si no) devuelve `{"predefinidos": [...]}` con, en este orden,
+  `Polideportivo Mutxamel "Els Oms" Fútbol`, `Polideportivo Mutxamel "Els Oms" Fútbol Sala` y `Hogar Provincial de Alicante`
+  (constante `LugaresEntrenamiento.PREDEFINIDOS`). El lugar sigue siendo texto libre (máx. 150, 400 si pasa): se recorta y, si coincide con una
+  opción sin distinguir mayúsculas, tildes, comillas ni espacios, se guarda con el texto exacto de la opción. «Otro…» es texto libre.
+- **Observaciones** (`OBSERVACIONES VARCHAR2(500 CHAR)`, SQL `2026-12-22_entrenamientos_observaciones.sql`) en horario semanal y en cada sesión
+  (también sueltas). Opcionales, recortadas, vacías = `NULL`, más de 500 → 400. En los PUT, campo ausente = se conserva; `null` explícito = se borra
+  (igual que `horaFin`).
+- Al generar sesiones se copian las del horario. Al cambiar las del horario se actualizan las sesiones futuras PROGRAMADA cuyas observaciones eran
+  las antiguas del horario (las escritas a mano en una sesión se respetan). Cambiar solo las observaciones **no** marca aviso de cambio de horario y el
+  aviso no las incluye. El cierre de temporada y el borrador (comparación «Modificado», copia y carga) las tratan como un campo más.
+- **Privacidad**: solo las ve quien gestiona el equipo (`puedeGestionarEquipo`: cuerpo técnico, coordinación, ADMIN_APP). Para jugadores y familias
+  (calendario del jugador, sesiones, horarios, cuadrante) la API devuelve `null`; nunca salen en Inicio, Pendientes, avisos, emails ni en la web pública.
+  Un entrenador de otro equipo que es familia no las ve en el equipo de su hijo.

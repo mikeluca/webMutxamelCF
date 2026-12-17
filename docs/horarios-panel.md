@@ -113,3 +113,13 @@ al editar o borrar un horario de otra temporada. En el panel, una temporada que 
 y los enlaces de «Equipos sin horario» no abren nada, el modal se abre con los campos deshabilitados y sin Guardar ni Borrar, y arriba sale un aviso.
 «Mostrar inactivos» viene activado de entrada si la temporada no tiene ningún horario activo y sí alguno inactivo (los copiados al cerrar la temporada).
 Borrar un horario que ya estaba inactivo no retira sesiones ni marca cambio.
+
+## Horas en 24 h, lugar y observaciones
+
+`sql/2026-12-22_entrenamientos_observaciones.sql`: `OBSERVACIONES` en `HORARIOS_ENTRENAMIENTO`, `SESIONES_ENTRENAMIENTO` y `HORARIOS_BORRADOR`.
+El modal ya no usa `<input type="time">` (el navegador mostraba AM/PM según el idioma): la hora es un par de desplegables hora/minutos en 24 h
+(inicio 15–22, fin 15–23 o «Sin hora de fin», minutos de 5 en 5); un valor antiguo fuera de la lista se conserva al editar. Se mantienen la franja
+15:00–23:00, fin > inicio y el máximo de 3 h, y se envía `HH:mm`.
+**Lugar**: desplegable «Sin lugar» + las tres opciones + «Otro…» (campo de texto con los lugares antiguos ya usados como sugerencias; un lugar que
+no es predefinido se abre como «Otro…» con su texto). **Observaciones**: `textarea` de 3 filas con contador de 500. En el cuadrante, el bloque lleva 📝
+(con el texto en el `title`) y la tabla para imprimir tiene la columna «Observaciones».

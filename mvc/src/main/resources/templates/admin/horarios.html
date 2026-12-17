@@ -126,7 +126,7 @@
 			<h2 class="h5">Vista en tabla (para imprimir)</h2>
 			<button type="button" class="btn btn-outline-secondary btn-sm mb-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 			<table class="table table-sm table-striped w-100" id="tablaHorarios">
-				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Activo</th><th>Estado</th></tr></thead>
+				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Observaciones</th><th>Activo</th><th>Estado</th></tr></thead>
 				<tbody></tbody>
 			</table>
 		</section>
@@ -159,16 +159,33 @@
 					</div>
 					<div class="col-6">
 						<label class="form-label" for="campoHora">Hora</label>
-						<input type="time" class="form-control" id="campoHora" name="hora" min="15:00" max="22:59" required>
+						<div class="input-group">
+							<select class="form-select" id="campoHoraH" aria-label="Hora de inicio (horas)"></select>
+							<span class="input-group-text">:</span>
+							<select class="form-select" id="campoHoraM" aria-label="Hora de inicio (minutos)"></select>
+						</div>
+						<input type="hidden" id="campoHora" name="hora">
 					</div>
 					<div class="col-6">
 						<label class="form-label" for="campoHoraFin">Hora de fin</label>
-						<input type="time" class="form-control" id="campoHoraFin" name="horaFin" max="23:00">
+						<div class="input-group">
+							<select class="form-select" id="campoFinH" aria-label="Hora de fin (horas)"></select>
+							<span class="input-group-text">:</span>
+							<select class="form-select" id="campoFinM" aria-label="Hora de fin (minutos)"></select>
+						</div>
+						<input type="hidden" id="campoHoraFin" name="horaFin">
 					</div>
 					<div class="col-12">
 						<label class="form-label" for="campoLugar">Lugar</label>
-						<input type="text" class="form-control" id="campoLugar" name="lugar" list="listaLugares" maxlength="100" autocomplete="off">
+						<select class="form-select" id="campoLugarSel"></select>
+						<input type="text" class="form-control mt-2" id="campoLugarOtro" list="listaLugares" maxlength="150" autocomplete="off" placeholder="Escribe el lugar" hidden>
+						<input type="hidden" id="campoLugar" name="lugar">
 						<datalist id="listaLugares"></datalist>
+					</div>
+					<div class="col-12">
+						<label class="form-label" for="campoObservaciones">Observaciones</label>
+						<textarea class="form-control" id="campoObservaciones" name="observaciones" rows="3" maxlength="500"></textarea>
+						<div class="form-text d-flex justify-content-between"><span>Se copia a todos los entrenamientos de este horario. Solo lo ve el cuerpo técnico.</span><span id="contadorObservaciones">0/500</span></div>
 					</div>
 					<div class="col-12 form-check ms-2">
 						<input class="form-check-input" type="checkbox" id="campoActivo" name="activo" checked>
@@ -243,7 +260,56 @@
 		FiltrosPanel.elegirSiExiste(selEq, params.get('equipo'));
 		if (params.has('inactivos')) chkInact.checked = params.get('inactivos') === '1';
 
-		DATOS.lugares.forEach(l => el('listaLugares').appendChild(new Option(l)));
+		// Lugares predefinidos (mismo texto que se guarda) y los antiguos ya usados como sugerencias de "Otro…"
+		const LUGARES = ['Polideportivo Mutxamel "Els Oms" Fútbol', 'Polideportivo Mutxamel "Els Oms" Fútbol Sala', 'Hogar Provincial de Alicante'];
+		const OTRO = '__otro__';
+		DATOS.lugares.filter(l => !LUGARES.includes(l)).forEach(l => el('listaLugares').appendChild(new Option(l)));
+		el('campoLugarSel').add(new Option('Sin lugar', ''));
+		LUGARES.forEach(l => el('campoLugarSel').add(new Option(l, l)));
+		el('campoLugarSel').add(new Option('Otro…', OTRO));
+		el('campoLugarSel').addEventListener('change', mostrarOtro);
+		function mostrarOtro() {
+			const otro = el('campoLugarSel').value === OTRO;
+			el('campoLugarOtro').hidden = !otro;
+			if (!otro) el('campoLugarOtro').value = '';
+		}
+		function ponerLugar(l) {
+			if (!l) el('campoLugarSel').value = '';
+			else if (LUGARES.includes(l)) el('campoLugarSel').value = l;
+			else { el('campoLugarSel').value = OTRO; el('campoLugarOtro').value = l; }
+			mostrarOtro();
+			if (l && !LUGARES.includes(l)) el('campoLugarOtro').value = l;
+		}
+		function lugarElegido() {
+			const v = el('campoLugarSel').value;
+			return v === OTRO ? el('campoLugarOtro').value.trim() : v;
+		}
+
+		// Horas en 24 h con selects: inicio de 15 a 22, fin de 15 a 23 (o sin hora de fin), minutos de 5 en 5
+		const dosDig = n => String(n).padStart(2, '0');
+		for (let h = 15; h <= 22; h++) el('campoHoraH').add(new Option(dosDig(h), dosDig(h)));
+		el('campoFinH').add(new Option('Sin hora de fin', ''));
+		for (let h = 15; h <= 23; h++) el('campoFinH').add(new Option(dosDig(h), dosDig(h)));
+		for (let m = 0; m < 60; m += 5) { el('campoHoraM').add(new Option(dosDig(m), dosDig(m))); el('campoFinM').add(new Option(dosDig(m), dosDig(m))); }
+		function ponerHora(pref, v) {
+			const h = el(pref === 'ini' ? 'campoHoraH' : 'campoFinH'), m = el(pref === 'ini' ? 'campoHoraM' : 'campoFinM');
+			const p = (v || '').split(':');
+			// Un valor antiguo fuera de lista (p. ej. 14:00 o minutos que no son de 5 en 5) se añade para no perderlo al editar
+			if (v && !Array.from(h.options).some(o => o.value === p[0])) h.add(new Option(p[0], p[0]));
+			if (v && !Array.from(m.options).some(o => o.value === p[1])) m.add(new Option(p[1], p[1]));
+			h.value = v ? p[0] : (pref === 'ini' ? '18' : '');
+			m.value = v ? p[1] : '00';
+			sincronizarHoras();
+		}
+		function sincronizarHoras() {
+			el('campoHora').value = el('campoHoraH').value + ':' + el('campoHoraM').value;
+			const sinFin = !el('campoFinH').value;
+			el('campoFinM').hidden = sinFin;
+			el('campoHoraFin').value = sinFin ? '' : el('campoFinH').value + ':' + el('campoFinM').value;
+		}
+		['campoHoraH', 'campoHoraM', 'campoFinH', 'campoFinM'].forEach(id => el(id).addEventListener('change', sincronizarHoras));
+		el('campoObservaciones').addEventListener('input', () => { el('contadorObservaciones').textContent = el('campoObservaciones').value.length + '/500'; });
+		function ponerObservaciones(t) { el('campoObservaciones').value = t || ''; el('contadorObservaciones').textContent = (t || '').length + '/500'; }
 		el('leyenda').innerHTML = categorias.map(c => '<span class="leyenda-cat"><i style="background:' + colorDe(c) + '"></i>' + escapar(c) + '</span>').join('');
 
 		function escapar(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
@@ -342,7 +408,8 @@
 							+ (b.h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
 							+ '<br>' + escapar(b.h.hora)
 							+ (b.h.horaFin ? '–' + escapar(b.h.horaFin) : ' <em>(sin hora de fin)</em>')
-							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '');
+							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '')
+							+ (b.h.observaciones ? '<br><span class="obs" title="' + escapar(b.h.observaciones).replace(/"/g, '&quot;') + '">📝</span>' : '');
 						btn.addEventListener('click', () => abrirEdicion(b.h));
 						g.appendChild(btn);
 					});
@@ -353,9 +420,9 @@
 			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
 			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
 				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + escapar(h.hora) + (h.horaFin ? ' – ' + escapar(h.horaFin) : '')
-				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td><td>'
+				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + escapar(h.observaciones) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td><td>'
 				+ ETIQUETAS_ESTADO[h.estado || 'SIN_CAMBIOS'] + '</td></tr>').join('')
-				|| '<tr><td colspan="6" class="text-center text-muted">No hay horarios.</td></tr>';
+				|| '<tr><td colspan="7" class="text-center text-muted">No hay horarios.</td></tr>';
 		}
 
 		// Equipos sin horario: enlaces que abren "Nuevo horario". Con borrador salen del borrador; viendo lo publicado, de lo publicado
@@ -388,7 +455,7 @@
 
 		// Campos del formulario activos o no (solo lectura, o un horario que se va a quitar)
 		function habilitarCampos(si) {
-			el('formHorario').querySelectorAll('input:not([type=hidden]), select').forEach(c => { c.disabled = !si; });
+			el('formHorario').querySelectorAll('input:not([type=hidden]), select, textarea').forEach(c => { c.disabled = !si; });
 			if (el('btnGuardar')) el('btnGuardar').hidden = !si;
 		}
 
@@ -401,9 +468,10 @@
 			rellenarEquipos(pre.equipoId);
 			el('campoEquipo').hidden = false; el('campoEquipo').disabled = false; el('campoEquipoTexto').hidden = true;
 			el('campoDia').value = pre.diaSemana || 1;
-			el('campoHora').value = pre.hora || '18:00';
-			el('campoHoraFin').value = '';
-			el('campoLugar').value = '';
+			ponerHora('ini', pre.hora || '18:00');
+			ponerHora('fin', '');
+			ponerLugar('');
+			ponerObservaciones('');
 			el('campoActivo').checked = true;
 			el('btnBorrar').hidden = true;
 			el('btnRecuperar').hidden = true;
@@ -424,9 +492,10 @@
 			el('campoEquipo').hidden = true; el('campoEquipo').disabled = true;
 			el('campoEquipoTexto').hidden = false; el('campoEquipoTexto').value = h.equipoNombre;
 			el('campoDia').value = h.diaSemana;
-			el('campoHora').value = h.hora;
-			el('campoHoraFin').value = h.horaFin || '';
-			el('campoLugar').value = h.lugar || '';
+			ponerHora('ini', h.hora);
+			ponerHora('fin', h.horaFin || '');
+			ponerLugar(h.lugar || '');
+			ponerObservaciones(h.observaciones);
 			el('campoActivo').checked = h.activo;
 			el('btnBorrar').hidden = lectura || quitado;
 			el('btnRecuperar').hidden = lectura || !quitado;
@@ -449,6 +518,8 @@
 
 		// Comprobación en el navegador antes de enviar: la misma franja que el servidor
 		el('formHorario').addEventListener('submit', ev => {
+			sincronizarHoras();
+			el('campoLugar').value = lugarElegido();
 			const h = el('campoHora').value, f = el('campoHoraFin').value;
 			const mal = !h || aMin(h) < INICIO_MINIMO || aMin(h) >= FIN_MAXIMO || (!!f && aMin(f) > FIN_MAXIMO);
 			el('errorFranja').textContent = MENSAJE_FRANJA;

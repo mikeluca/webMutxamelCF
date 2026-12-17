@@ -66,7 +66,7 @@ class AppCalendarioControllerTest {
         LocalDate desde = LocalDate.of(2026, 1, 1);
         LocalDate hasta = LocalDate.of(2026, 1, 31);
 
-        when(sesionService.obtenerPorEquipoYRango(1L, desde, hasta)).thenReturn(List.of());
+        when(sesionService.obtenerPorEquipoYRango(1L, 1L, desde, hasta)).thenReturn(List.of());
         when(partidoService.obtenerPorEquipoYRangoFechas(1L, desde, hasta)).thenReturn(List.of());
 
         ResponseEntity<?> response = controller.obtenerCalendario(1L, desde, hasta, null, autenticado("1"));

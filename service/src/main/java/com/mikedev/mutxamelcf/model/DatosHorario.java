@@ -1,7 +1,13 @@
 package com.mikedev.mutxamelcf.model;
 
 /** Los datos de un horario que se comparan entre el borrador y lo publicado. */
-public record DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
+public record DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo,
+        String observaciones) {
+
+    /** Sin observaciones (las que se comparan aparte). */
+    public DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
+        this(diaSemana, hora, horaFin, lugar, activo, null);
+    }
 
     private static final String[] DIAS = { "", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
 
@@ -23,6 +29,10 @@ public record DatosHorario(Integer diaSemana, String hora, String horaFin, Strin
 
         if (!activo) {
             texto.append(" · inactivo");
+        }
+
+        if (observaciones != null && !observaciones.isBlank()) {
+            texto.append(" · 📝 ").append(observaciones);
         }
 
         return texto.toString();

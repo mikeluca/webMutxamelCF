@@ -16,8 +16,10 @@ public class HorarioEntrenamientoActualizarRequest {
     private String hora;
     private String horaFin;
     private boolean horaFinIndicada;
+    private boolean observacionesIndicadas;
 
     private String lugar;
+    private String observaciones;
 
     /*
      * Boolean (no boolean primitivo) a propósito: se exige que el cliente
@@ -71,6 +73,22 @@ public class HorarioEntrenamientoActualizarRequest {
 
     public void setLugar(String lugar) {
         this.lugar = lugar;
+    }
+
+    /** Solo para el cuerpo técnico del equipo, coordinación y ADMIN_APP: al resto va siempre a null. */
+    public String getObservaciones() {
+        return observaciones;
+    }
+
+    public void setObservaciones(String observaciones) {
+        this.observaciones = observaciones;
+        this.observacionesIndicadas = true;
+    }
+
+    /** True si el JSON traía "observaciones" (con valor o con null): si no viene, se conservan las que había. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isObservacionesIndicadas() {
+        return observacionesIndicadas;
     }
 
     public Boolean getActivo() {

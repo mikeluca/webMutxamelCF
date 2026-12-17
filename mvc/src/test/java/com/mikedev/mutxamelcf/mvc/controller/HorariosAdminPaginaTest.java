@@ -219,8 +219,13 @@ class HorariosAdminPaginaTest {
     void sinHorariosFueraDeLaFranjaNoSaleElAvisoYElModalLlevaMinYMax() throws Exception {
         mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
                 .andExpect(content().string(not(containsString("Hay horarios fuera de la franja"))))
-                .andExpect(content().string(containsString("name=\"hora\" min=\"15:00\"")))
-                .andExpect(content().string(containsString("name=\"horaFin\" max=\"23:00\"")))
+                .andExpect(content().string(not(containsString("type=\"time\""))))
+                .andExpect(content().string(containsString("id=\"campoHoraH\"")))
+                .andExpect(content().string(containsString("id=\"campoFinM\"")))
+                .andExpect(content().string(containsString("id=\"campoLugarSel\"")))
+                .andExpect(content().string(containsString("Otro…")))
+                .andExpect(content().string(containsString("<textarea class=\"form-control\" id=\"campoObservaciones\" name=\"observaciones\"")))
+                .andExpect(content().string(containsString("Solo lo ve el cuerpo técnico")))
                 .andExpect(content().string(containsString("Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.")));
     }
 
@@ -235,7 +240,7 @@ class HorariosAdminPaginaTest {
                 .andExpect(flash().attribute("mensaje", "Guardado en el borrador. No llega a la app hasta que pulses "
                         + "Cargar en la app."));
 
-        verify(borradorService).guardar("coordi", 5L, null, null, 10L, 2, "18:00", "19:30", "Els Oms", true);
+        verify(borradorService).guardar("coordi", 5L, null, null, 10L, 2, "18:00", "19:30", "Els Oms", null, true);
     }
 
     @Test
@@ -245,14 +250,13 @@ class HorariosAdminPaginaTest {
                 .param("hora", "19:00").param("horaFin", "").param("lugar", ""))
                 .andExpect(flash().attribute("mensaje", containsString("Guardado en el borrador")));
 
-        verify(borradorService).guardar("admin", 5L, 7L, 20L, null, 2, "19:00", "", "", false);
+        verify(borradorService).guardar("admin", 5L, 7L, 20L, null, 2, "19:00", "", "", null, false);
     }
 
     @Test
     void unErrorDeValidacionSeMuestra() throws Exception {
         org.mockito.Mockito.doThrow(new IllegalArgumentException("El entrenamiento no puede durar más de 3 horas"))
-                .when(borradorService).guardar(eq("admin"), eq(5L), any(), any(), any(), any(), any(), any(), any(),
-                        org.mockito.ArgumentMatchers.anyBoolean());
+                .when(borradorService).guardar(eq("admin"), eq(5L), any(), any(), any(), any(), any(), any(), any(), any(),                        org.mockito.ArgumentMatchers.anyBoolean());
 
         mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("ADMIN")).with(csrf())
                 .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")

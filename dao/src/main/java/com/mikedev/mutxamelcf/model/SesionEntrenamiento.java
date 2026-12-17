@@ -15,6 +15,7 @@ public class SesionEntrenamiento {
     private String hora;
     private String horaFin;
     private String lugar;
+    private String observaciones;
     private String estado;
     private String motivoCancelacion;
     private LocalDateTime fechaCreacion;
@@ -103,4 +104,12 @@ public class SesionEntrenamiento {
     public void setFechaCreacion(LocalDateTime fechaCreacion) {
         this.fechaCreacion = fechaCreacion;
     }
+    public String getObservaciones() {
+        return observaciones;
+    }
+
+    public void setObservaciones(String observaciones) {
+        this.observaciones = observaciones;
+    }
+
 }

@@ -40,9 +40,10 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
                     HORA,
                     HORA_FIN,
                     LUGAR,
+                    OBSERVACIONES,
                     ESTADO
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -62,7 +63,8 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
             ps.setString(4, sesion.getHora());
             ps.setString(5, sesion.getHoraFin());
             ps.setString(6, sesion.getLugar());
-            ps.setString(7, sesion.getEstado() != null ? sesion.getEstado() : SesionEntrenamiento.ESTADO_PROGRAMADA);
+            ps.setString(7, sesion.getObservaciones());
+            ps.setString(8, sesion.getEstado() != null ? sesion.getEstado() : SesionEntrenamiento.ESTADO_PROGRAMADA);
 
             return ps;
         }, keyHolder);
@@ -85,11 +87,13 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
                 UPDATE SESIONES_ENTRENAMIENTO
                 SET HORA = ?,
                     HORA_FIN = ?,
-                    LUGAR = ?
+                    LUGAR = ?,
+                    OBSERVACIONES = ?
                 WHERE ID = ?
                 """;
 
-        jdbcTemplate.update(sql, sesion.getHora(), sesion.getHoraFin(), sesion.getLugar(), sesion.getId());
+        jdbcTemplate.update(sql, sesion.getHora(), sesion.getHoraFin(), sesion.getLugar(),
+                sesion.getObservaciones(), sesion.getId());
     }
 
     @Override
@@ -106,7 +110,7 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
     public SesionEntrenamiento obtenerPorId(Long id) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
+                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
                 FROM SESIONES_ENTRENAMIENTO
                 WHERE ID = ?
                 """;
@@ -120,7 +124,7 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
     public List<SesionEntrenamiento> obtenerPorEquipoYRango(Long equipoId, LocalDate desde, LocalDate hasta) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
+                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
                 FROM SESIONES_ENTRENAMIENTO
                 WHERE EQUIPO_ID = ?
                   AND FECHA BETWEEN ? AND ?
@@ -180,7 +184,7 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
     public List<SesionEntrenamiento> obtenerFuturasProgramadasPorHorario(Long horarioId, LocalDate desde) {
 
         String sql = """
-                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
+                SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION
                 FROM SESIONES_ENTRENAMIENTO
                 WHERE HORARIO_ID = ?
                   AND FECHA >= ?
@@ -212,7 +216,7 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
             args.add(SesionEntrenamiento.ESTADO_PROGRAMADA);
 
             resultado.addAll(jdbcTemplate.query(
-                    "SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION"
+                    "SELECT ID, EQUIPO_ID, HORARIO_ID, FECHA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ESTADO, MOTIVO_CANCELACION, FECHA_CREACION"
                             + " FROM SESIONES_ENTRENAMIENTO WHERE EQUIPO_ID IN (" + marcas(trozo.size()) + ")"
                             + " AND HORARIO_ID IS NOT NULL AND FECHA >= ? AND FECHA <= ? AND ESTADO = ?"
                             + " ORDER BY FECHA, ID",
@@ -278,6 +282,7 @@ public class SesionEntrenamientoDaoImpl implements SesionEntrenamientoDao {
         sesion.setHora(rs.getString("HORA"));
         sesion.setHoraFin(rs.getString("HORA_FIN"));
         sesion.setLugar(rs.getString("LUGAR"));
+        sesion.setObservaciones(rs.getString("OBSERVACIONES"));
         sesion.setEstado(rs.getString("ESTADO"));
         sesion.setMotivoCancelacion(rs.getString("MOTIVO_CANCELACION"));
 

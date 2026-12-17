@@ -116,12 +116,13 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             String hora = p != null ? p.getHora() : f.getHora();
             String horaFin = p != null ? p.getHoraFin() : f.getHoraFin();
             String lugar = p != null ? p.getLugar() : f.getLugar();
+            String observaciones = p != null ? p.getObservaciones() : f.getObservaciones();
             boolean activo = p != null ? p.isActivo() : f.isActivo();
 
             horarios.add(new HorarioBorradorFila(f.getId(), f.getHorarioId(), f.getEquipoId(), nombre(equipo, f),
                     equipo == null ? null : equipo.categoria(),
                     contexto.posicion().getOrDefault(f.getEquipoId(), Integer.MAX_VALUE), dia, hora,
-                    horaFin, lugar, activo, c.estado(),
+                    horaFin, lugar, observaciones, activo, c.estado(),
                     c.cambiadoEnApp() && !HorarioBorradorFila.SIN_CAMBIOS.equals(c.estado()),
                     c.publicado() == null || HorarioBorradorFila.SIN_CAMBIOS.equals(c.estado()) ? null
                             : datos(c.publicado())));
@@ -163,7 +164,8 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
 
     @Override
     public void guardar(String usuarioPanel, Long temporadaId, Long borradorId, Long horarioId, Long equipoId,
-            Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
+            Integer diaSemana, String hora, String horaFin, String lugar, String observaciones,
+            boolean activo) {
 
         exigirUsuario(usuarioPanel);
         TemporadaDTO activa = exigirActiva(temporadaId);
@@ -184,6 +186,8 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
         }
 
         String fin = HorasEntrenamiento.validarFinSemanal(horaLimpia, limpiar(horaFin));
+        String lugarFinal = LugaresEntrenamiento.normalizar(lugar);
+        String observacionesFinal = ObservacionesEntrenamiento.limpiar(observaciones);
 
         enTransaccion(() -> {
 
@@ -208,7 +212,8 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
             fila.setDiaSemana(diaSemana);
             fila.setHora(horaLimpia);
             fila.setHoraFin(fin);
-            fila.setLugar(limpiar(lugar));
+            fila.setLugar(lugarFinal);
+            fila.setObservaciones(observacionesFinal);
             fila.setActivo(activo);
             fila.setBorrado(false);
             fila.setEditado(true);
@@ -355,6 +360,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
         fila.setHora(publicado.getHora());
         fila.setHoraFin(publicado.getHoraFin());
         fila.setLugar(publicado.getLugar());
+        fila.setObservaciones(publicado.getObservaciones());
         fila.setActivo(publicado.isActivo());
         fila.setBaseFechaActualizacion(publicado.getFechaActualizacion());
     }
@@ -507,6 +513,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
                         crear.setHora(f.getHora());
                         crear.setHoraFin(f.getHoraFin());
                         crear.setLugar(f.getLugar());
+                        crear.setObservaciones(f.getObservaciones());
 
                         resultado = horarioService.crear(null, usuarioPanel, crear);
 
@@ -555,6 +562,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
         request.setHora(f.getHora());
         request.setHoraFin(f.getHoraFin());
         request.setLugar(f.getLugar());
+        request.setObservaciones(f.getObservaciones());
         request.setActivo(f.isActivo());
 
         return request;
@@ -641,6 +649,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
                 && HorasEntrenamiento.iguales(publicado.getHora(), f.getHora())
                 && HorasEntrenamiento.iguales(publicado.getHoraFin(), f.getHoraFin())
                 && HorasEntrenamiento.iguales(publicado.getLugar(), f.getLugar())
+                && HorasEntrenamiento.iguales(publicado.getObservaciones(), f.getObservaciones())
                 && publicado.isActivo() == f.isActivo();
     }
 
@@ -654,11 +663,11 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
     }
 
     private static DatosHorario datos(HorarioEntrenamiento h) {
-        return new DatosHorario(h.getDiaSemana(), h.getHora(), h.getHoraFin(), h.getLugar(), h.isActivo());
+        return new DatosHorario(h.getDiaSemana(), h.getHora(), h.getHoraFin(), h.getLugar(), h.isActivo(), h.getObservaciones());
     }
 
     private static DatosHorario datos(HorarioBorrador f) {
-        return new DatosHorario(f.getDiaSemana(), f.getHora(), f.getHoraFin(), f.getLugar(), f.isActivo());
+        return new DatosHorario(f.getDiaSemana(), f.getHora(), f.getHoraFin(), f.getLugar(), f.isActivo(), f.getObservaciones());
     }
 
     private String nombre(EquipoDeHorario equipo, HorarioBorrador fila) {
@@ -671,7 +680,7 @@ public class HorarioBorradorServiceImpl implements HorarioBorradorService {
 
         for (HorarioClubResponse h : cuadrante.horarios()) {
             filas.add(new HorarioBorradorFila(null, h.id(), h.equipoId(), h.equipoNombre(), h.categoria(),
-                    h.ordenEquipo(), h.diaSemana(), h.hora(), h.horaFin(), h.lugar(), h.activo(),
+                    h.ordenEquipo(), h.diaSemana(), h.hora(), h.horaFin(), h.lugar(), h.observaciones(), h.activo(),
                     HorarioBorradorFila.SIN_CAMBIOS, false, null));
         }
 

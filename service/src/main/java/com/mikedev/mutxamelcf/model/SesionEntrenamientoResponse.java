@@ -12,6 +12,7 @@ public class SesionEntrenamientoResponse {
     private String hora;
     private String horaFin;
     private String lugar;
+    private String observaciones;
     private String estado;
 
     /*
@@ -112,6 +113,15 @@ public class SesionEntrenamientoResponse {
 
     public void setLugar(String lugar) {
         this.lugar = lugar;
+    }
+
+    /** Solo para el cuerpo técnico del equipo, coordinación y ADMIN_APP: al resto va siempre a null. */
+    public String getObservaciones() {
+        return observaciones;
+    }
+
+    public void setObservaciones(String observaciones) {
+        this.observaciones = observaciones;
     }
 
     public String getEstado() {

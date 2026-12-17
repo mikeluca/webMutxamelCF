@@ -42,6 +42,12 @@ public interface SesionEntrenamientoService {
     int actualizarFuturasPorHorario(Long horarioId, String horaAntes, String horaFinAntes, String lugarAntes,
             String horaNueva, String horaFinNueva, String lugarNuevo);
 
+    /**
+     * Al cambiar las observaciones de un horario, actualiza las sesiones futuras PROGRAMADA cuyas observaciones son las que
+     * tenía el horario antes del cambio (las escritas a mano en la sesión se respetan). Devuelve cuántas ha actualizado.
+     */
+    int actualizarObservacionesFuturasPorHorario(Long horarioId, String observacionesAntes, String observacionesNuevas);
+
 
     /**
      * Quita las sesiones generadas por horario (nunca las sueltas) de esos equipos entre las dos fechas por un periodo
@@ -75,9 +81,18 @@ public interface SesionEntrenamientoService {
      */
     void cancelar(Long usuarioAppId, Long sesionId, String motivo);
 
+    /** Sin usuario no se devuelven las observaciones (van siempre a null). */
     SesionEntrenamientoResponse obtenerPorId(Long sesionId);
 
+    /** Con las observaciones solo si {@code usuarioAppId} gestiona el equipo de la sesión (cuerpo técnico, coordinación, ADMIN_APP). */
+    SesionEntrenamientoResponse obtenerPorId(Long usuarioAppId, Long sesionId);
+
+    /** Sin usuario no se devuelven las observaciones (van siempre a null). */
     List<SesionEntrenamientoResponse> obtenerPorEquipoYRango(Long equipoId, LocalDate desde, LocalDate hasta);
+
+    /** Con las observaciones solo si {@code usuarioAppId} gestiona el equipo (cuerpo técnico, coordinación, ADMIN_APP). */
+    List<SesionEntrenamientoResponse> obtenerPorEquipoYRango(Long usuarioAppId, Long equipoId, LocalDate desde,
+            LocalDate hasta);
 
     /**
      * Igual que {@link #obtenerPorEquipoYRango}, pero además marca en
