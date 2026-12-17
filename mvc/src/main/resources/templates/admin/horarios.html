@@ -25,13 +25,28 @@
 		.bloque .duracion { font-weight: 600; opacity: .95; }
 		.bloque.corto { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .18) 0 4px, transparent 4px 8px); }
 		.selector-dia .btn { min-width: 2.4rem; }
-		.bloque { margin: 1px; padding: 2px 5px; border-radius: 4px; color: #fff; font-size: .75rem; line-height: 1.15; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
+		.bloque { position: relative; margin: 0; padding: 2px 5px; border-radius: 0; border-left: 1px solid #fff; border-right: 1px solid #fff; color: #fff; font-size: .75rem; line-height: 1.15; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
+		.bloque.pieza-primera { border-radius: 4px 4px 0 0; }
+		.bloque.pieza-ultima { border-radius: 0 0 4px 4px; }
+		.bloque.pieza-primera.pieza-ultima { border-radius: 4px; }
 		.bloque.sin-fin { border-bottom: 2px dashed rgba(255, 255, 255, .85); }
+		.bloque.resaltado { filter: brightness(1.15); }
+		.bloque.inactivo.resaltado { filter: grayscale(1) brightness(1.15); }
+		.bloque .punto { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid #6c757d; }
+		.bloque .punto.nuevo { border-color: #198754; }
+		.bloque .punto.modificado { border-color: #fd7e14; }
+		.bloque .punto.borrado { border-color: #6c757d; background: #adb5bd; }
+
 		.bloque.inactivo { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .45) 0 6px, transparent 6px 12px); filter: grayscale(1); opacity: .7; }
 		/* Marcas del borrador */
-		.bloque.nuevo { box-shadow: inset 0 0 0 3px #198754; }
-		.bloque.modificado { box-shadow: inset 0 0 0 3px #fd7e14; }
-		.bloque.quitar { background: #adb5bd !important; text-decoration: line-through; box-shadow: inset 0 0 0 2px #6c757d; }
+		/* La marca va en los lados de todos los rectángulos del horario y arriba/abajo solo en el primero/último */
+		.bloque.nuevo { --marca: #198754; }
+		.bloque.modificado { --marca: #fd7e14; }
+		.bloque.quitar { --marca: #6c757d; background: #adb5bd !important; text-decoration: line-through; }
+		.bloque.marcado { box-shadow: inset 3px 0 0 var(--marca), inset -3px 0 0 var(--marca); }
+		.bloque.marcado.pieza-primera { box-shadow: inset 3px 0 0 var(--marca), inset -3px 0 0 var(--marca), inset 0 3px 0 var(--marca); }
+		.bloque.marcado.pieza-ultima { box-shadow: inset 3px 0 0 var(--marca), inset -3px 0 0 var(--marca), inset 0 -3px 0 var(--marca); }
+		.bloque.marcado.pieza-primera.pieza-ultima { box-shadow: inset 0 0 0 3px var(--marca); }
 		.bloque .etq { display: inline-block; padding: 0 4px; margin-left: 3px; border-radius: 3px; background: #fff; color: #212529; font-size: .62rem; font-weight: 700; text-decoration: none; }
 		.bloque.nuevo .etq { color: #198754; }
 		.bloque.modificado .etq { color: #c25e00; }
@@ -242,6 +257,7 @@
 	</form>
 
 	<script th:src="@{/js/filtros-panel.js}"></script>
+	<script th:src="@{/js/horarios-cuadrante.js}"></script>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 	<script th:inline="javascript">
 		const DATOS = JSON.parse(/*[[${cuadranteJson}]]*/ '{}');
@@ -492,66 +508,85 @@
 				}));
 			}
 
-			// Cada equipo mantiene el mismo carril durante todo el día en su sub-columna (por el orden del club);
-			// los que se solapan en una sub-columna van uno al lado del otro
+			// Bloques por tramos: en cada momento un horario ocupa el ancho libre de su sub-columna (solo, todo el ancho;
+			// con otros dos, un tercio) y el ancho cambia a lo largo del bloque. Un horario son uno o varios rectángulos
+			// que se ven como una sola pieza. Campo entero cuenta en Mitad 1 y en Mitad 2 y cubre las dos.
+			const idDe = h => h.borradorId != null ? 'b' + h.borradorId : 'h' + h.horarioId;
+			const resaltar = (id, si) => g.querySelectorAll('[data-horario-id="' + id + '"]').forEach(e => e.classList.toggle('resaltado', si));
+			const ordenFijo = (p, q) => p.a - q.a || p.h.ordenEquipo - q.h.ordenEquipo || p.h.equipoNombre.localeCompare(q.h.equipoNombre);
+
+			function dibujarHorario(x, b, rectangulos, posicionColumna, columnas) {
+				const h = b.h;
+				const estado = h.estado || 'SIN_CAMBIOS';
+				const id = idDe(h);
+				const mayor = HorariosCuadrante.indiceMayor(rectangulos);
+				const avisos = [];
+				if (h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(h.antes));
+				if (h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
+				if (fueraDeFranja(h)) avisos.push('Fuera de la franja de 15:00 a 23:00');
+				const dur = duracionTexto(h);
+				const lugarTexto = (h.lugar ? escapar(h.lugar) : '') + (ZONAS[h.zona] ? ' · ' + ZONAS[h.zona] : '');
+
+				rectangulos.forEach((r, j) => {
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.dataset.horarioId = id;
+					btn.className = 'bloque' + (j === 0 ? ' pieza-primera' : '') + (j === rectangulos.length - 1 ? ' pieza-ultima' : '')
+						+ (h.horaFin && j === rectangulos.length - 1 ? '' : (j === rectangulos.length - 1 ? ' sin-fin' : ''))
+						+ (h.activo ? '' : ' inactivo') + (fueraDeFranja(h) ? ' fuera' : '')
+						+ (h.horaFin && b.b - b.a < 90 ? ' corto' : '')
+						+ (estado === 'NUEVO' ? ' nuevo marcado' : estado === 'MODIFICADO' ? ' modificado marcado' : estado === 'BORRADO' ? ' quitar marcado' : '');
+					btn.style.background = colorDe(h.categoria);
+					btn.style.gridColumn = (x.inicio + posicionColumna) + (columnas > 1 ? ' / span ' + columnas : '');
+					btn.style.gridRow = (3 + Math.round((r.inicio - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((r.fin - r.inicio) / PASO));
+					btn.style.width = (r.ancho * 100) + '%';
+					btn.style.marginLeft = (r.izquierda * 100) + '%';
+					btn.title = avisos.join('\n');
+					btn.addEventListener('mouseenter', () => resaltar(id, true));
+					btn.addEventListener('mouseleave', () => resaltar(id, false));
+					btn.addEventListener('click', () => abrirEdicion(h));
+
+					if (j === mayor) {
+						const estrecho = r.ancho < 0.33;
+						btn.classList.add('con-texto');
+						if (estrecho) {
+							// Demasiado estrecho para el texto: solo el color y la marca de estado como punto en la esquina
+							if (estado !== 'SIN_CAMBIOS' || h.cambiadoEnApp) {
+								btn.innerHTML = '<span class="punto ' + estado.toLowerCase() + '" title="' + (estado === 'SIN_CAMBIOS' ? '' : ETIQUETAS_ESTADO[estado]) + '"></span>';
+							}
+						} else {
+							btn.innerHTML = '<strong>' + escapar(h.equipoNombre) + '</strong>'
+								+ (estado === 'SIN_CAMBIOS' ? '' : '<span class="etq">' + ETIQUETAS_ESTADO[estado] + '</span>')
+								+ (h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
+								+ '<br>' + escapar(h.hora) + (h.horaFin ? '–' + escapar(h.horaFin) : '')
+								+ (dur ? ' <span class="duracion">' + (h.horaFin ? '· ' + dur : '(' + dur + ')') + '</span>' : '')
+								+ (esDia && lugarTexto ? '<br>' + lugarTexto : '')
+								+ (h.observaciones ? (esDia ? '<br>📝 ' + escapar(h.observaciones) : '<span class="obs" title="' + escapar(h.observaciones).replace(/"/g, '&quot;') + '"> 📝</span>') : '');
+						}
+					}
+					g.appendChild(btn);
+				});
+			}
+
 			infoDia.forEach(x => {
-				const porClave = new Map();
-				x.delDia.forEach(h => {
-					const k = claveDe(h);
-					if (!porClave.has(k)) porClave.set(k, []);
+				const items = x.delDia.map(h => {
 					const a = aMin(h.hora);
-					porClave.get(k).push({ h, a, b: h.horaFin ? aMin(h.horaFin) : a + DURACION_SIN_FIN });
+					return { h, a, b: h.horaFin ? aMin(h.horaFin) : a + DURACION_SIN_FIN };
+				});
+				const porClave = {};
+				items.forEach(b => { const k = claveDe(b.h); (porClave[k] = porClave[k] || []).push(b); });
+				const enteros = porClave.CE || [];
+
+				Object.keys(porClave).forEach(clave => {
+					if (clave === 'CE') return;
+					const lista = porClave[clave].concat(clave === 'M1' || clave === 'M2' ? enteros : []).sort(ordenFijo);
+					const res = HorariosCuadrante.tramosDeBloques(lista.map((b, i) => ({ id: i, inicio: b.a, fin: b.b, todoAncho: claveDe(b.h) === 'CE' })));
+					const posicion = x.cols.findIndex(c => c.clave === clave);
+					lista.forEach((b, i) => { if (claveDe(b.h) !== 'CE') dibujarHorario(x, b, res[i], posicion, 1); });
 				});
 
-				porClave.forEach((bloques, clave) => {
-					const equiposOrden = Array.from(new Set(bloques.map(b => b.h.equipoId)))
-						.sort((p, q) => {
-							const hp = bloques.find(b => b.h.equipoId === p).h, hq = bloques.find(b => b.h.equipoId === q).h;
-							return hp.ordenEquipo - hq.ordenEquipo || hp.equipoNombre.localeCompare(hq.equipoNombre);
-						});
-					const carril = new Map();
-					equiposOrden.forEach(eq => {
-						const suyos = bloques.filter(b => b.h.equipoId === eq);
-						let k = 0;
-						const ocupado = n => equiposOrden.some(o => o !== eq && carril.get(o) === n
-							&& bloques.filter(b => b.h.equipoId === o).some(ob => suyos.some(sb => sb.a < ob.b && ob.a < sb.b)));
-						while (ocupado(k)) k++;
-						carril.set(eq, k);
-					});
-					const carriles = Math.max(...Array.from(carril.values())) + 1;
-
-					bloques.forEach(b => {
-						const h = b.h;
-						const estado = h.estado || 'SIN_CAMBIOS';
-						const btn = document.createElement('button');
-						btn.type = 'button';
-						btn.className = 'bloque' + (h.horaFin ? '' : ' sin-fin') + (h.activo ? '' : ' inactivo') + (fueraDeFranja(h) ? ' fuera' : '')
-							+ (h.horaFin && b.b - b.a < 90 ? ' corto' : '')
-							+ (estado === 'NUEVO' ? ' nuevo' : estado === 'MODIFICADO' ? ' modificado' : estado === 'BORRADO' ? ' quitar' : '');
-						btn.style.background = colorDe(h.categoria);
-						const posicion = clave === 'CE' ? x.cols.findIndex(c => c.clave === 'M1') : x.cols.findIndex(c => c.clave === clave);
-						btn.style.gridColumn = (x.inicio + posicion) + (clave === 'CE' ? ' / span 2' : '');
-						btn.style.gridRow = (3 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
-						btn.style.width = 'calc(' + (100 / carriles) + '% - 2px)';
-						btn.style.marginLeft = 'calc(' + (carril.get(h.equipoId) * 100 / carriles) + '% + 1px)';
-						const avisos = [];
-						if (h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(h.antes));
-						if (h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
-						if (fueraDeFranja(h)) avisos.push('Fuera de la franja de 15:00 a 23:00');
-						btn.title = avisos.join('\n');
-						const dur = duracionTexto(h);
-						const lugarTexto = (h.lugar ? escapar(h.lugar) : '') + (ZONAS[h.zona] ? ' · ' + ZONAS[h.zona] : '');
-						btn.innerHTML = '<strong>' + escapar(h.equipoNombre) + '</strong>'
-							+ (estado === 'SIN_CAMBIOS' ? '' : '<span class="etq">' + ETIQUETAS_ESTADO[estado] + '</span>')
-							+ (h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
-							+ '<br>' + escapar(h.hora) + (h.horaFin ? '–' + escapar(h.horaFin) : '')
-							+ (dur ? ' <span class="duracion">' + (h.horaFin ? '· ' + dur : '(' + dur + ')') + '</span>' : '')
-							+ (esDia && lugarTexto ? '<br>' + lugarTexto : '')
-							+ (h.observaciones ? (esDia ? '<br>📝 ' + escapar(h.observaciones) : '<span class="obs" title="' + escapar(h.observaciones).replace(/"/g, '&quot;') + '"> 📝</span>') : '');
-						btn.addEventListener('click', () => abrirEdicion(h));
-						g.appendChild(btn);
-					});
-				});
+				// Campo entero: un rectángulo a todo el ancho sobre Mitad 1 y Mitad 2
+				enteros.forEach(b => dibujarHorario(x, b, [{ inicio: b.a, fin: b.b, izquierda: 0, ancho: 1 }], x.cols.findIndex(c => c.clave === 'M1'), 2));
 			});
 
 			// Tabla imprimible

@@ -250,6 +250,25 @@ class HorariosAdminPaginaTest {
                 .andExpect(content().string(containsString("<th>Zona</th>")));
     }
 
+    @Test
+    void elCuadranteUsaBloquesPorTramosQueSeVenComoUnaSolaPieza() throws Exception {
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/js/horarios-cuadrante.js")))
+                // Un div por rectángulo, todos los de un horario con el mismo data-horario-id, resaltados a la vez
+                .andExpect(content().string(containsString("btn.dataset.horarioId = id")))
+                .andExpect(content().string(containsString("HorariosCuadrante.tramosDeBloques(")))
+                .andExpect(content().string(containsString("[data-horario-id=")))
+                // Ya no hay carriles fijos por equipo
+                .andExpect(content().string(not(containsString("carriles"))));
+
+        String js = new String(new org.springframework.core.io.ClassPathResource("static/js/horarios-cuadrante.js")
+                .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(js).contains("function tramosDeBloques(bloques)")
+                .contains("b.inicio < z && b.fin > a").contains("todoAncho");
+    }
+
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------
 
     @Test

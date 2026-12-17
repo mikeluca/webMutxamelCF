@@ -139,3 +139,14 @@ su carril todo el día (por el orden del club).
 **Ambas vistas**: la duración sale en cada bloque («1 h», «1 h 30», «sin hora de fin»); las líneas horizontales son fuertes cada hora, medias cada 30 min y suaves
 cada 15; las horas van a la izquierda («17:00») y las medias más pequeñas («:30»); los bloques de menos de 1 h 30 llevan un rayado suave sin perder el color de la
 categoría. La tabla para imprimir tiene la columna «Zona».
+
+## Bloques por tramos (ancho libre)
+
+Cada bloque ocupa **en cada momento el ancho libre de su sub-columna**: solo, todo el ancho; con otros dos, un tercio; y el ancho cambia a lo largo del
+bloque cuando cambia con quién coincide. Lo calcula `static/js/horarios-cuadrante.js` (`tramosDeBloques`), el mismo algoritmo que la app:
+1. Orden fijo por hora de inicio y, a igual hora, orden del club (decide quién va a la izquierda en todos los tramos).
+2. Tramos cortados por todas las horas de inicio y fin; activos = los que cubren el tramo (uno que acaba a las 18:30 y otro que empieza a las 18:30 no coinciden).
+3. Con N activos, 1/N cada uno. Los tramos seguidos del mismo ancho y posición se juntan en un rectángulo (un horario son uno o varios, un «escalón»).
+4. Los rectángulos de un horario se ven como una pieza (mismo color, sin separación, `data-horario-id` común, se resaltan a la vez y abren el mismo formulario);
+   el texto va en el más grande y el `title` en todos. Los rectángulos de menos de 1/3 de ancho no llevan texto, solo el color y un punto con el estado del borrador.
+5. Campo entero cuenta como activo en Mitad 1 y Mitad 2 (como los demás en el reparto) y siempre se pinta a todo el ancho sobre las dos. Sin hora de fin cuenta 90 minutos.
