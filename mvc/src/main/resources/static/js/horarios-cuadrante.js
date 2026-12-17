@@ -124,5 +124,15 @@ const HorariosCuadrante = (function () {
 	}
 
 
-	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, etiquetaDuracion, recorteDia };
+	/** Medidas de la hoja A4 apaisada a 96 ppp con márgenes de 8 mm: alto útil (px), título, cabeceras de día/zona y reserva. */
+	const IMPRESION = { alto: 733, titulo: 28, cabeceras: 52, reserva: 6 };
+
+	/** Alto de cada fila de 15 minutos para que el día recortado entero (filas) quepa en el alto útil de la hoja. */
+	function alturaFila(filas, medidas) {
+		const m = Object.assign({}, IMPRESION, medidas || {});
+		if (filas <= 0) return 0;
+		return Math.floor((m.alto - m.titulo - m.cabeceras - m.reserva) / filas * 100) / 100;
+	}
+
+	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, etiquetaDuracion, recorteDia, IMPRESION, alturaFila };
 })();

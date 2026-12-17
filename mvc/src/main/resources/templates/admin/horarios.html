@@ -54,9 +54,10 @@
 		.punto.borrado { background: #6c757d; }
 		.bloque .conflicto { color: #fff; background: #dc3545; border-radius: 50%; font-size: .55rem; width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; }
 		.bloque.fuera { outline: 2px dashed #dc3545; outline-offset: -2px; }
-		.leyenda-puntos { font-size: .8rem; color: #495057; margin: -.5rem 0 .75rem; }
+		.leyenda-puntos { font-size: .8rem; color: #495057; margin: 0 0 .75rem; }
 		.leyenda-puntos .punto { margin: 0 .15rem 0 .6rem; }
-		.banda-borrador { position: sticky; top: 0; z-index: 1030; }
+		.admin-screen-shell--ancho { width: calc(100% - 32px); }
+		.banda-borrador { position: sticky; top: 0; z-index: 1030; margin-bottom: .75rem; }
 		.leyenda-cat { display: inline-flex; align-items: center; gap: .3rem; margin: 0 .4rem .3rem 0; font-size: .85rem; padding: .1rem .5rem; border: 1px solid #dee2e6; border-radius: 1rem; background: #fff; color: #212529; }
 		.leyenda-cat[aria-pressed="true"] { background: #e7f1ff; border-color: #0d6efd; font-weight: 600; }
 		.leyenda-cat i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
@@ -67,14 +68,29 @@
 		#ficha .f-obs { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 		#ficha .f-aviso { color: #dc3545; font-weight: 600; }
 		#ficha .f-app { color: #6c757d; }
-		@media print { .no-print, nav { display: none !important; } .cuadrante-scroll { max-height: none; overflow: visible; } }
+		.titulo-impresion { display: none; }
+		.cuadrante-scroll.modo-impresion { width: 280mm; max-height: none; overflow: visible; border: 0; }
+		.modo-impresion .cuadrante .cabecera-dia, .modo-impresion .cuadrante .cabecera-zona, .modo-impresion .cuadrante .esquina, .modo-impresion .cuadrante .etiqueta-hora { position: static; }
+		@page { size: A4 landscape; margin: 8mm; }
+		@media print {
+			html, body { background: #fff !important; }
+			body > :not(main) { display: none !important; }
+			main.admin-screen-shell > :not(.titulo-impresion):not(.cuadrante-scroll) { display: none !important; }
+			main > .titulo-impresion { display: block !important; font-size: 11pt; font-weight: 700; margin: 0 0 4px; line-height: 1.2; }
+			main > .cuadrante-scroll { display: block !important; }
+			.admin-screen-shell { width: 100% !important; margin: 0 !important; padding: 0 !important; }
+			.cuadrante-scroll { width: 280mm; max-height: none; overflow: visible; border: 0; }
+			.cuadrante, .cuadrante * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+			.bloque, .bloque.resaltado, .bloque.inactivo.resaltado { box-shadow: none; filter: none; }
+			.bloque.inactivo { filter: grayscale(1); }
+		}
 	</style>
 </head>
 
 <body>
 	<div th:replace="~{admin/cabeceraAdmin.html}"></div>
 
-	<main class="admin-screen-shell lead">
+	<main class="admin-screen-shell admin-screen-shell--ancho lead">
 		<p class="dashboard-eyebrow mb-1">Administración Deportiva</p>
 		<h1 class="admin-screen-title">Horarios de entrenamiento</h1>
 
@@ -161,8 +177,10 @@
 				<button type="button" class="btn btn-outline-primary" id="btnVistaDia">Día</button>
 			</div>
 			<div class="btn-group btn-group-sm selector-dia" role="group" aria-label="Día" id="selectorDia" hidden></div>
+			<button type="button" class="btn btn-outline-secondary btn-sm ms-auto" id="btnImprimir"><i class="bi bi-printer"></i> Imprimir cuadrante</button>
 		</div>
 
+		<p class="titulo-impresion" id="tituloImpresion" th:attr="data-temporada=${temporadaSeleccionada != null ? temporadaSeleccionada.nombre : ''},data-borrador=${hayBorrador}"></p>
 		<div class="cuadrante-scroll"><div id="cuadrante" class="cuadrante"></div></div>
 		<div id="ficha" role="tooltip" hidden></div>
 
@@ -172,9 +190,8 @@
 			<div id="sinHorario" class="d-flex flex-wrap gap-2"></div>
 		</section>
 
-		<section class="mt-4">
-			<h2 class="h5">Vista en tabla (para imprimir)</h2>
-			<button type="button" class="btn btn-outline-secondary btn-sm mb-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+		<section class="mt-4 no-print">
+			<h2 class="h5">Vista en tabla</h2>
 			<table class="table table-sm table-striped w-100" id="tablaHorarios">
 				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Zona</th><th>Observaciones</th><th>Activo</th><th>Estado</th></tr></thead>
 				<tbody></tbody>
@@ -436,6 +453,45 @@
 			return con || 1;
 		}
 
+		// ---- Plantilla del cuadrante y modo impresión (A4 horizontal, una sola hoja) ----
+		let plantilla = null, modoImpresion = false;
+
+		function aplicarPlantilla() {
+			if (!plantilla) return;
+			const g = el('cuadrante');
+			g.style.gridTemplateColumns = '56px ' + plantilla.cols.map(n => 'repeat(' + n + ', minmax(' + (modoImpresion ? 0 : plantilla.minCol) + 'px, 1fr))').join(' ');
+			const fila = modoImpresion ? HorariosCuadrante.alturaFila(plantilla.filas) : plantilla.alto;
+			g.style.gridTemplateRows = '30px 22px repeat(' + plantilla.filas + ', ' + fila + 'px)';
+			// Mínimo por sub-columna: el cuadrante hace scroll en su caja; al imprimir, sin mínimo
+			g.style.minWidth = modoImpresion ? '' : (56 + plantilla.minCol * plantilla.cols.reduce((a, b) => a + b, 0)) + 'px';
+		}
+
+		function prepararImpresion() {
+			if (modoImpresion) return;
+			modoImpresion = true;
+			ocultarFicha();
+			const g = el('cuadrante');
+			g.style.zoom = '';
+			document.querySelector('.cuadrante-scroll').classList.add('modo-impresion');
+			aplicarPlantilla();
+			ajustarTextos();
+			// Seguridad: si aun así no cupiera en el alto útil de la hoja, se reduce todo
+			const total = g.getBoundingClientRect().height + HorariosCuadrante.IMPRESION.titulo;
+			if (total > HorariosCuadrante.IMPRESION.alto) g.style.zoom = String(HorariosCuadrante.IMPRESION.alto / total);
+		}
+
+		function terminarImpresion() {
+			if (!modoImpresion) return;
+			modoImpresion = false;
+			el('cuadrante').style.zoom = '';
+			document.querySelector('.cuadrante-scroll').classList.remove('modo-impresion');
+			pintar();
+		}
+
+		window.addEventListener('beforeprint', prepararImpresion);
+		window.addEventListener('afterprint', terminarImpresion);
+		el('btnImprimir').addEventListener('click', () => { prepararImpresion(); window.print(); });
+
 		// ---- Texto de los bloques según su tamaño real (medido después de pintar) ----
 		let entradas = [];
 
@@ -617,9 +673,10 @@
 			const g = el('cuadrante');
 			g.innerHTML = '';
 			g.classList.toggle('vista-dia', esDia);
-			g.style.gridTemplateColumns = '56px ' + infoDia.map(x => 'repeat(' + x.cols.length + ', minmax(' + (esDia ? 150 : 90) + 'px, 1fr))').join(' ');
-			g.style.gridTemplateRows = '30px 22px repeat(' + filas + ', ' + alto + 'px)';
-			g.style.minWidth = (56 + (esDia ? 150 : 90) * (siguiente - 2)) + 'px'; // mínimo por sub-columna: el cuadrante hace scroll en su caja
+			plantilla = { filas, alto, minCol: esDia ? 150 : 90, cols: infoDia.map(x => x.cols.length) };
+			aplicarPlantilla();
+			el('tituloImpresion').textContent = 'Horarios de entrenamiento · ' + (el('tituloImpresion').dataset.temporada || '') + ' · ' + (esDia ? DIAS[diaVista] : 'Semana')
+				+ (el('tituloImpresion').dataset.borrador === 'true' && !viendoPublicado() ? ' (borrador sin cargar)' : '');
 
 			const corner = document.createElement('div'); corner.className = 'esquina'; corner.style.gridRow = '1 / span 2'; corner.style.gridColumn = 1; corner.style.borderLeft = '0'; g.appendChild(corner);
 			infoDia.forEach(x => {

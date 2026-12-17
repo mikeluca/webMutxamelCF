@@ -293,12 +293,38 @@ class HorariosAdminPaginaTest {
                 .contains("id=\"ficha\"").contains("addEventListener('focus'").contains("pointer-events: none")
                 // Cuadrante con scroll propio, columna de horas y cabeceras fijas, y mínimo por sub-columna
                 .contains(".cuadrante-scroll { overflow: auto").contains(".etiqueta-hora { position: sticky; left: 0")
-                .contains(".cabecera-dia { position: sticky; top: 0").contains("(esDia ? 150 : 90)")
+                .contains(".cabecera-dia { position: sticky; top: 0").contains("minCol: esDia ? 150 : 90")
                 .contains("recorteDia(")
                 // Sin el modo «solo la letra»: nombre completo o código corto, y separación entre horarios distintos
                 .doesNotContain("bloque.letra").doesNotContain("classList.toggle('letra'").contains("es-codigo").contains("l codigo")
                 .contains("'calc(' + (r.ancho * 100) + '% - 2px)'").contains("btn.style.marginLeft = 'calc(").contains("function separadores(")
                 .contains("class=\"sep ");
+    }
+
+    @Test
+    void laPaginaUsaTodoElAnchoEImprimeSoloElCuadranteEnA4Horizontal() throws Exception {
+        String html = mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                // Ancho completo solo en esta página (clase modificadora en el main)
+                .containsPattern("<main class=\"admin-screen-shell admin-screen-shell--ancho[ \"]")
+                .contains(".admin-screen-shell--ancho { width: calc(100% - 32px); }")
+                // Impresión: A4 apaisado, solo el título y el cuadrante, con los colores
+                .contains("@page { size: A4 landscape; margin: 8mm; }")
+                .contains("print-color-adjust: exact").contains("id=\"tituloImpresion\"")
+                .contains("window.addEventListener('beforeprint'").contains("window.addEventListener('afterprint'")
+                .contains("alturaFila(").contains("(borrador sin cargar)")
+                // El botón está junto a Semana / Día y la tabla ya no se imprime
+                .containsPattern("(?s)id=\"barraVista\".*id=\"btnVistaDia\".*id=\"btnImprimir\"[^>]*>.*Imprimir cuadrante")
+                .doesNotContain("para imprimir")
+                .containsPattern("(?s)<section class=\"mt-4 no-print\">\\s*<h2 class=\"h5\">Equipos sin horario</h2>")
+                .containsPattern("(?s)<section class=\"mt-4 no-print\">\\s*<h2 class=\"h5\">Vista en tabla</h2>");
+
+        String js = new String(new org.springframework.core.io.ClassPathResource("static/js/horarios-cuadrante.js")
+                .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(js).contains("function alturaFila(filas, medidas)").contains("IMPRESION");
     }
 
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------
