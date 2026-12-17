@@ -159,11 +159,12 @@ Solo cambia la presentación; el cálculo de tramos (`tramosDeBloques`), la API 
 
 | Ancho del rectángulo | Texto |
 |---|---|
-| ≥ 110 px | nombre completo en negrita y, debajo, la franja `17:30–19:00` |
-| 60–110 px | nombre abreviado (`Benj. A`) y, debajo, la hora de inicio |
-| < 60 px | solo la letra del equipo, grande y centrada; sin letra (Primer Equipo, Filial…), la abreviatura corta |
+| >= 110 px | nombre completo en negrita (a la izquierda) y, debajo, la franja `17:30–19:00` |
+| < 110 px | el código corto del equipo, centrado, y debajo la hora de inicio si cabe |
 
-Con menos de 36 px de alto, una sola línea. Nunca se parte una palabra: se recorta con «…». Las abreviaturas están en la tabla `ABREVIATURAS` de `horarios-cuadrante.js` (Prebenj., Benj., Alev., Inf., Cad., Juv., 1.er Eq., Filial, Esc., Vet.); lo que no está, sus 5 primeras letras y «.». La letra del equipo es la última palabra si es una sola letra (o una letra entre comillas).
+Con menos de 36 px de alto, una sola línea. El código corto sale de la tabla `CODIGOS` de `horarios-cuadrante.js` (función `codigoEquipo`): Prebenjamín `PreB`, Benjamín `B`, Alevín `A`, Infantil `I`, Cadete `C`, Juvenil `J`, Filial `Filial`, Primer Equipo `1er Equipo`, Escuelita `Esc`, Veteranos `Vet`, más `-letra` (`PreB-A`, `B-A`, `J-B`). La categoría se reconoce por el principio del nombre, sin mayúsculas ni tildes (Prebenjamín se comprueba antes que Benjamín); una que no esté en la tabla usa sus 4 primeras letras (`Femenino A` -> `Feme-A`). La letra es la última palabra si es una sola letra (o una letra entre comillas). El código no se recorta nunca con «…»: empieza a 0,8 rem y baja hasta 0,62 rem si no cabe; «1er Equipo» puede partirse por el espacio; si ni así cabe, se ve lo que quepa. Nombre completo en la ficha, la leyenda, la tabla imprimible y el formulario: el código es solo para los bloques.
+
+**Separación entre horarios.** Entre horarios distintos hay siempre 2 px del color de fondo (1 px por cada lado): se consigue con márgenes en los bordes exteriores de cada rectángulo (`calc(x% + 1px)` y `calc(w% - 2px)` a los lados; 1 px arriba y abajo en el primero y el último trozo), no con bordes de color. Los trozos de un mismo horario (`data-horario-id`) quedan pegados: entre dos trozos contiguos no hay margen, y solo en la parte del borde que el otro trozo no cubre (el «escalón») hay una franja blanca de 1 px (`.sep`). Campo entero lleva la misma separación.
 
 **Duración.** Ya no se repite en cada bloque. `DURACION_NORMAL = 90`; si dura otra cosa, etiqueta pequeña abajo a la derecha del último rectángulo («1 h», «2 h», «45 min»); sin hora de fin, «sin fin» y borde inferior discontinuo. La trama de los menores de 1 h 30 se mantiene.
 
@@ -179,4 +180,4 @@ Con menos de 36 px de alto, una sola línea. Nunca se parte una palabra: se reco
 
 **Leyenda con filtro rápido.** Cada categoría es un botón (`aria-pressed`) con el número de horarios a la vista («Benjamín (6)»). Al marcar una o varias, esas se ven normales y el resto se atenúa (25 % de opacidad, sin ficha, pero se puede pulsar); «Ver todas» quita el filtro. Solo resalta: no oculta ni recoloca nada, así que no cambia tramos ni anchos, y convive con el filtro de Categoría del formulario (que sí oculta). Va en la URL (`?resaltar=Benjamín,Alevín`), también en la vista Día.
 
-**Tests.** El proyecto no tiene infraestructura de tests de JS: las funciones puras (`abreviarEquipo`, `letraEquipo`, `nivelTexto`, `etiquetaDuracion`, `recorteDia`, `tramosDeBloques`) están en `horarios-cuadrante.js`, y `HorariosAdminPaginaTest` comprueba que la página y el JS contienen lo anterior.
+**Tests.** El proyecto no tiene infraestructura de tests de JS: las funciones puras (`codigoEquipo`, `letraEquipo`, `nivelTexto`, `etiquetaDuracion`, `recorteDia`, `tramosDeBloques`) están en `horarios-cuadrante.js`, y `HorariosAdminPaginaTest` comprueba que la página y el JS contienen lo anterior.

@@ -29,9 +29,11 @@
 		.bloque .contenido { display: block; min-width: 0; width: 100%; box-sizing: border-box; }
 		.bloque .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 		.bloque .l.nombre { font-weight: 700; }
-		.bloque.letra { text-align: center; padding: 0; display: flex; align-items: center; justify-content: center; }
-		.bloque.letra .l { font-size: 1.35rem; font-weight: 700; width: 100%; }
-		.bloque.letra .l.corta { font-size: .75rem; }
+		.bloque .l.codigo { text-align: center; font-weight: 700; font-size: .8rem; text-overflow: clip; }
+		.bloque .l.hora { text-align: center; font-size: .65rem; }
+		.bloque .sep { position: absolute; height: 1px; background: #fff; z-index: 1; pointer-events: none; }
+		.bloque .sep.arriba { top: 0; }
+		.bloque .sep.abajo { bottom: 0; }
 		.bloque.pieza-primera { border-radius: 4px 4px 0 0; }
 		.bloque.pieza-ultima { border-radius: 0 0 4px 4px; }
 		.bloque.pieza-primera.pieza-ultima { border-radius: 4px; }
@@ -437,6 +439,19 @@
 		// ---- Texto de los bloques según su tamaño real (medido después de pintar) ----
 		let entradas = [];
 
+		// El código corto baja de 0,8 rem a 0,62 rem hasta que quepa; "1er Equipo" puede partirse por el espacio; si ni así
+		// cabe, se ve lo que quepa (sin «…» y sin partir letras)
+		function ajustarCodigo(codigo) {
+			codigo.style.whiteSpace = 'nowrap';
+			let tam = 0.8;
+			codigo.style.fontSize = tam + 'rem';
+			while (codigo.scrollWidth > codigo.clientWidth + 0.5 && tam > 0.62) {
+				tam = Math.max(0.62, Math.round((tam - 0.02) * 100) / 100);
+				codigo.style.fontSize = tam + 'rem';
+			}
+			if (codigo.scrollWidth > codigo.clientWidth + 0.5 && codigo.textContent.indexOf(' ') >= 0) codigo.style.whiteSpace = 'normal';
+		}
+
 		function ajustarTextos() {
 			entradas.forEach(e => {
 				const rc = e.btn.getBoundingClientRect();
@@ -444,21 +459,27 @@
 				if (e.texto) {
 					const n = HorariosCuadrante.nivelTexto(rc.width, rc.height);
 					const nombre = e.h.equipoNombre;
+					const hora = escapar(e.h.hora);
 					let html;
 					if (n.modo === 'completo') {
 						html = '<span class="l nombre">' + escapar(nombre) + '</span>'
-							+ (n.unaLinea ? '' : '<span class="l">' + escapar(e.h.hora) + (e.h.horaFin ? '–' + escapar(e.h.horaFin) : '') + '</span>');
-					} else if (n.modo === 'abreviado') {
-						html = '<span class="l nombre">' + escapar(HorariosCuadrante.abreviarEquipo(nombre)) + '</span>'
-							+ (n.unaLinea ? '' : '<span class="l">' + escapar(e.h.hora) + '</span>');
+							+ (n.unaLinea ? '' : '<span class="l">' + hora + (e.h.horaFin ? '–' + escapar(e.h.horaFin) : '') + '</span>');
 					} else {
-						const letra = HorariosCuadrante.letraEquipo(nombre);
-						html = letra ? '<span class="l nombre">' + escapar(letra) + '</span>'
-							: '<span class="l nombre corta">' + escapar(HorariosCuadrante.abreviaturaCategoria(nombre)) + '</span>';
+						// Código corto centrado y, debajo, la hora de inicio si cabe; el código nunca se recorta con «…»
+						html = '<span class="l codigo">' + escapar(HorariosCuadrante.codigoEquipo(nombre)) + '</span>'
+							+ (n.unaLinea || rc.width < 34 ? '' : '<span class="l hora">' + hora + '</span>');
 					}
-					e.btn.classList.toggle('letra', n.modo === 'letra');
-					cont.style.paddingRight = n.modo === 'letra' ? '' : e.anchoMarcas + 'px';
+					e.btn.classList.toggle('es-codigo', n.modo === 'codigo');
+					// Con punto o aviso en la esquina: el código centrado cede sitio por los dos lados, o baja si no hay ancho
+					cont.style.paddingRight = ''; cont.style.paddingLeft = ''; cont.style.paddingTop = '';
+					if (e.anchoMarcas) {
+						if (n.modo === 'completo') cont.style.paddingRight = e.anchoMarcas + 'px';
+						else if (rc.width - 2 * e.anchoMarcas >= 36) { cont.style.paddingRight = e.anchoMarcas + 'px'; cont.style.paddingLeft = e.anchoMarcas + 'px'; }
+						else cont.style.paddingTop = '12px';
+					}
 					if (cont.dataset.html !== html) { cont.innerHTML = html; cont.dataset.html = html; }
+					const codigo = cont.querySelector('.codigo');
+					if (codigo) ajustarCodigo(codigo);
 				}
 				// Duración solo cuando no es la normal, en la esquina inferior derecha del último rectángulo
 				let d = e.btn.querySelector('.dur');
@@ -637,6 +658,17 @@
 			const resaltar = (id, si) => g.querySelectorAll('[data-horario-id="' + id + '"]').forEach(e => e.classList.toggle('resaltado', si));
 			const ordenFijo = (p, q) => p.a - q.a || p.h.ordenEquipo - q.h.ordenEquipo || p.h.equipoNombre.localeCompare(q.h.equipoNombre);
 
+			// Franjas de 1 px en el borde de un trozo con el trozo contiguo del mismo horario: solo en la parte que el vecino no
+			// cubre (en el «escalón»), porque ahí el borde da a otro horario o al vacío; donde se tocan no hay línea
+			function separadores(r, vecino, lado) {
+				if (!vecino) return '';
+				const a = r.izquierda, b = r.izquierda + r.ancho, va = vecino.izquierda, vb = vecino.izquierda + vecino.ancho;
+				const tramos = [];
+				if (va > a) tramos.push([a, Math.min(va, b)]);
+				if (vb < b) tramos.push([Math.max(vb, a), b]);
+				return tramos.filter(t => t[1] > t[0]).map(t => '<span class="sep ' + lado + '" style="left:' + ((t[0] - a) / r.ancho * 100) + '%;width:' + ((t[1] - t[0]) / r.ancho * 100) + '%"></span>').join('');
+			}
+
 			function dibujarHorario(x, b, rectangulos, posicionColumna, columnas) {
 				const h = b.h;
 				const estado = h.estado || 'SIN_CAMBIOS';
@@ -658,8 +690,13 @@
 					btn.style.background = colorDe(h.categoria);
 					btn.style.gridColumn = (x.inicio + posicionColumna) + (columnas > 1 ? ' / span ' + columnas : '');
 					btn.style.gridRow = (3 + Math.round((r.inicio - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((r.fin - r.inicio) / PASO));
-					btn.style.width = (r.ancho * 100) + '%';
-					btn.style.marginLeft = (r.izquierda * 100) + '%';
+					// Separación entre horarios distintos: 1 px por cada lado en los bordes que no tocan otro trozo del mismo horario
+					// (2 px entre dos horarios, del color de fondo). Los trozos del mismo horario quedan pegados.
+					btn.style.width = 'calc(' + (r.ancho * 100) + '% - 2px)';
+					btn.style.marginLeft = 'calc(' + (r.izquierda * 100) + '% + 1px)';
+					const previo = j > 0 ? rectangulos[j - 1] : null, siguiente = j < rectangulos.length - 1 ? rectangulos[j + 1] : null;
+					btn.style.marginTop = previo ? '0' : '1px';
+					btn.style.marginBottom = siguiente ? '0' : '1px';
 					btn.setAttribute('aria-label', h.equipoNombre + ', ' + DIAS[h.diaSemana] + ' ' + h.hora + (h.horaFin ? '–' + h.horaFin : ''));
 					btn.addEventListener('mouseenter', () => { resaltar(id, true); if (!atenuado) mostrarFicha(btn, h); });
 					btn.addEventListener('mouseleave', () => { resaltar(id, false); ocultarFicha(); });
@@ -673,7 +710,8 @@
 						if (conPuntos && estado !== 'SIN_CAMBIOS') marcas += '<span class="punto ' + estado.toLowerCase() + '"></span>';
 						if (h.cambiadoEnApp) marcas += '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>';
 					}
-					btn.innerHTML = '<span class="contenido"></span>' + (marcas ? '<span class="marcas">' + marcas + '</span>' : '');
+					btn.innerHTML = '<span class="contenido"></span>' + (marcas ? '<span class="marcas">' + marcas + '</span>' : '')
+						+ separadores(r, previo, 'arriba') + separadores(r, siguiente, 'abajo');
 					entradas.push({ btn, h, texto: j === mayor, ultimo, etiquetaDur, anchoMarcas: marcas ? (marcas.indexOf('conflicto') >= 0 && marcas.indexOf('punto') >= 0 ? 30 : 16) : 0 });
 					g.appendChild(btn);
 				});

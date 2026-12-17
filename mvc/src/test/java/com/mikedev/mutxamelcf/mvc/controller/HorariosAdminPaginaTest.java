@@ -267,8 +267,9 @@ class HorariosAdminPaginaTest {
 
         org.assertj.core.api.Assertions.assertThat(js).contains("function tramosDeBloques(bloques)")
                 .contains("b.inicio < z && b.fin > a").contains("todoAncho")
-                .contains("DURACION_NORMAL = 90").contains("function abreviarEquipo(").contains("function recorteDia(")
-                .contains("['Primer Equipo', '1.er Eq.']").contains("['Veteranos', 'Vet.']");
+                .contains("DURACION_NORMAL = 90").contains("function codigoEquipo(").contains("function recorteDia(")
+                .contains("['Primer Equipo', '1er Equipo']").contains("['Prebenjamín', 'PreB']").contains("['Veteranos', 'Vet']")
+                .doesNotContain("abreviarEquipo").doesNotContain("ABREVIATURAS").doesNotContain("'letra'");
     }
 
     @Test
@@ -293,7 +294,11 @@ class HorariosAdminPaginaTest {
                 // Cuadrante con scroll propio, columna de horas y cabeceras fijas, y mínimo por sub-columna
                 .contains(".cuadrante-scroll { overflow: auto").contains(".etiqueta-hora { position: sticky; left: 0")
                 .contains(".cabecera-dia { position: sticky; top: 0").contains("(esDia ? 150 : 90)")
-                .contains("recorteDia(");
+                .contains("recorteDia(")
+                // Sin el modo «solo la letra»: nombre completo o código corto, y separación entre horarios distintos
+                .doesNotContain("bloque.letra").doesNotContain("classList.toggle('letra'").contains("es-codigo").contains("l codigo")
+                .contains("'calc(' + (r.ancho * 100) + '% - 2px)'").contains("btn.style.marginLeft = 'calc(").contains("function separadores(")
+                .contains("class=\"sep ");
     }
 
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------

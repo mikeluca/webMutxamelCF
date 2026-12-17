@@ -50,28 +50,28 @@ const HorariosCuadrante = (function () {
 		return mejor;
 	}
 
-	// ---- Presentación: abreviaturas, tamaño del texto, duración y recorte del día (funciones puras) ----
+	// ---- Presentación: códigos cortos, tamaño del texto, duración y recorte del día (funciones puras) ----
 
 	/** Duración normal de un entrenamiento (minutos): solo se rotula la que sea distinta. */
 	const DURACION_NORMAL = 90;
 	const DURACION_SIN_FIN = DURACION_NORMAL;
 
-	/** Abreviatura por categoría (el nombre del equipo empieza por ella). Primer Equipo antes que nada más. */
-	const ABREVIATURAS = [
-		['Primer Equipo', '1.er Eq.'],
-		['Prebenjamín', 'Prebenj.'],
-		['Benjamín', 'Benj.'],
-		['Alevín', 'Alev.'],
-		['Infantil', 'Inf.'],
-		['Cadete', 'Cad.'],
-		['Juvenil', 'Juv.'],
+	/** Código corto por categoría (el nombre del equipo empieza por ella). Prebenjamín antes que Benjamín. */
+	const CODIGOS = [
+		['Prebenjamín', 'PreB'],
+		['Benjamín', 'B'],
+		['Alevín', 'A'],
+		['Infantil', 'I'],
+		['Cadete', 'C'],
+		['Juvenil', 'J'],
 		['Filial', 'Filial'],
-		['Escuelita', 'Esc.'],
-		['Veteranos', 'Vet.']
+		['Primer Equipo', '1er Equipo'],
+		['Escuelita', 'Esc'],
+		['Veteranos', 'Vet']
 	];
 
-	/** Anchos (px) a partir de los cuales se pone el nombre completo o el abreviado, y alto mínimo para dos líneas. */
-	const ANCHO_COMPLETO = 110, ANCHO_ABREVIADO = 60, ALTO_DOS_LINEAS = 36;
+	/** Ancho (px) a partir del cual cabe el nombre completo, y alto mínimo para dos líneas. */
+	const ANCHO_COMPLETO = 110, ALTO_DOS_LINEAS = 36;
 
 	const sinTildes = t => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -83,25 +83,23 @@ const HorariosCuadrante = (function () {
 		return /^\p{L}$/u.test(ultima) ? ultima.toUpperCase() : '';
 	}
 
-	/** Solo la abreviatura de la categoría del equipo ("Benj.", "1.er Eq."), sin la letra. */
-	function abreviaturaCategoria(nombre) {
-		const n = sinTildes(String(nombre == null ? '' : nombre).trim());
-		const hallada = ABREVIATURAS.find(par => n === sinTildes(par[0]) || n.startsWith(sinTildes(par[0]) + ' '));
-		if (hallada) return hallada[1];
-		const primera = String(nombre == null ? '' : nombre).trim().split(/\s+/)[0] || '';
-		return primera.length <= 5 ? primera : primera.slice(0, 5) + '.';
+	/**
+	 * Código corto del equipo para los bloques estrechos: "PreB-A", "B-A", "A-C", "J-B", "Filial", "1er Equipo", "Vet".
+	 * La categoría se reconoce por el principio del nombre, sin mayúsculas ni tildes; si no está en la tabla, sus 4 primeras
+	 * letras ("Femenino A" -> "Feme-A"). Sin letra, solo el código de la categoría ("Prebenjamín" -> "PreB").
+	 */
+	function codigoEquipo(nombre) {
+		const original = String(nombre == null ? '' : nombre).trim();
+		const n = sinTildes(original);
+		const letra = letraEquipo(original);
+		const hallada = CODIGOS.find(par => n === sinTildes(par[0]) || n.startsWith(sinTildes(par[0]) + ' '));
+		const base = hallada ? hallada[1] : (original.split(/\s+/)[0] || '').slice(0, 4);
+		return base + (letra ? '-' + letra : '');
 	}
 
-	/** Nombre abreviado: "Benj. A", "Juv. B", "1.er Eq.", "Filial". */
-	function abreviarEquipo(nombre) {
-		const letra = letraEquipo(nombre);
-		return abreviaturaCategoria(nombre) + (letra ? ' ' + letra : '');
-	}
-
-	/** Lo que se pinta en un bloque de ese tamaño real en px: 'completo', 'abreviado' o 'letra', y si cabe una sola línea. */
+	/** Lo que se pinta en un bloque de ese tamaño real en px: 'completo' o 'codigo', y si cabe una sola línea. */
 	function nivelTexto(ancho, alto) {
-		const modo = ancho >= ANCHO_COMPLETO ? 'completo' : ancho >= ANCHO_ABREVIADO ? 'abreviado' : 'letra';
-		return { modo, unaLinea: alto < ALTO_DOS_LINEAS };
+		return { modo: ancho >= ANCHO_COMPLETO ? 'completo' : 'codigo', unaLinea: alto < ALTO_DOS_LINEAS };
 	}
 
 	/** Etiqueta de duración solo si no es la normal: "1 h", "2 h", "45 min", "1 h 15"; "sin fin" sin hora de fin; '' si es la normal. */
@@ -126,5 +124,5 @@ const HorariosCuadrante = (function () {
 	}
 
 
-	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, ABREVIATURAS, letraEquipo, abreviaturaCategoria, abreviarEquipo, nivelTexto, etiquetaDuracion, recorteDia };
+	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, etiquetaDuracion, recorteDia };
 })();
