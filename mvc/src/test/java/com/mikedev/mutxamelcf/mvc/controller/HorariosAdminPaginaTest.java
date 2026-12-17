@@ -229,6 +229,27 @@ class HorariosAdminPaginaTest {
                 .andExpect(content().string(containsString("Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.")));
     }
 
+    @Test
+    void elModalLlevaElSelectDeZonaOcultoYLaPaginaTraeLaVistaPorDia() throws Exception {
+        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"grupoZona\" hidden")))
+                .andExpect(content().string(containsString("<select class=\"form-select\" id=\"campoZona\" name=\"zona\">")))
+                .andExpect(content().string(containsString("<option value=\"\">Sin zona</option>")))
+                .andExpect(content().string(containsString("<option value=\"MITAD_1\">Mitad 1</option>")))
+                // La zona solo sale con el lugar Els Oms Fútbol
+                .andExpect(content().string(containsString("lugarElegido() === LUGARES[0]")))
+                // Vista Semana | Día y selector de día; la vista y el día salen de la URL
+                .andExpect(content().string(containsString("id=\"btnVistaSemana\"")))
+                .andExpect(content().string(containsString("id=\"btnVistaDia\"")))
+                .andExpect(content().string(containsString("id=\"selectorDia\"")))
+                .andExpect(content().string(containsString("params.get('vista') === 'dia'")))
+                .andExpect(content().string(containsString("params.get('dia')")))
+                // Sub-columnas del día y columna Zona de la tabla para imprimir
+                .andExpect(content().string(containsString("Els Oms · sin zona")))
+                .andExpect(content().string(containsString("<th>Zona</th>")));
+    }
+
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------
 
     @Test
@@ -240,7 +261,7 @@ class HorariosAdminPaginaTest {
                 .andExpect(flash().attribute("mensaje", "Guardado en el borrador. No llega a la app hasta que pulses "
                         + "Cargar en la app."));
 
-        verify(borradorService).guardar("coordi", 5L, null, null, 10L, 2, "18:00", "19:30", "Els Oms", null, true);
+        verify(borradorService).guardar("coordi", 5L, null, null, 10L, 2, "18:00", "19:30", "Els Oms", null, null, true);
     }
 
     @Test
@@ -250,13 +271,14 @@ class HorariosAdminPaginaTest {
                 .param("hora", "19:00").param("horaFin", "").param("lugar", ""))
                 .andExpect(flash().attribute("mensaje", containsString("Guardado en el borrador")));
 
-        verify(borradorService).guardar("admin", 5L, 7L, 20L, null, 2, "19:00", "", "", null, false);
+        verify(borradorService).guardar("admin", 5L, 7L, 20L, null, 2, "19:00", "", "", null, null, false);
     }
 
     @Test
     void unErrorDeValidacionSeMuestra() throws Exception {
         org.mockito.Mockito.doThrow(new IllegalArgumentException("El entrenamiento no puede durar más de 3 horas"))
-                .when(borradorService).guardar(eq("admin"), eq(5L), any(), any(), any(), any(), any(), any(), any(), any(),                        org.mockito.ArgumentMatchers.anyBoolean());
+                .when(borradorService).guardar(eq("admin"), eq(5L), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                        org.mockito.ArgumentMatchers.anyBoolean());
 
         mockMvc.perform(post("/admin/horarios/guardar").with(user("admin").roles("ADMIN")).with(csrf())
                 .param("temporadaId", "5").param("equipoId", "10").param("diaSemana", "2").param("hora", "18:00")

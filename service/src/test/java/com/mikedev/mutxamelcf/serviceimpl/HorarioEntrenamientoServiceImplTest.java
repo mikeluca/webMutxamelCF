@@ -614,6 +614,165 @@ class HorarioEntrenamientoServiceImplTest {
         assertThat(existente.getLugar()).isEqualTo("Hogar Provincial de Alicante");
     }
 
+    // ---------- zona del campo ----------
+
+    private static final String ELS_OMS_FUTBOL = "Polideportivo Mutxamel \"Els Oms\" Fútbol";
+
+    private HorarioEntrenamientoCrearRequest crearConZona(String lugar, String zona) {
+        HorarioEntrenamientoCrearRequest request = requestCrearValido();
+        request.setLugar(lugar);
+        request.setZona(zona);
+        return request;
+    }
+
+    private HorarioEntrenamiento crearYDevolver(HorarioEntrenamientoCrearRequest request) {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        org.mockito.ArgumentCaptor<HorarioEntrenamiento> captor = org.mockito.ArgumentCaptor.forClass(HorarioEntrenamiento.class);
+        when(horarioEntrenamientoDao.crear(captor.capture())).thenAnswer(i -> {
+            HorarioEntrenamiento h = i.getArgument(0);
+            h.setId(HORARIO_ID);
+            return h;
+        });
+
+        service.crear(USUARIO_ID, request);
+
+        return captor.getValue();
+    }
+
+    @Test
+    void laZonaSeGuardaConElLugarElsOmsFutbol() {
+        assertThat(crearYDevolver(crearConZona(ELS_OMS_FUTBOL, "MITAD_1")).getZona()).isEqualTo("MITAD_1");
+    }
+
+    @Test
+    void laZonaConElLugarEscritoComoOpcionTambienSeGuarda() {
+        assertThat(crearYDevolver(crearConZona("polideportivo mutxamel els oms futbol", "CAMPO_ENTERO")).getZona())
+                .isEqualTo("CAMPO_ENTERO");
+    }
+
+    @Test
+    void conOtroLugarLaZonaSeGuardaNullAunqueLleguePuesta() {
+        assertThat(crearYDevolver(crearConZona("Hogar Provincial de Alicante", "MITAD_2")).getZona()).isNull();
+    }
+
+    @Test
+    void sinLugarLaZonaEsNull() {
+        assertThat(crearYDevolver(crearConZona(null, "MITAD_2")).getZona()).isNull();
+    }
+
+    @Test
+    void conFutbolSalaNoHayZona() {
+        assertThat(crearYDevolver(crearConZona("Polideportivo Mutxamel \"Els Oms\" Fútbol Sala", "MITAD_1")).getZona())
+                .isNull();
+    }
+
+    @Test
+    void unaZonaInvalidaEs400() {
+        when(equipoGestionDao.existeEquipo(EQUIPO_ID)).thenReturn(true);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.crear(USUARIO_ID, crearConZona(ELS_OMS_FUTBOL, "MITAD_3")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("zona");
+        verify(horarioEntrenamientoDao, never()).crear(any());
+    }
+
+    private HorarioEntrenamiento enElsOmsConZona(String zona) {
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        existente.setLugar(ELS_OMS_FUTBOL);
+        existente.setZona(zona);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        return existente;
+    }
+
+    @Test
+    void unPutSinZonaConservaLaQueTenia() {
+        HorarioEntrenamiento existente = enElsOmsConZona("MITAD_1");
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", ELS_OMS_FUTBOL));
+
+        assertThat(existente.getZona()).isEqualTo("MITAD_1");
+    }
+
+    @Test
+    void unPutConZonaNulaExplicitaLaBorra() {
+        HorarioEntrenamiento existente = enElsOmsConZona("MITAD_1");
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", ELS_OMS_FUTBOL);
+        request.setZona(null);
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        assertThat(existente.getZona()).isNull();
+    }
+
+    @Test
+    void unPutConOtraZonaLaCambia() {
+        HorarioEntrenamiento existente = enElsOmsConZona("MITAD_1");
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", ELS_OMS_FUTBOL);
+        request.setZona("CAMPO_ENTERO");
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        assertThat(existente.getZona()).isEqualTo("CAMPO_ENTERO");
+    }
+
+    @Test
+    void siElLugarDejaDeSerElsOmsFutbolLaZonaSeBorra() {
+        HorarioEntrenamiento existente = enElsOmsConZona("MITAD_2");
+
+        // Sin enviar zona: se conservaría, pero ya no hay zona con otro lugar
+        service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "Hogar Provincial de Alicante"));
+
+        assertThat(existente.getZona()).isNull();
+    }
+
+    @Test
+    void cambiarSoloLaZonaNoMarcaAvisoNiTocaLasSesiones() {
+        HorarioEntrenamiento existente = enElsOmsConZona("MITAD_1");
+        HorarioEntrenamientoActualizarRequest request = actualizacion("18:00", ELS_OMS_FUTBOL);
+        request.setZona("MITAD_2");
+
+        service.actualizar(USUARIO_ID, HORARIO_ID, request);
+
+        assertThat(existente.getZona()).isEqualTo("MITAD_2");
+        verify(avisoPendienteDao, never()).marcar(any(), any());
+        verify(sesionEntrenamientoService, never()).retirarFuturasPorHorario(anyLong(), any());
+        verify(sesionEntrenamientoService, never()).actualizarFuturasPorHorario(anyLong(), any(), any(), any(), any(), any(), any());
+        verify(sesionEntrenamientoService, never()).actualizarObservacionesFuturasPorHorario(anyLong(), any(), any());
+    }
+
+    @Test
+    void elCuadranteDelClubDevuelveLaZona() {
+        com.mikedev.mutxamelcf.model.TemporadaDTO temporada = new com.mikedev.mutxamelcf.model.TemporadaDTO();
+        temporada.setId(5L);
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        when(temporadaService.obtenerTemporadaActiva()).thenReturn(temporada);
+        when(horarioEntrenamientoDao.obtenerEquiposDeTemporada(5L)).thenReturn(List.of(
+                new com.mikedev.mutxamelcf.model.EquipoDeHorario(EQUIPO_ID, "Alevín A", "Alevín", "FUTBOL", "1", true)));
+        HorarioEntrenamiento h = horarioExistente(2, true);
+        h.setLugar(ELS_OMS_FUTBOL);
+        h.setZona("MITAD_2");
+        when(horarioEntrenamientoDao.obtenerPorTemporada(5L)).thenReturn(List.of(h));
+        when(horarioEntrenamientoDao.obtenerLugaresDeTemporada(5L)).thenReturn(List.of(ELS_OMS_FUTBOL));
+
+        var cuadrante = service.obtenerCuadranteClub(USUARIO_ID, null);
+
+        assertThat(cuadrante.horarios().get(0).zona()).isEqualTo("MITAD_2");
+    }
+
+    @Test
+    void laZonaDeUnHorarioSinZonaEsNullEnLaRespuesta() {
+        HorarioEntrenamientoResponse respuesta = null;
+        when(equipoGestionDao.esCoordinadorOAdmin(USUARIO_ID)).thenReturn(true);
+        HorarioEntrenamiento existente = horarioExistente(2, true);
+        when(horarioEntrenamientoDao.obtenerPorId(HORARIO_ID)).thenReturn(existente);
+
+        respuesta = service.actualizar(USUARIO_ID, HORARIO_ID, actualizacion("18:00", "Campo Municipal"));
+
+        assertThat(respuesta.getZona()).isNull();
+    }
+
     // ---------- solo la temporada activa ----------
 
     private void haciaOtraTemporada(HorarioEntrenamiento horario) {

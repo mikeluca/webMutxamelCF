@@ -20,7 +20,7 @@ import com.mikedev.mutxamelcf.model.HorarioBorrador;
 public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
 
     private static final String COLUMNAS = """
-            ID, TEMPORADA_ID, HORARIO_ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ACTIVO, BORRADO, EDITADO,
+            ID, TEMPORADA_ID, HORARIO_ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR, OBSERVACIONES, ZONA, ACTIVO, BORRADO, EDITADO,
             BASE_FECHA_ACTUALIZACION, USUARIO_PANEL, FECHA_ACTUALIZACION""";
 
     private static final RowMapper<HorarioBorrador> ROW_MAPPER = HorarioBorradorDaoImpl::mapRow;
@@ -59,8 +59,8 @@ public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
 
         String sql = """
                 INSERT INTO HORARIOS_BORRADOR (TEMPORADA_ID, HORARIO_ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR,
-                    OBSERVACIONES, ACTIVO, BORRADO, EDITADO, BASE_FECHA_ACTUALIZACION, USUARIO_PANEL, FECHA_ACTUALIZACION)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    OBSERVACIONES, ZONA, ACTIVO, BORRADO, EDITADO, BASE_FECHA_ACTUALIZACION, USUARIO_PANEL, FECHA_ACTUALIZACION)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -82,12 +82,13 @@ public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
             ps.setString(6, fila.getHoraFin());
             ps.setString(7, fila.getLugar());
             ps.setString(8, fila.getObservaciones());
-            ps.setInt(9, fila.isActivo() ? 1 : 0);
-            ps.setInt(10, fila.isBorrado() ? 1 : 0);
-            ps.setInt(11, fila.isEditado() ? 1 : 0);
-            ps.setTimestamp(12, fila.getBaseFechaActualizacion());
-            ps.setString(13, fila.getUsuarioPanel());
-            ps.setTimestamp(14, fila.getFechaActualizacion());
+            ps.setString(9, fila.getZona());
+            ps.setInt(10, fila.isActivo() ? 1 : 0);
+            ps.setInt(11, fila.isBorrado() ? 1 : 0);
+            ps.setInt(12, fila.isEditado() ? 1 : 0);
+            ps.setTimestamp(13, fila.getBaseFechaActualizacion());
+            ps.setString(14, fila.getUsuarioPanel());
+            ps.setTimestamp(15, fila.getFechaActualizacion());
 
             return ps;
         }, keyHolder);
@@ -107,10 +108,10 @@ public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
     public void actualizar(HorarioBorrador fila) {
         jdbcTemplate.update("""
                 UPDATE HORARIOS_BORRADOR
-                SET DIA_SEMANA = ?, HORA = ?, HORA_FIN = ?, LUGAR = ?, OBSERVACIONES = ?, ACTIVO = ?, BORRADO = ?, EDITADO = ?,
+                SET DIA_SEMANA = ?, HORA = ?, HORA_FIN = ?, LUGAR = ?, OBSERVACIONES = ?, ZONA = ?, ACTIVO = ?, BORRADO = ?, EDITADO = ?,
                     BASE_FECHA_ACTUALIZACION = ?, USUARIO_PANEL = ?, FECHA_ACTUALIZACION = ?
                 WHERE ID = ?
-                """, fila.getDiaSemana(), fila.getHora(), fila.getHoraFin(), fila.getLugar(), fila.getObservaciones(),
+                """, fila.getDiaSemana(), fila.getHora(), fila.getHoraFin(), fila.getLugar(), fila.getObservaciones(), fila.getZona(),
                 fila.isActivo() ? 1 : 0,
                 fila.isBorrado() ? 1 : 0, fila.isEditado() ? 1 : 0, fila.getBaseFechaActualizacion(),
                 fila.getUsuarioPanel(), fila.getFechaActualizacion(), fila.getId());
@@ -143,8 +144,8 @@ public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
     public int copiarPublicados(Long temporadaId, String usuarioPanel, Timestamp ahora) {
         return jdbcTemplate.update("""
                 INSERT INTO HORARIOS_BORRADOR (TEMPORADA_ID, HORARIO_ID, EQUIPO_ID, DIA_SEMANA, HORA, HORA_FIN, LUGAR,
-                    OBSERVACIONES, ACTIVO, BORRADO, EDITADO, BASE_FECHA_ACTUALIZACION, USUARIO_PANEL, FECHA_ACTUALIZACION)
-                SELECT H.TEMPORADA_ID, H.ID, H.EQUIPO_ID, H.DIA_SEMANA, H.HORA, H.HORA_FIN, H.LUGAR, H.OBSERVACIONES, H.ACTIVO, 0, 0,
+                    OBSERVACIONES, ZONA, ACTIVO, BORRADO, EDITADO, BASE_FECHA_ACTUALIZACION, USUARIO_PANEL, FECHA_ACTUALIZACION)
+                SELECT H.TEMPORADA_ID, H.ID, H.EQUIPO_ID, H.DIA_SEMANA, H.HORA, H.HORA_FIN, H.LUGAR, H.OBSERVACIONES, H.ZONA, H.ACTIVO, 0, 0,
                        H.FECHA_ACTUALIZACION, ?, ?
                 FROM HORARIOS_ENTRENAMIENTO H
                 WHERE H.TEMPORADA_ID = ?
@@ -167,6 +168,7 @@ public class HorarioBorradorDaoImpl implements HorarioBorradorDao {
         fila.setHoraFin(rs.getString("HORA_FIN"));
         fila.setLugar(rs.getString("LUGAR"));
         fila.setObservaciones(rs.getString("OBSERVACIONES"));
+        fila.setZona(rs.getString("ZONA"));
         fila.setActivo(rs.getInt("ACTIVO") == 1);
         fila.setBorrado(rs.getInt("BORRADO") == 1);
         fila.setEditado(rs.getInt("EDITADO") == 1);

@@ -2,11 +2,17 @@ package com.mikedev.mutxamelcf.model;
 
 /** Los datos de un horario que se comparan entre el borrador y lo publicado. */
 public record DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo,
-        String observaciones) {
+        String observaciones, String zona) {
 
-    /** Sin observaciones (las que se comparan aparte). */
+    /** Sin observaciones ni zona. */
     public DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
-        this(diaSemana, hora, horaFin, lugar, activo, null);
+        this(diaSemana, hora, horaFin, lugar, activo, null, null);
+    }
+
+    /** Sin zona. */
+    public DatosHorario(Integer diaSemana, String hora, String horaFin, String lugar, boolean activo,
+            String observaciones) {
+        this(diaSemana, hora, horaFin, lugar, activo, observaciones, null);
     }
 
     private static final String[] DIAS = { "", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
@@ -25,6 +31,14 @@ public record DatosHorario(Integer diaSemana, String hora, String horaFin, Strin
 
         if (lugar != null && !lugar.isBlank()) {
             texto.append(" · ").append(lugar);
+        }
+
+        if (zona != null && !zona.isBlank()) {
+            try {
+                texto.append(" · ").append(com.mikedev.mutxamelcf.serviceimpl.ZonaCampo.valueOf(zona).getNombre());
+            } catch (IllegalArgumentException e) {
+                texto.append(" · ").append(zona);
+            }
         }
 
         if (!activo) {

@@ -103,8 +103,11 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         horario.setDiaSemana(request.getDiaSemana());
         horario.setHora(hora);
         horario.setHoraFin(HorasEntrenamiento.validarFinSemanal(hora, limpiar(request.getHoraFin())));
-        horario.setLugar(LugaresEntrenamiento.normalizar(request.getLugar()));
+        String lugarNuevo = LugaresEntrenamiento.normalizar(request.getLugar());
+
+        horario.setLugar(lugarNuevo);
         horario.setObservaciones(ObservacionesEntrenamiento.limpiar(request.getObservaciones()));
+        horario.setZona(ZonaCampo.normalizar(request.getZona(), lugarNuevo));
         horario.setActivo(true);
         horario.setUsuarioActualizoId(usuarioAppId);
         horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now(clock)));
@@ -154,6 +157,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         String horaFinAntes = horario.getHoraFin();
         String lugarAntes = horario.getLugar();
         String observacionesAntes = horario.getObservaciones();
+        String zonaAntes = horario.getZona();
         boolean activoAntes = horario.isActivo();
 
         String horaNueva = request.getHora().trim();
@@ -175,6 +179,9 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         String observacionesNuevas = request.isObservacionesIndicadas()
                 ? ObservacionesEntrenamiento.limpiar(request.getObservaciones())
                 : observacionesAntes;
+
+        // La zona: si no viene se conserva; con null explícito se borra; y sin el lugar Els Oms Fútbol no hay zona
+        String zonaNueva = ZonaCampo.normalizar(request.isZonaIndicada() ? request.getZona() : zonaAntes, lugarNuevo);
         boolean seguiraActivo = Boolean.TRUE.equals(request.getActivo());
 
         boolean diaCambia = request.getDiaSemana() != diaAntes;
@@ -190,6 +197,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         horario.setHoraFin(horaFinNueva);
         horario.setLugar(lugarNuevo);
         horario.setObservaciones(observacionesNuevas);
+        horario.setZona(zonaNueva);
         horario.setActivo(seguiraActivo);
         horario.setUsuarioActualizoId(usuarioAppId);
         horario.setFechaActualizacion(Timestamp.valueOf(LocalDateTime.now(clock)));
@@ -373,7 +381,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
 
             filas.add(new HorarioClubResponse(h.getId(), h.getEquipoId(), equipo == null ? null : equipo.nombre(),
                     equipo == null ? null : equipo.categoria(), posicion.getOrDefault(h.getEquipoId(), Integer.MAX_VALUE),
-                    h.getDiaSemana(), h.getHora(), h.getHoraFin(), h.getLugar(), h.getObservaciones(), h.isActivo()));
+                    h.getDiaSemana(), h.getHora(), h.getHoraFin(), h.getLugar(), h.getObservaciones(), h.getZona(), h.isActivo()));
         }
 
         filas.sort(Comparator.comparingInt(HorarioClubResponse::ordenEquipo)
@@ -446,6 +454,7 @@ public class HorarioEntrenamientoServiceImpl implements HorarioEntrenamientoServ
         response.setHoraFin(horario.getHoraFin());
         response.setLugar(horario.getLugar());
         response.setObservaciones(horario.getObservaciones());
+        response.setZona(horario.getZona());
         response.setActivo(horario.isActivo());
 
         return response;

@@ -123,3 +123,19 @@ El modal ya no usa `<input type="time">` (el navegador mostraba AM/PM según el 
 **Lugar**: desplegable «Sin lugar» + las tres opciones + «Otro…» (campo de texto con los lugares antiguos ya usados como sugerencias; un lugar que
 no es predefinido se abre como «Otro…» con su texto). **Observaciones**: `textarea` de 3 filas con contador de 500. En el cuadrante, el bloque lleva 📝
 (con el texto en el `title`) y la tabla para imprimir tiene la columna «Observaciones».
+
+## Zona del campo y vista por día
+
+`sql/2026-12-23_horarios_zona.sql`: `ZONA` en `HORARIOS_ENTRENAMIENTO` y `HORARIOS_BORRADOR` (con CHECK de los tres valores).
+**Modal**: el desplegable «Zona» (Sin zona, Campo entero, Mitad 1, Mitad 2) solo se ve con el lugar `Polideportivo Mutxamel "Els Oms" Fútbol`; con otro se oculta,
+se vacía y no se envía (el servidor también la borra). Pulsar una celda vacía del cuadrante rellena el lugar y la zona de la sub-columna.
+**Vista Semana**: dentro de cada día hay sub-columnas fijas, solo las que tienen horarios ese día, en este orden: Els Oms Fútbol Mitad 1 (`M1`), Mitad 2 (`M2`),
+«Els Oms · sin zona» (`Els Oms`, solo si hay horarios del campo sin zona), Fútbol Sala (`F. Sala`), Hogar Provincial (`Hogar`) y `Otros` (otro lugar o sin lugar).
+Un horario de «Campo entero» es un único bloque ancho sobre las dos mitades. Cabecera de dos niveles (día y sub-columna, con el nombre completo en el `title`),
+líneas verticales más marcadas entre días que entre sub-columnas. Los horarios que se solapan en una sub-columna van uno al lado del otro y cada equipo mantiene
+su carril todo el día (por el orden del club).
+**Vista Día**: botones «Semana | Día», selector L M X J V S D (por defecto hoy si tiene horarios), mismas sub-columnas a todo el ancho con filas más altas
+(20 px por cada 15 min) y todo el texto del bloque (equipo, franja, duración, lugar, zona, 📝). La vista y el día van en la URL: `?vista=dia&dia=1`.
+**Ambas vistas**: la duración sale en cada bloque («1 h», «1 h 30», «sin hora de fin»); las líneas horizontales son fuertes cada hora, medias cada 30 min y suaves
+cada 15; las horas van a la izquierda («17:00») y las medias más pequeñas («:30»); los bloques de menos de 1 h 30 llevan un rayado suave sin perder el color de la
+categoría. La tabla para imprimir tiene la columna «Zona».

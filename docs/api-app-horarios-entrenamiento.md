@@ -85,3 +85,15 @@ El aviso se borra con `DELETE ... WHERE FECHA_ULTIMO_CAMBIO <= limite`: un cambi
 - **Privacidad**: solo las ve quien gestiona el equipo (`puedeGestionarEquipo`: cuerpo técnico, coordinación, ADMIN_APP). Para jugadores y familias
   (calendario del jugador, sesiones, horarios, cuadrante) la API devuelve `null`; nunca salen en Inicio, Pendientes, avisos, emails ni en la web pública.
   Un entrenador de otro equipo que es familia no las ve en el equipo de su hijo.
+
+## Zona del campo (`zona`)
+
+`HORARIOS_ENTRENAMIENTO.ZONA` y `HORARIOS_BORRADOR.ZONA` (SQL `2026-12-23_horarios_zona.sql`): `CAMPO_ENTERO`, `MITAD_1` o `MITAD_2`.
+- Solo existe con el lugar `Polideportivo Mutxamel "Els Oms" Fútbol` (`LugaresEntrenamiento.tieneZonas`). Con cualquier otro lugar (o sin lugar) se guarda
+  `NULL` aunque llegue una zona. Es opcional, no controla coincidencias entre equipos y **las sesiones no tienen zona** (solo el horario semanal, para pintar).
+- Valor que no es uno de los tres → 400. En los PUT, campo ausente = se conserva; `null` explícito = se borra; si el lugar deja de ser Els Oms Fútbol, se borra.
+- `zona` va en la respuesta del horario (crear/actualizar/listar), en `GET /club` (cuadrante) y en el borrador.
+- `GET /api/app/lugares-entrenamiento` devuelve además `"conZonas": [<lugares con zonas>]` y
+  `"zonas": [{"codigo":"CAMPO_ENTERO","nombre":"Campo entero"},{"codigo":"MITAD_1","nombre":"Mitad 1"},{"codigo":"MITAD_2","nombre":"Mitad 2"}]`.
+- Cambiar solo la zona **no** marca aviso de cambio de horario ni toca las sesiones. El cierre de temporada la copia con el horario. En el borrador es un campo
+  más de la comparación (un cambio solo de zona es «Modificado») y se carga igual.

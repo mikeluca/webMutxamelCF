@@ -21,12 +21,19 @@ public interface HorarioBorradorService {
      */
     void guardar(String usuarioPanel, Long temporadaId, Long borradorId, Long horarioId, Long equipoId, Integer diaSemana,
             String hora, String horaFin, String lugar,
-            String observaciones, boolean activo);
+            String observaciones, String zona, boolean activo);
 
-    /** Sin observaciones. */
+    /** Sin zona. */
+    default void guardar(String usuarioPanel, Long temporadaId, Long borradorId, Long horarioId, Long equipoId,
+            Integer diaSemana, String hora, String horaFin, String lugar, String observaciones, boolean activo) {
+        guardar(usuarioPanel, temporadaId, borradorId, horarioId, equipoId, diaSemana, hora, horaFin, lugar,
+                observaciones, null, activo);
+    }
+
+    /** Sin observaciones ni zona. */
     default void guardar(String usuarioPanel, Long temporadaId, Long borradorId, Long horarioId, Long equipoId,
             Integer diaSemana, String hora, String horaFin, String lugar, boolean activo) {
-        guardar(usuarioPanel, temporadaId, borradorId, horarioId, equipoId, diaSemana, hora, horaFin, lugar, null,
+        guardar(usuarioPanel, temporadaId, borradorId, horarioId, equipoId, diaSemana, hora, horaFin, lugar, null, null,
                 activo);
     }
 

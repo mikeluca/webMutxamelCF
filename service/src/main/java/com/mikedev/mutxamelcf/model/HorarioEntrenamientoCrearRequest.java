@@ -21,6 +21,7 @@ public class HorarioEntrenamientoCrearRequest {
 
     private String lugar;
     private String observaciones;
+    private String zona;
 
     public HorarioEntrenamientoCrearRequest() {
     }
@@ -73,5 +74,13 @@ public class HorarioEntrenamientoCrearRequest {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public String getZona() {
+        return zona;
+    }
+
+    public void setZona(String zona) {
+        this.zona = zona;
     }
 }

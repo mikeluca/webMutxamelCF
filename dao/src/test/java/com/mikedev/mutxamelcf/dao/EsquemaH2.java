@@ -74,6 +74,7 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/usuarios_panel.sql");
         ejecutar(jdbc, "/h2/horarios_hora_fin.sql");
         ejecutar(jdbc, "/h2/entrenamientos_observaciones.sql");
+        ejecutar(jdbc, "/h2/horarios_zona.sql");
         ejecutar(jdbc, "/h2/horarios_borrador.sql");
     }
 

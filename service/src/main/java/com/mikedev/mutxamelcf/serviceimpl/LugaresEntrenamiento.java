@@ -15,6 +15,9 @@ public final class LugaresEntrenamiento {
             "Polideportivo Mutxamel \"Els Oms\" Fútbol Sala",
             "Hogar Provincial de Alicante");
 
+    /** Los lugares con zonas del campo (hoy solo el campo de fútbol de Els Oms), como los manda la API. */
+    public static final List<String> CON_ZONAS = List.of(PREDEFINIDOS.get(0));
+
     /** Lo que cabe en la columna LUGAR. */
     public static final int MAXIMO = 150;
 
@@ -51,6 +54,11 @@ public final class LugaresEntrenamiento {
         }
 
         return limpio;
+    }
+
+    /** True si el lugar (ya normalizado o no) es uno de los que tienen zonas del campo. */
+    public static boolean tieneZonas(String lugar) {
+        return lugar != null && CON_ZONAS.contains(normalizar(lugar));
     }
 
     /** Minúsculas, sin tildes, comillas ni espacios: para comparar. */

@@ -11,6 +11,7 @@ public class HorarioEntrenamiento {
     private String horaFin;
     private String lugar;
     private String observaciones;
+    private String zona;
     private boolean activo;
     private Long usuarioActualizoId;
     private Timestamp fechaActualizacion;
@@ -107,6 +108,14 @@ public class HorarioEntrenamiento {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public String getZona() {
+        return zona;
+    }
+
+    public void setZona(String zona) {
+        this.zona = zona;
     }
 
 }

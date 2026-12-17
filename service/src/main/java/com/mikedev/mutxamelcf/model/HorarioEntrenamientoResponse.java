@@ -10,6 +10,7 @@ public class HorarioEntrenamientoResponse {
     private String horaFin;
     private String lugar;
     private String observaciones;
+    private String zona;
     private boolean activo;
 
     public HorarioEntrenamientoResponse() {
@@ -79,6 +80,15 @@ public class HorarioEntrenamientoResponse {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    /** CAMPO_ENTERO, MITAD_1 o MITAD_2; solo con el lugar Els Oms Fútbol, si no null. */
+    public String getZona() {
+        return zona;
+    }
+
+    public void setZona(String zona) {
+        this.zona = zona;
     }
 
     public boolean isActivo() {

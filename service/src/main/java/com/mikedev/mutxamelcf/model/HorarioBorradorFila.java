@@ -7,15 +7,23 @@ package com.mikedev.mutxamelcf.model;
  */
 public record HorarioBorradorFila(Long borradorId, Long horarioId, Long equipoId, String equipoNombre, String categoria,
         int ordenEquipo, int diaSemana, String hora, String horaFin, String lugar, String observaciones,
-        boolean activo, String estado,
+        String zona, boolean activo, String estado,
         boolean cambiadoEnApp, DatosHorario antes) {
 
-    /** Sin observaciones. */
+    /** Sin observaciones ni zona. */
     public HorarioBorradorFila(Long borradorId, Long horarioId, Long equipoId, String equipoNombre, String categoria,
             int ordenEquipo, int diaSemana, String hora, String horaFin, String lugar, boolean activo, String estado,
             boolean cambiadoEnApp, DatosHorario antes) {
         this(borradorId, horarioId, equipoId, equipoNombre, categoria, ordenEquipo, diaSemana, hora, horaFin, lugar,
-                null, activo, estado, cambiadoEnApp, antes);
+                null, null, activo, estado, cambiadoEnApp, antes);
+    }
+
+    /** Sin zona. */
+    public HorarioBorradorFila(Long borradorId, Long horarioId, Long equipoId, String equipoNombre, String categoria,
+            int ordenEquipo, int diaSemana, String hora, String horaFin, String lugar, String observaciones,
+            boolean activo, String estado, boolean cambiadoEnApp, DatosHorario antes) {
+        this(borradorId, horarioId, equipoId, equipoNombre, categoria, ordenEquipo, diaSemana, hora, horaFin, lugar,
+                observaciones, null, activo, estado, cambiadoEnApp, antes);
     }
 
     public static final String SIN_CAMBIOS = "SIN_CAMBIOS";

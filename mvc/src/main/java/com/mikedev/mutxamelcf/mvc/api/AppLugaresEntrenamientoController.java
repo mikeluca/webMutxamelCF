@@ -10,13 +10,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mikedev.mutxamelcf.serviceimpl.LugaresEntrenamiento;
+import com.mikedev.mutxamelcf.serviceimpl.ZonaCampo;
 
 /** Los lugares predefinidos de entrenamiento, para el desplegable de la app (así una opción nueva no obliga a sacar versión). */
 @RestController
 @RequestMapping("/api/app/lugares-entrenamiento")
 public class AppLugaresEntrenamientoController {
 
-    /** GET /api/app/lugares-entrenamiento → {"predefinidos": [...]} (con sesión). */
+    /** GET /api/app/lugares-entrenamiento → {"predefinidos": [...], "conZonas": [...], "zonas": [{"codigo", "nombre"}]} (con sesión). */
     @GetMapping
     public ResponseEntity<?> obtener(Authentication authentication) {
 
@@ -24,6 +25,9 @@ public class AppLugaresEntrenamientoController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Usuario no autenticado");
         }
 
-        return ResponseEntity.ok(Map.of("predefinidos", LugaresEntrenamiento.PREDEFINIDOS));
+        return ResponseEntity.ok(Map.of(
+                "predefinidos", LugaresEntrenamiento.PREDEFINIDOS,
+                "conZonas", LugaresEntrenamiento.CON_ZONAS,
+                "zonas", ZonaCampo.comoLista()));
     }
 }

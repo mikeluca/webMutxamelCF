@@ -10,11 +10,21 @@
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous">
 	<style>
 		.cuadrante-scroll { overflow-x: auto; }
-		.cuadrante { display: grid; position: relative; min-width: 760px; border: 1px solid #dee2e6; background: #fff; }
-		.cuadrante .cabecera-dia { text-align: center; font-weight: 600; padding: .35rem; background: #f1f3f5; border-bottom: 1px solid #dee2e6; border-left: 1px solid #dee2e6; }
+		.cuadrante { display: grid; position: relative; border: 1px solid #dee2e6; background: #fff; }
+		.cuadrante .cabecera-dia { text-align: center; font-weight: 600; padding: .35rem; background: #f1f3f5; border-bottom: 1px solid #dee2e6; border-left: 2px solid #6c757d; }
+		.cuadrante .cabecera-zona { text-align: center; font-size: .7rem; font-weight: 600; color: #495057; padding: .15rem 0; background: #f8f9fa; border-bottom: 1px solid #dee2e6; border-left: 1px solid #e9ecef; overflow: hidden; white-space: nowrap; }
+		.cuadrante .cabecera-zona.ini-dia, .cuadrante .celda.ini-dia { border-left: 2px solid #6c757d; }
 		.cuadrante .etiqueta-hora { font-size: .72rem; color: #6c757d; text-align: right; padding-right: .3rem; border-top: 1px solid #f1f3f5; }
-		.cuadrante .celda { border-top: 1px solid #f1f3f5; border-left: 1px solid #dee2e6; cursor: pointer; }
+		.cuadrante .etiqueta-hora.h0 { border-top: 1px solid #adb5bd; color: #343a40; }
+		.cuadrante .etiqueta-hora.h30 { border-top: 1px solid #ced4da; font-size: .62rem; }
+		.cuadrante .celda { border-top: 1px solid #f1f3f5; border-left: 1px solid #e9ecef; cursor: pointer; }
+		.cuadrante .celda.h0 { border-top: 1px solid #adb5bd; }
+		.cuadrante .celda.h30 { border-top: 1px solid #ced4da; }
 		.cuadrante .celda:hover { background: #f8f9fa; }
+		.cuadrante.vista-dia .bloque { font-size: .85rem; padding: 4px 8px; }
+		.bloque .duracion { font-weight: 600; opacity: .95; }
+		.bloque.corto { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .18) 0 4px, transparent 4px 8px); }
+		.selector-dia .btn { min-width: 2.4rem; }
 		.bloque { margin: 1px; padding: 2px 5px; border-radius: 4px; color: #fff; font-size: .75rem; line-height: 1.15; overflow: hidden; cursor: pointer; border: 0; text-align: left; z-index: 2; }
 		.bloque.sin-fin { border-bottom: 2px dashed rgba(255, 255, 255, .85); }
 		.bloque.inactivo { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .45) 0 6px, transparent 6px 12px); filter: grayscale(1); opacity: .7; }
@@ -114,6 +124,14 @@
 
 		<div id="leyenda" class="mb-2 no-print"></div>
 
+		<div class="d-flex align-items-center gap-3 flex-wrap mb-2 no-print" id="barraVista">
+			<div class="btn-group btn-group-sm" role="group" aria-label="Vista">
+				<button type="button" class="btn btn-outline-primary" id="btnVistaSemana">Semana</button>
+				<button type="button" class="btn btn-outline-primary" id="btnVistaDia">Día</button>
+			</div>
+			<div class="btn-group btn-group-sm selector-dia" role="group" aria-label="Día" id="selectorDia" hidden></div>
+		</div>
+
 		<div class="cuadrante-scroll"><div id="cuadrante" class="cuadrante"></div></div>
 
 		<section class="mt-4 no-print">
@@ -126,7 +144,7 @@
 			<h2 class="h5">Vista en tabla (para imprimir)</h2>
 			<button type="button" class="btn btn-outline-secondary btn-sm mb-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
 			<table class="table table-sm table-striped w-100" id="tablaHorarios">
-				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Observaciones</th><th>Activo</th><th>Estado</th></tr></thead>
+				<thead><tr><th>Equipo</th><th>Día</th><th>Hora</th><th>Lugar</th><th>Zona</th><th>Observaciones</th><th>Activo</th><th>Estado</th></tr></thead>
 				<tbody></tbody>
 			</table>
 		</section>
@@ -182,6 +200,15 @@
 						<input type="hidden" id="campoLugar" name="lugar">
 						<datalist id="listaLugares"></datalist>
 					</div>
+					<div class="col-12" id="grupoZona" hidden>
+						<label class="form-label" for="campoZona">Zona</label>
+						<select class="form-select" id="campoZona" name="zona">
+							<option value="">Sin zona</option>
+							<option value="CAMPO_ENTERO">Campo entero</option>
+							<option value="MITAD_1">Mitad 1</option>
+							<option value="MITAD_2">Mitad 2</option>
+						</select>
+					</div>
 					<div class="col-12">
 						<label class="form-label" for="campoObservaciones">Observaciones</label>
 						<textarea class="form-control" id="campoObservaciones" name="observaciones" rows="3" maxlength="500"></textarea>
@@ -227,6 +254,7 @@
 		const INICIO_MINIMO = 15 * 60, FIN_MAXIMO = 23 * 60;
 		const MENSAJE_FRANJA = 'Los entrenamientos del horario semanal son entre las 15:00 y las 23:00.';
 		const fueraDeFranja = h => aMin(h.hora) < INICIO_MINIMO || aMin(h.hora) >= FIN_MAXIMO || (!!h.horaFin && aMin(h.horaFin) > FIN_MAXIMO);
+		const ZONAS = { CAMPO_ENTERO: 'Campo entero', MITAD_1: 'Mitad 1', MITAD_2: 'Mitad 2' };
 		const ETIQUETAS_ESTADO = { SIN_CAMBIOS: 'Sin cambios', NUEVO: 'Nuevo', MODIFICADO: 'Modificado', BORRADO: 'Se quitará' };
 
 		const aMin = h => { const p = (h || '').split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1] || '0', 10); };
@@ -280,6 +308,16 @@
 			mostrarOtro();
 			if (l && !LUGARES.includes(l)) el('campoLugarOtro').value = l;
 		}
+		// La zona solo existe con el lugar Els Oms Fútbol: con otro se oculta y se vacía
+		function ponerZona(z) { el('campoZona').value = z || ''; actualizarZona(); }
+		function actualizarZona() {
+			const con = lugarElegido() === LUGARES[0] && !el('campoLugarSel').disabled;
+			el('grupoZona').hidden = !con;
+			el('campoZona').disabled = !con;
+			if (!con) el('campoZona').value = '';
+		}
+		el('campoLugarSel').addEventListener('change', actualizarZona);
+		el('campoLugarOtro').addEventListener('input', actualizarZona);
 		function lugarElegido() {
 			const v = el('campoLugarSel').value;
 			return v === OTRO ? el('campoLugarOtro').value.trim() : v;
@@ -317,7 +355,7 @@
 		// "Martes 18:00–19:30 · Els Oms" (lo que hay en la app, para el title de los modificados)
 		function textoDatos(d) {
 			if (!d) return '';
-			return DIAS[d.diaSemana] + ' ' + d.hora + (d.horaFin ? '–' + d.horaFin : '') + (d.lugar ? ' · ' + d.lugar : '') + (d.activo ? '' : ' · inactivo');
+			return DIAS[d.diaSemana] + ' ' + d.hora + (d.horaFin ? '–' + d.horaFin : '') + (d.lugar ? ' · ' + d.lugar : '') + (ZONAS[d.zona] ? ' · ' + ZONAS[d.zona] : '') + (d.activo ? '' : ' · inactivo');
 		}
 
 		function visibles() {
@@ -327,15 +365,73 @@
 				&& (!selEq.value || String(h.equipoId) === selEq.value));
 		}
 
+		// ---- Sub-columnas de cada día: Els Oms Fútbol (Mitad 1, Mitad 2, sin zona), Fútbol Sala, Hogar Provincial y Otros ----
+		const SUBCOLUMNAS = [
+			{ clave: 'M1', corto: 'M1', largo: 'Els Oms Fútbol · Mitad 1' },
+			{ clave: 'M2', corto: 'M2', largo: 'Els Oms Fútbol · Mitad 2' },
+			{ clave: 'SZ', corto: 'Els Oms', largo: 'Els Oms · sin zona' },
+			{ clave: 'FS', corto: 'F. Sala', largo: 'Els Oms Fútbol Sala' },
+			{ clave: 'HO', corto: 'Hogar', largo: 'Hogar Provincial de Alicante' },
+			{ clave: 'OT', corto: 'Otros', largo: 'Otro lugar o sin lugar' }
+		];
+		// En qué sub-columna va un horario (CE = campo entero: un bloque ancho sobre Mitad 1 y Mitad 2)
+		function claveDe(h) {
+			if (h.lugar === LUGARES[0]) return h.zona === 'MITAD_1' ? 'M1' : h.zona === 'MITAD_2' ? 'M2' : h.zona === 'CAMPO_ENTERO' ? 'CE' : 'SZ';
+			if (h.lugar === LUGARES[1]) return 'FS';
+			if (h.lugar === LUGARES[2]) return 'HO';
+			return 'OT';
+		}
+
+		// "1 h", "1 h 30", "45 min", "sin hora de fin"
+		function duracionTexto(h) {
+			if (!h.horaFin) return 'sin hora de fin';
+			const m = aMin(h.horaFin) - aMin(h.hora);
+			if (m <= 0) return '';
+			const hh = Math.floor(m / 60), mm = m % 60;
+			return hh === 0 ? mm + ' min' : mm === 0 ? hh + ' h' : hh + ' h ' + mm;
+		}
+
+		// La vista (Semana o Día) y el día de la vista Día vienen de la URL
+		let vista = params.get('vista') === 'dia' ? 'dia' : 'semana';
+		let diaVista = parseInt(params.get('dia'), 10) || 0;
+
+		function elegirDiaPorDefecto(todas) {
+			if (diaVista >= 1 && diaVista <= 7) return diaVista;
+			const hoy = new Date().getDay() || 7; // domingo = 7
+			if (todas.some(h => h.diaSemana === hoy)) return hoy;
+			const con = [1, 2, 3, 4, 5, 6, 7].find(d => todas.some(h => h.diaSemana === d));
+			return con || 1;
+		}
+
+		const LETRAS_DIA = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
 		function pintar() {
 			const hs = visibles();
 			const lectura = soloLectura();
-			FiltrosPanel.guardarEnUrl({ categoria: selCat.value, equipo: selEq.value, inactivos: chkInact.checked ? '1' : '0' });
+			const todas = filasActuales();
+			if (vista === 'dia') diaVista = elegirDiaPorDefecto(todas);
+			FiltrosPanel.guardarEnUrl({ categoria: selCat.value, equipo: selEq.value, inactivos: chkInact.checked ? '1' : '0',
+				vista: vista === 'dia' ? 'dia' : '', dia: vista === 'dia' ? String(diaVista) : '' });
 			if (el('btnNuevo')) el('btnNuevo').disabled = lectura;
 
-			const todas = filasActuales();
+			el('btnVistaSemana').classList.toggle('active', vista === 'semana');
+			el('btnVistaDia').classList.toggle('active', vista === 'dia');
+			const sel = el('selectorDia');
+			sel.hidden = vista !== 'dia';
+			sel.innerHTML = '';
+			[1, 2, 3, 4, 5, 6, 7].forEach(d => {
+				const b = document.createElement('button');
+				b.type = 'button'; b.id = 'diaSel' + d; b.title = DIAS[d]; b.textContent = LETRAS_DIA[d];
+				b.className = 'btn btn-outline-secondary' + (d === diaVista ? ' active' : '');
+				b.addEventListener('click', () => { diaVista = d; pintar(); });
+				sel.appendChild(b);
+			});
+
+			const esDia = vista === 'dia';
 			const conFinde = todas.some(h => h.diaSemana >= 6);
-			const dias = conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || todas.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
+			const dias = esDia ? [diaVista]
+				: conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || todas.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
+			const alto = esDia ? 20 : 18; // px por cada 15 minutos
 
 			// De 15:00 a 23:00; si hay un horario antiguo fuera de la franja, el cuadrante se amplía para que se vea
 			let ini = INICIO_MINIMO, fin = FIN_MAXIMO;
@@ -345,72 +441,114 @@
 			});
 			const filas = (fin - ini) / PASO;
 
+			// Las sub-columnas de cada día: solo las que tienen horarios ese día (Els Oms Fútbol siempre con sus dos mitades)
+			let siguiente = 2;
+			const infoDia = dias.map(d => {
+				const delDia = hs.filter(h => h.diaSemana === d);
+				const claves = new Set(delDia.map(claveDe));
+				if (claves.has('CE')) { claves.add('M1'); claves.add('M2'); }
+				if (claves.has('M1') || claves.has('M2')) { claves.add('M1'); claves.add('M2'); }
+				let cols = SUBCOLUMNAS.filter(c => claves.has(c.clave));
+				if (!cols.length) cols = [{ clave: 'VACIO', corto: '', largo: '' }];
+				const info = { d, delDia, cols, inicio: siguiente };
+				siguiente += cols.length;
+				return info;
+			});
+
 			const g = el('cuadrante');
 			g.innerHTML = '';
-			g.style.gridTemplateColumns = '56px repeat(' + dias.length + ', minmax(110px, 1fr))';
-			g.style.gridTemplateRows = '34px repeat(' + filas + ', 18px)';
+			g.classList.toggle('vista-dia', esDia);
+			g.style.gridTemplateColumns = '56px ' + infoDia.map(x => 'repeat(' + x.cols.length + ', minmax(' + (esDia ? 150 : 64) + 'px, 1fr))').join(' ');
+			g.style.gridTemplateRows = '30px 22px repeat(' + filas + ', ' + alto + 'px)';
+			g.style.minWidth = esDia ? '' : '760px';
 
-			const corner = document.createElement('div'); corner.className = 'cabecera-dia'; g.appendChild(corner);
-			dias.forEach((d, i) => { const c = document.createElement('div'); c.className = 'cabecera-dia'; c.textContent = DIAS[d]; c.style.gridColumn = i + 2; c.style.gridRow = 1; g.appendChild(c); });
+			const corner = document.createElement('div'); corner.className = 'cabecera-dia'; corner.style.gridRow = '1 / span 2'; corner.style.gridColumn = 1; corner.style.borderLeft = '0'; g.appendChild(corner);
+			infoDia.forEach(x => {
+				const c = document.createElement('div'); c.className = 'cabecera-dia'; c.textContent = DIAS[x.d];
+				c.style.gridColumn = x.inicio + ' / span ' + x.cols.length; c.style.gridRow = 1; g.appendChild(c);
+				x.cols.forEach((col, k) => {
+					const z = document.createElement('div'); z.className = 'cabecera-zona' + (k === 0 ? ' ini-dia' : '');
+					z.textContent = col.corto; z.title = col.largo; z.dataset.clave = col.clave;
+					z.style.gridColumn = x.inicio + k; z.style.gridRow = 2; g.appendChild(z);
+				});
+			});
+
+			// Prerrelleno de "Nuevo horario" al pulsar una celda de una sub-columna
+			const preDe = clave => clave === 'M1' ? { lugar: LUGARES[0], zona: 'MITAD_1' } : clave === 'M2' ? { lugar: LUGARES[0], zona: 'MITAD_2' }
+				: clave === 'SZ' ? { lugar: LUGARES[0] } : clave === 'FS' ? { lugar: LUGARES[1] } : clave === 'HO' ? { lugar: LUGARES[2] } : {};
 
 			for (let r = 0; r < filas; r++) {
 				const m = ini + r * PASO;
-				const et = document.createElement('div'); et.className = 'etiqueta-hora'; et.style.gridColumn = 1; et.style.gridRow = r + 2;
-				if (m % 60 === 0) et.textContent = aHora(m);
+				const tipo = m % 60 === 0 ? ' h0' : m % 30 === 0 ? ' h30' : '';
+				const et = document.createElement('div'); et.className = 'etiqueta-hora' + tipo; et.style.gridColumn = 1; et.style.gridRow = r + 3;
+				if (m % 60 === 0) et.textContent = aHora(m); else if (m % 30 === 0) et.textContent = ':30';
 				g.appendChild(et);
-				dias.forEach((d, i) => {
-					const c = document.createElement('div'); c.className = 'celda'; c.style.gridColumn = i + 2; c.style.gridRow = r + 2;
-					c.title = lectura ? '' : 'Nuevo horario: ' + DIAS[d] + ' ' + aHora(m);
-					if (!lectura) c.addEventListener('click', () => abrirNuevo({ diaSemana: d, hora: aHora(m) }));
+				infoDia.forEach(x => x.cols.forEach((col, k) => {
+					const c = document.createElement('div'); c.className = 'celda' + tipo + (k === 0 ? ' ini-dia' : '');
+					c.style.gridColumn = x.inicio + k; c.style.gridRow = r + 3;
+					c.title = lectura ? '' : 'Nuevo horario: ' + DIAS[x.d] + ' ' + aHora(m);
+					if (!lectura) c.addEventListener('click', () => abrirNuevo(Object.assign({ diaSemana: x.d, hora: aHora(m) }, preDe(col.clave))));
 					g.appendChild(c);
-				});
+				}));
 			}
 
-			// Bloques: los que se solapan en un día se reparten en columnas a lo ancho de la celda del día
-			dias.forEach((d, i) => {
-				const delDia = hs.filter(h => h.diaSemana === d).map(h => {
+			// Cada equipo mantiene el mismo carril durante todo el día en su sub-columna (por el orden del club);
+			// los que se solapan en una sub-columna van uno al lado del otro
+			infoDia.forEach(x => {
+				const porClave = new Map();
+				x.delDia.forEach(h => {
+					const k = claveDe(h);
+					if (!porClave.has(k)) porClave.set(k, []);
 					const a = aMin(h.hora);
-					return { h, a, b: h.horaFin ? aMin(h.horaFin) : a + DURACION_SIN_FIN };
-				}).sort((x, y) => x.a - y.a || x.b - y.b);
-
-				const grupos = [];
-				delDia.forEach(b => {
-					let grupo = grupos.length ? grupos[grupos.length - 1] : null;
-					if (!grupo || b.a >= grupo.fin) { grupo = { fin: 0, items: [] }; grupos.push(grupo); }
-					grupo.items.push(b); grupo.fin = Math.max(grupo.fin, b.b);
+					porClave.get(k).push({ h, a, b: h.horaFin ? aMin(h.horaFin) : a + DURACION_SIN_FIN });
 				});
 
-				grupos.forEach(grupo => {
-					const cols = [];
-					grupo.items.forEach(b => {
-						let k = cols.findIndex(f => f <= b.a);
-						if (k < 0) { k = cols.length; cols.push(0); }
-						cols[k] = b.b; b.k = k;
+				porClave.forEach((bloques, clave) => {
+					const equiposOrden = Array.from(new Set(bloques.map(b => b.h.equipoId)))
+						.sort((p, q) => {
+							const hp = bloques.find(b => b.h.equipoId === p).h, hq = bloques.find(b => b.h.equipoId === q).h;
+							return hp.ordenEquipo - hq.ordenEquipo || hp.equipoNombre.localeCompare(hq.equipoNombre);
+						});
+					const carril = new Map();
+					equiposOrden.forEach(eq => {
+						const suyos = bloques.filter(b => b.h.equipoId === eq);
+						let k = 0;
+						const ocupado = n => equiposOrden.some(o => o !== eq && carril.get(o) === n
+							&& bloques.filter(b => b.h.equipoId === o).some(ob => suyos.some(sb => sb.a < ob.b && ob.a < sb.b)));
+						while (ocupado(k)) k++;
+						carril.set(eq, k);
 					});
-					grupo.items.forEach(b => {
-						const estado = b.h.estado || 'SIN_CAMBIOS';
+					const carriles = Math.max(...Array.from(carril.values())) + 1;
+
+					bloques.forEach(b => {
+						const h = b.h;
+						const estado = h.estado || 'SIN_CAMBIOS';
 						const btn = document.createElement('button');
 						btn.type = 'button';
-						btn.className = 'bloque' + (b.h.horaFin ? '' : ' sin-fin') + (b.h.activo ? '' : ' inactivo') + (fueraDeFranja(b.h) ? ' fuera' : '')
+						btn.className = 'bloque' + (h.horaFin ? '' : ' sin-fin') + (h.activo ? '' : ' inactivo') + (fueraDeFranja(h) ? ' fuera' : '')
+							+ (h.horaFin && b.b - b.a < 90 ? ' corto' : '')
 							+ (estado === 'NUEVO' ? ' nuevo' : estado === 'MODIFICADO' ? ' modificado' : estado === 'BORRADO' ? ' quitar' : '');
-						btn.style.background = colorDe(b.h.categoria);
-						btn.style.gridColumn = i + 2;
-						btn.style.gridRow = (2 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
-						btn.style.width = (100 / cols.length) + '%';
-						btn.style.marginLeft = (b.k * 100 / cols.length) + '%';
+						btn.style.background = colorDe(h.categoria);
+						const posicion = clave === 'CE' ? x.cols.findIndex(c => c.clave === 'M1') : x.cols.findIndex(c => c.clave === clave);
+						btn.style.gridColumn = (x.inicio + posicion) + (clave === 'CE' ? ' / span 2' : '');
+						btn.style.gridRow = (3 + Math.round((b.a - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((b.b - b.a) / PASO));
+						btn.style.width = 'calc(' + (100 / carriles) + '% - 2px)';
+						btn.style.marginLeft = 'calc(' + (carril.get(h.equipoId) * 100 / carriles) + '% + 1px)';
 						const avisos = [];
-						if (b.h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(b.h.antes));
-						if (b.h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
-						if (fueraDeFranja(b.h)) avisos.push('Fuera de la franja de 15:00 a 23:00');
+						if (h.antes && (estado === 'MODIFICADO' || estado === 'BORRADO')) avisos.push('En la app: ' + textoDatos(h.antes));
+						if (h.cambiadoEnApp) avisos.push('Este horario se ha cambiado en la app mientras tanto');
+						if (fueraDeFranja(h)) avisos.push('Fuera de la franja de 15:00 a 23:00');
 						btn.title = avisos.join('\n');
-						btn.innerHTML = '<strong>' + escapar(b.h.equipoNombre) + '</strong>'
+						const dur = duracionTexto(h);
+						const lugarTexto = (h.lugar ? escapar(h.lugar) : '') + (ZONAS[h.zona] ? ' · ' + ZONAS[h.zona] : '');
+						btn.innerHTML = '<strong>' + escapar(h.equipoNombre) + '</strong>'
 							+ (estado === 'SIN_CAMBIOS' ? '' : '<span class="etq">' + ETIQUETAS_ESTADO[estado] + '</span>')
-							+ (b.h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
-							+ '<br>' + escapar(b.h.hora)
-							+ (b.h.horaFin ? '–' + escapar(b.h.horaFin) : ' <em>(sin hora de fin)</em>')
-							+ (b.h.lugar ? '<br>' + escapar(b.h.lugar) : '')
-							+ (b.h.observaciones ? '<br><span class="obs" title="' + escapar(b.h.observaciones).replace(/"/g, '&quot;') + '">📝</span>' : '');
-						btn.addEventListener('click', () => abrirEdicion(b.h));
+							+ (h.cambiadoEnApp ? '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
+							+ '<br>' + escapar(h.hora) + (h.horaFin ? '–' + escapar(h.horaFin) : '')
+							+ (dur ? ' <span class="duracion">' + (h.horaFin ? '· ' + dur : '(' + dur + ')') + '</span>' : '')
+							+ (esDia && lugarTexto ? '<br>' + lugarTexto : '')
+							+ (h.observaciones ? (esDia ? '<br>📝 ' + escapar(h.observaciones) : '<span class="obs" title="' + escapar(h.observaciones).replace(/"/g, '&quot;') + '"> 📝</span>') : '');
+						btn.addEventListener('click', () => abrirEdicion(h));
 						g.appendChild(btn);
 					});
 				});
@@ -420,9 +558,9 @@
 			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
 			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
 				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + escapar(h.hora) + (h.horaFin ? ' – ' + escapar(h.horaFin) : '')
-				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + escapar(h.observaciones) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td><td>'
+				+ '</td><td>' + escapar(h.lugar) + '</td><td>' + escapar(ZONAS[h.zona] || '') + '</td><td>' + escapar(h.observaciones) + '</td><td>' + (h.activo ? 'Activo' : 'Inactivo') + '</td><td>'
 				+ ETIQUETAS_ESTADO[h.estado || 'SIN_CAMBIOS'] + '</td></tr>').join('')
-				|| '<tr><td colspan="7" class="text-center text-muted">No hay horarios.</td></tr>';
+				|| '<tr><td colspan="8" class="text-center text-muted">No hay horarios.</td></tr>';
 		}
 
 		// Equipos sin horario: enlaces que abren "Nuevo horario". Con borrador salen del borrador; viendo lo publicado, de lo publicado
@@ -470,7 +608,8 @@
 			el('campoDia').value = pre.diaSemana || 1;
 			ponerHora('ini', pre.hora || '18:00');
 			ponerHora('fin', '');
-			ponerLugar('');
+			ponerLugar(pre.lugar || '');
+			ponerZona(pre.zona || '');
 			ponerObservaciones('');
 			el('campoActivo').checked = true;
 			el('btnBorrar').hidden = true;
@@ -495,6 +634,7 @@
 			ponerHora('ini', h.hora);
 			ponerHora('fin', h.horaFin || '');
 			ponerLugar(h.lugar || '');
+			ponerZona(h.zona || '');
 			ponerObservaciones(h.observaciones);
 			el('campoActivo').checked = h.activo;
 			el('btnBorrar').hidden = lectura || quitado;
@@ -528,6 +668,8 @@
 		});
 
 		if (el('btnNuevo')) el('btnNuevo').addEventListener('click', () => abrirNuevo({}));
+		el('btnVistaSemana').addEventListener('click', () => { vista = 'semana'; pintar(); });
+		el('btnVistaDia').addEventListener('click', () => { vista = 'dia'; pintar(); });
 		selCat.addEventListener('change', () => { selector.sincronizar(); pintar(); });
 		selEq.addEventListener('change', pintar);
 		chkInact.addEventListener('change', pintar);

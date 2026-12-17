@@ -17,9 +17,11 @@ public class HorarioEntrenamientoActualizarRequest {
     private String horaFin;
     private boolean horaFinIndicada;
     private boolean observacionesIndicadas;
+    private boolean zonaIndicada;
 
     private String lugar;
     private String observaciones;
+    private String zona;
 
     /*
      * Boolean (no boolean primitivo) a propósito: se exige que el cliente
@@ -89,6 +91,21 @@ public class HorarioEntrenamientoActualizarRequest {
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isObservacionesIndicadas() {
         return observacionesIndicadas;
+    }
+
+    public String getZona() {
+        return zona;
+    }
+
+    public void setZona(String zona) {
+        this.zona = zona;
+        this.zonaIndicada = true;
+    }
+
+    /** True si el JSON traía "zona" (con valor o con null): si no viene, se conserva la que había. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isZonaIndicada() {
+        return zonaIndicada;
     }
 
     public Boolean getActivo() {
