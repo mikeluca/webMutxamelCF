@@ -310,9 +310,11 @@ class HorariosAdminPaginaTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         org.assertj.core.api.Assertions.assertThat(html)
-                // Ancho completo solo en esta página (clase modificadora en el main)
-                .containsPattern("<main class=\"admin-screen-shell admin-screen-shell--ancho[ \"]")
-                .contains(".admin-screen-shell--ancho { width: calc(100% - 32px); }")
+                // La página va centrada como las demás; solo el cuadrante ocupa el ancho de la ventana
+                .containsPattern("<main class=\"admin-screen-shell lead\"")
+                .doesNotContain("admin-screen-shell--ancho")
+                .contains("width: max(100%, calc(var(--ancho-util) - 32px))").contains("document.documentElement.clientWidth")
+                .contains("setProperty('--ancho-util'")
                 // Impresión: A4 apaisado, solo el título y el cuadrante, con los colores
                 .contains("@page { size: A4 landscape; margin: 8mm; }")
                 .contains("print-color-adjust: exact").contains("id=\"tituloImpresion\"")
