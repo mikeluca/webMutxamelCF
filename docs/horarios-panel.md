@@ -220,7 +220,7 @@ Lo de siempre (cuadrante semanal, borrador, «Cargar en la app», zonas, observa
 
 El orden de las comprobaciones es: sin campo → Otros; sala o pabellón → F. Sala; hogar provincial → Hogar; Els Oms → F-11 o F-8 según la modalidad (la de la temporada, con la de `EQUIPO` de respaldo); el resto → Otros.
 
-**Duración** (`finPartidos(partidos)` en `horarios-cuadrante.js`, función pura; constantes `DURACION_F11 = 120`, `DURACION_F8 = 60`, que también valen para Sala, Hogar y Otros). **El campo de Els Oms es uno:** F-11 (entero) y F-8 (media pista) de un día se pasan juntos a `finPartidos`, y Sala, Hogar y Otros por separado, cada uno con su columna. Cada partido llega hasta la hora de inicio del siguiente de **su espacio y su día** (el que empieza después; los que empiezan a la vez no cuentan): si empieza antes de acabar la duración normal, el bloque se acorta; si empieza más tarde, se alarga para ocupar el hueco. El último usa su duración normal. Un partido **sin hora** no se pinta: sale en la lista «Partidos en casa sin hora» (equipo, rival y día, con enlace al partido) debajo del bloque.
+**Duración** (`finPartidos(partidosDeUnaColumna)` en `horarios-cuadrante.js`, función pura; constantes `DURACION_F11 = 120`, `DURACION_F8 = 60`, que también valen para Sala, Hogar y Otros). Cada partido llega hasta la hora de inicio del siguiente de **su columna y su día** (el que empieza después; los que empiezan a la vez no cuentan): si empieza antes de acabar la duración normal, el bloque se acorta; si empieza más tarde, se alarga para ocupar el hueco. El último usa su duración normal. Un partido **sin hora** no se pinta: sale en la lista «Partidos en casa sin hora» (equipo, rival y día, con enlace al partido) debajo del bloque.
 
 **Bloques.** Color de la categoría del equipo, nombre completo si cabe y si no el código corto (`codigoEquipo`), tramos si coinciden dos en la misma columna y la línea de 2 px entre bloques, como en Entrenamientos (el mismo `ajustarTextos`, con la segunda línea «vs {rival}» → solo la hora de inicio → nada). El rival sale sin siglas, como en la app (`NombreRival.corto`, la misma regla que `nombreEquipoCorto` de la app; el sufijo «(Retirado)» no llega a salir porque esos partidos se excluyen).
 
@@ -242,18 +242,3 @@ La app no se toca (Coordinación → Horarios sigue solo con entrenamientos).
 - Servicio: `ColumnaPartidoCasaTest` (clasificación de columnas), `PartidosCasaServiceImplTest` (fuera, cancelados y rival retirado no salen; solo viernes a lunes del fin de semana elegido; ficha), `NombreRivalTest`.
 - Página: `HorariosAdminPaginaTest` (dos bloques, sin sábado ni domingo en Entrenamientos y aviso, `fs` y flechas, desplegable de imprimir, fallo de BD en partidos).
 - JS: no hay ejecutor de JS en Maven. Las pruebas de las funciones puras (`finPartidos`, `diasPartidos`, `etiquetasFinDeSemana`, `recorteDia`) están en `mvc/src/test/js/horarios-cuadrante.test.html`: se abre en un navegador, o `chrome --headless --allow-file-access-from-files --dump-dom horarios-cuadrante.test.html`, y `#resultado` dice «OK n pruebas» o lista los fallos.
-
-### Ajustes posteriores: ancho del bloque de partidos y campo de Els Oms
-
-**Ancho.** Solo el cuadrante de Entrenamientos sale del ancho de la página (`.cuadrante-scroll--ancho`, con la fórmula de `--ancho-util`); el de Partidos en casa (`.cuadrante-scroll` sin la clase) va al ancho normal de la página, centrado como el resto de pantallas. En la vista Día igual: día de partidos, ancho normal; día de entrenamientos, ancho completo. La impresión no cambia (280 mm).
-
-**El campo de Els Oms es uno.** F-11 y F-8 comparten campo, así que el fin de cada partido de Els Oms de un día es el inicio del **siguiente partido de Els Oms**, de F-11 o de F-8 (los que empiezan a la vez no se cortan: dos F-8 a la misma hora son una mitad cada uno y se reparten el ancho). Si no hay siguiente, su duración normal. Los finales y los avisos se calculan con **todos** los partidos del fin de semana (`PLAN_PARTIDOS`), no solo con los que dejan pasar los filtros.
-
-**Avisos** (`avisosCampo(partidosElsOms)` → `{id: [textos]}`, solo para los que tienen; no bloquean nada). Se ven como el icono rojo de «cambiado en la app» en la esquina y como texto rojo en la ficha:
-- un F-11 y otro partido de Els Oms empiezan a la misma hora (los dos): «Coincide con {equipo} a las {hora}: el F-11 ocupa el campo entero.»;
-- tres o más F-8 a la misma hora: «Hay más de dos partidos de F-8 a la vez.»;
-- el partido queda más corto que su duración normal porque el siguiente de Els Oms empieza antes: «Solo {N} min hasta {equipo} a las {hora}.».
-
-La cabecera del bloque suma «⚠ N coincidencias en Els Oms» (partidos con aviso entre los que se ven).
-
-Tests: las 13 pruebas nuevas de `finPartidos` y `avisosCampo` están en `mvc/src/test/js/horarios-cuadrante.test.html`; `HorariosAdminPaginaTest` comprueba que solo el contenedor de entrenamientos lleva `cuadrante-scroll--ancho`.

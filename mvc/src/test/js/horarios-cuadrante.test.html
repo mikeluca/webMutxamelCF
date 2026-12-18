@@ -35,38 +35,6 @@
 		{ 1: h(13), 2: h(13), 3: h(14) });
 	igual('sin partidos', H.finPartidos([]), {});
 
-	// Els Oms es un solo campo: F-11 y F-8 juntos en finPartidos y avisosCampo
-	const E = (id, inicio, columna) => ({ id, inicio, columna, equipo: 'Equipo ' + id });
-	const tiene = (avisos, id, texto) => (avisos[id] || []).some(t => t.indexOf(texto) === 0);
-	const sin = (avisos, id) => (avisos[id] || []).length === 0;
-
-	let els = [E(1, h(10), 'F8'), E(2, h(10, 30), 'F11')];
-	igual('F-8 a las 10:00 y F-11 a las 10:30: el F-8 acaba a las 10:30', H.finPartidos(els)[1], h(10, 30));
-	igual('F-8 a las 10:00 y F-11 a las 10:30: el F-11 dura 2 h', H.finPartidos(els)[2], h(12, 30));
-	igual('F-8 a las 10:00 y F-11 a las 10:30: aviso «Solo 30 min»', H.avisosCampo(els)[1], ['Solo 30 min hasta Equipo 2 a las 10:30.']);
-	igual('el F-11 que llega después no lleva aviso', sin(H.avisosCampo(els), 2), true);
-
-	els = [E(1, h(10), 'F11'), E(2, h(11), 'F8')];
-	igual('F-11 a las 10:00 y F-8 a las 11:00: el F-11 acaba a las 11:00', H.finPartidos(els)[1], h(11));
-	igual('F-11 a las 10:00 y F-8 a las 11:00: aviso «Solo 60 min»', H.avisosCampo(els)[1], ['Solo 60 min hasta Equipo 2 a las 11:00.']);
-	igual('el F-8 posterior dura 1 h y no lleva aviso', [H.finPartidos(els)[2], sin(H.avisosCampo(els), 2)], [h(12), true]);
-
-	els = [E(1, h(10), 'F11'), E(2, h(10), 'F8')];
-	let av = H.avisosCampo(els);
-	igual('F-11 y F-8 a la vez: los dos con aviso de coincidencia', [tiene(av, 1, 'Coincide con Equipo 2 a las 10:00: el F-11 ocupa el campo entero.'), tiene(av, 2, 'Coincide con Equipo 1 a las 10:00: el F-11 ocupa el campo entero.')], [true, true]);
-	igual('F-11 y F-8 a la vez: duración normal de cada uno', [H.finPartidos(els)[1], H.finPartidos(els)[2]], [h(12), h(11)]);
-
-	els = [E(1, h(10), 'F8'), E(2, h(10), 'F8')];
-	igual('dos F-8 a la vez: sin aviso', H.avisosCampo(els), {});
-	igual('dos F-8 a la vez: su duración normal', H.finPartidos(els), { 1: h(11), 2: h(11) });
-
-	els = [E(1, h(10), 'F8'), E(2, h(10), 'F8'), E(3, h(10), 'F8')];
-	av = H.avisosCampo(els);
-	igual('tres F-8 a la vez: los tres con aviso', [1, 2, 3].map(i => tiene(av, i, 'Hay más de dos partidos de F-8 a la vez.')), [true, true, true]);
-
-	els = [E(1, h(10), 'F8'), E(2, h(12), 'F8')];
-	igual('F-8 a las 10:00 y otro a las 12:00: el primero hasta las 12:00 sin aviso', [H.finPartidos(els)[1], H.avisosCampo(els)], [h(12), {}]);
-
 	// días del bloque de partidos
 	igual('sin viernes ni lunes: sábado y domingo', H.diasPartidos([{ diaSemana: 6 }]), [6, 7]);
 	igual('con viernes', H.diasPartidos([{ diaSemana: 5 }, { diaSemana: 6 }]), [5, 6, 7]);

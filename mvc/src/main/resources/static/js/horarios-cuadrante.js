@@ -144,8 +144,7 @@ const HorariosCuadrante = (function () {
 	}
 
 	/**
-	 * Hasta qué hora llega cada partido de UN día en UN mismo espacio: los de Els Oms (F-11 y F-8 juntos, es un solo campo) o los de
-	 * una columna de Sala, Hogar u Otros. partidos = [{id, inicio, columna}] (inicio en minutos).
+	 * Hasta qué hora llega cada partido de UNA columna de UN día. partidos = [{id, inicio, columna}] (inicio en minutos).
 	 * Cada partido llega hasta la hora de inicio del siguiente (el que empieza después; los que empiezan a la vez no cuentan):
 	 * si empieza antes de que acabe la duración normal, se acorta; si empieza más tarde, se alarga hasta él. El último usa su
 	 * duración normal. Devuelve {id: fin} en minutos.
@@ -157,33 +156,6 @@ const HorariosCuadrante = (function () {
 			fines[p.id] = siguientes.length ? Math.min.apply(null, siguientes) : p.inicio + duracionPartido(p.columna);
 		});
 		return fines;
-	}
-
-	/**
-	 * Avisos del campo de Els Oms de UN día. El campo es uno: F-11 (campo entero) y F-8 (media pista) se tienen en cuenta entre sí.
-	 * partidos = [{id, inicio, columna, equipo}] (los de Els Oms de ese día, F-11 y F-8 juntos). Devuelve {id: [textos]} solo con los
-	 * partidos que tienen aviso:
-	 *  - un F-11 y otro partido de Els Oms empiezan a la misma hora (los dos llevan el aviso);
-	 *  - tres o más F-8 empiezan a la misma hora;
-	 *  - el partido queda más corto que su duración normal porque el siguiente de Els Oms empieza antes.
-	 * Solo avisa: no bloquea nada (los partidos vienen de la Federación).
-	 */
-	function avisosCampo(partidos) {
-		const fines = finPartidos(partidos);
-		const hora = m => dos(Math.floor(m / 60)) + ':' + dos(m % 60);
-		const avisos = {};
-		const poner = (id, texto) => { (avisos[id] = avisos[id] || []).push(texto); };
-		partidos.forEach(p => {
-			partidos.filter(q => q.id !== p.id && q.inicio === p.inicio).forEach(q => {
-				if (p.columna === 'F11' || q.columna === 'F11') poner(p.id, 'Coincide con ' + q.equipo + ' a las ' + hora(q.inicio) + ': el F-11 ocupa el campo entero.');
-			});
-			if (p.columna === 'F8' && partidos.filter(q => q.columna === 'F8' && q.inicio === p.inicio).length >= 3) poner(p.id, 'Hay más de dos partidos de F-8 a la vez.');
-			if (fines[p.id] < p.inicio + duracionPartido(p.columna)) {
-				const siguiente = partidos.find(q => q.inicio === fines[p.id]);
-				poner(p.id, 'Solo ' + (fines[p.id] - p.inicio) + ' min hasta ' + siguiente.equipo + ' a las ' + hora(siguiente.inicio) + '.');
-			}
-		});
-		return avisos;
 	}
 
 	/** Los días (1 = lunes ... 7 = domingo) del bloque de partidos, en su orden: viernes y lunes solo si ese día hay partido. */
@@ -228,5 +200,5 @@ const HorariosCuadrante = (function () {
 	}
 
 	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, textoQueCabe, franjaQueCabe, etiquetaDuracion, recorteDia, IMPRESION, alturaFila,
-		DURACION_F11, DURACION_F8, duracionPartido, finPartidos, avisosCampo, diasPartidos, etiquetasFinDeSemana };
+		DURACION_F11, DURACION_F8, duracionPartido, finPartidos, diasPartidos, etiquetasFinDeSemana };
 })();
