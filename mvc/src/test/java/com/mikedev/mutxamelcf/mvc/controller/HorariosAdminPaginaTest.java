@@ -473,6 +473,21 @@ class HorariosAdminPaginaTest {
                 .contains("id=\"tituloImpresionPartidos\"").contains("'Partidos en casa · ' + et.cabecera");
     }
 
+    @Test
+    void soloElCuadranteDeEntrenamientosVaATodoElAnchoYElDePartidosConElAnchoNormalDeLaPagina() throws Exception {
+        String html = mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                .contains("<div class=\"cuadrante-scroll cuadrante-scroll--ancho\"><div id=\"cuadrante\"")
+                .contains("<div class=\"cuadrante-scroll\"><div id=\"cuadrantePartidos\"")
+                // El ancho completo está solo en la clase del de entrenamientos, no en .cuadrante-scroll
+                .containsPattern("\\.cuadrante-scroll \\{ overflow: auto; max-height: 78vh; border: 1px solid #dee2e6; \\}")
+                .containsPattern("\\.cuadrante-scroll--ancho \\{ width: max\\(100%, calc\\(var\\(--ancho-util\\) - 32px\\)\\)")
+                // Els Oms es un solo campo: finPartidos y avisos con F-11 y F-8 juntos, y contador en la cabecera
+                .contains("PLAN_PARTIDOS").contains("HorariosCuadrante.avisosCampo(elsOms)").contains("en Els Oms");
+    }
+
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------
 
     @Test
