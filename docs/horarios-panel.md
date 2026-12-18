@@ -1,4 +1,4 @@
-# Horarios en el panel (`/admin/horarios`): entrenamientos y partidos en casa
+# Horarios de entrenamiento en el panel (`/admin/horarios`)
 
 Pantalla de **Administración Deportiva** (menú, junto a Festivos). Acceso: **SUPER y ADMIN** (ver `PermisosPanel`); OFICINA recibe 403.
 
@@ -186,59 +186,8 @@ Sin umbrales fijos de ancho: el nombre completo sale siempre que quepa de verdad
 
 **Ancho.** La página va centrada como las demás (`admin-screen-shell`, máximo 1280 px) y solo el cuadrante ocupa todo el ancho de la ventana: `.cuadrante-scroll` sale del ancho de la página con `width: max(100%, calc(var(--ancho-util) - 32px))` y un `margin-left` que lo centra respecto a la ventana (16 px por lado). `--ancho-util` es `document.documentElement.clientWidth` (sin la barra de scroll vertical, no `100vw`, para que la página nunca tenga scroll horizontal) y lo pone el JS al cargar y en `resize`; sin JS, o con una ventana más estrecha que la página, mide lo mismo que la página. Si no cabe con el mínimo de columnas, el scroll horizontal es dentro de su caja, con la cabecera de días y la columna de horas fijas. Al imprimir no se usa el ancho de la ventana (280 mm, sin margen). Las sub-columnas se reparten el espacio (`minmax(90px, 1fr)` en Semana, 150 px en Día) y la columna de horas mantiene su ancho fijo. El texto de los bloques se recalcula al cargar y con el `ResizeObserver`. La banda del borrador deja margen inferior y la línea de la leyenda de puntos ya no sube bajo ella.
 
-**Imprimir** (desplegable «Imprimir» en Semana, botón «Imprimir cuadrante» en Día, o Ctrl+P; ver «Partidos en casa» más abajo para los dos bloques). Sale solo el cuadrante (con filtros y resaltado) del bloque que se imprime en una hoja A4 apaisada: `@page { size: A4 landscape; margin: 8mm; }`, todo lo demás oculto, y un título de una línea «Horarios de entrenamiento · {temporada} · {Semana o día}» (con «(borrador sin cargar)» si lo hay) para Entrenamientos. `print-color-adjust: exact` para los colores; sin sombras ni resaltado; el punto de estado, la etiqueta de duración y el atenuado de la leyenda se mantienen.
+**Imprimir (botón «Imprimir cuadrante», junto a Semana / Día, o Ctrl+P).** Sale solo el cuadrante de la vista actual (Semana o Día, con filtros y resaltado) en una hoja A4 apaisada: `@page { size: A4 landscape; margin: 8mm; }`, todo lo demás oculto, y un título de una línea «Horarios de entrenamiento · {temporada} · {Semana o día}» (con «(borrador sin cargar)» si lo hay). `print-color-adjust: exact` para los colores; sin sombras ni resaltado; el punto de estado, la etiqueta de duración y el atenuado de la leyenda se mantienen.
 
 Antes de imprimir (`beforeprint`, y desde el botón antes de `window.print()`) el cuadrante pasa a **modo impresión**: ancho fijo de la hoja (280 mm, para que las medidas coincidan con las del papel), sin scroll, sin `sticky` y sin ancho mínimo de columnas (`minmax(0, 1fr)`); el alto de fila lo calcula la función pura `alturaFila(filas)` de `horarios-cuadrante.js` para que el día recortado entero quepa en el alto útil (733 px a 96 ppp, menos el título, las cabeceras y una reserva); se recalculan los textos de los bloques y, si aun así no cupiera, se aplica `zoom`. En `afterprint` se repinta todo como estaba. La tabla «Vista en tabla» ya no se imprime. Comprobado con la impresión a PDF de Chrome: una sola hoja A4 apaisada; Edge usa el mismo motor.
 
 No hay tests de JS en el proyecto: `alturaFila` (p. ej. 16:00–23:00 = 28 filas → 23,1 px) está en `horarios-cuadrante.js` y `HorariosAdminPaginaTest` comprueba la página.
-
-## Dos bloques: Entrenamientos (lunes a viernes) y Partidos en casa
-
-La página tiene dos bloques, uno debajo del otro, para ver de un vistazo la ocupación de los campos. Los dos usan el mismo cuadrante (tramos, código corto, ficha flotante, leyenda con resaltado, vistas Semana / Día, impresión y ancho completo). El código común está en `horarios.html` y `horarios-cuadrante.js`; los filtros de Categoría y Equipo de arriba valen para los dos.
-
-### Bloque Entrenamientos (lunes a viernes)
-
-Lo de siempre (cuadrante semanal, borrador, «Cargar en la app», zonas, observaciones), pero **solo de lunes a viernes** (`DIAS_ENTRENAMIENTO = [1, 2, 3, 4, 5]`). Sábado y domingo no se pintan: si hay horarios **activos** en sábado o domingo, aviso encima del bloque «Hay N horarios de entrenamiento en sábado o domingo que no se muestran aquí» (`#avisoFinDeSemana`, calculado en `HorariosAdminController` sobre el borrador/horarios de la temporada elegida, con los equipos en el `title`; no cambia con el interruptor «Ver lo que hay en la app»). Siguen saliendo en la «Vista en tabla», y el formulario del horario sigue dejando elegir cualquier día.
-
-### Bloque Partidos en casa (solo lectura)
-
-**Qué partidos salen.** Los partidos `local = true`, no cancelados y sin el rival retirado (`RivalRetirado`) de todos los equipos del club, del fin de semana que se ve (de **viernes a lunes**, `FinDeSemana`), oficiales importados y manuales (amistosos). Los de fuera no salen nunca. Los datos los pone `PartidosCasaService.partidosEnCasa(fecha)` con **una sola consulta** (`CoordinacionDao.partidosEntre(viernes, lunes)`, ampliada con campo, categoría, modalidad, orden, club rival y versión de su escudo, origen, jornada y competición; `PartidoCoordinacion` conserva su constructor anterior) y el controlador los pasa a la página como JSON (`partidosJson`, `PartidosCasaResponse` / `PartidoCasaFila`). No hay SQL nuevo ni endpoint nuevo: la flecha del selector recarga la página.
-
-**Selector de fin de semana.** Por defecto `FinDeSemana.viernes(hoy)` (de viernes a lunes, el actual; de martes a jueves, el siguiente). Flechas «‹» y «›» (enlaces `?temporadaId=…&fs=yyyy-MM-dd` de la semana anterior y siguiente, que el JS reescribe para conservar los demás filtros de la URL) y el texto «sáb 19/12 – dom 20/12». `?fs=` es el viernes (cualquier fecha del fin de semana vale; una que no sea fecha se ignora) y es **independiente de la temporada** del selector de arriba. Cabecera: «Partidos en casa · fin de semana del 18 al 21 de diciembre» con el número de partidos (los que pasan los filtros).
-
-**Días.** Siempre sábado y domingo; viernes y lunes solo si ese día hay algún partido en casa, en su orden (vie, sáb, dom, lun): `diasPartidos(partidos)`. Cada día lleva su fecha («Sábado 19/12»).
-
-**Columnas de cada día** (solo las que tienen partido ese día; sin partidos, una columna «Sin partidos» con el texto «Sin partidos en casa»). La clasificación es del servidor (`ColumnaPartidoCasa.de(campo, modalidad)`), el JS solo pinta:
-
-| Columna | Partido en casa… |
-|---|---|
-| F-11 (`F11`) | en Els Oms (`CampoCartel.esElsOms`) de un equipo de fútbol 11; campo entero |
-| F-8 (`F8`) | en Els Oms de un equipo de fútbol 8 o fútbol 5 (o sin modalidad), sin distinguir mitad |
-| F. Sala (`SALA`) | en un campo con «sala» o «pabellón» (sin mayúsculas ni tildes) |
-| Hogar (`HOGAR`) | en un campo con «hogar provincial» |
-| Otros (`OTROS`) | en cualquier otro campo, o sin campo (aunque `esElsOms` dé true para el campo vacío) |
-
-El orden de las comprobaciones es: sin campo → Otros; sala o pabellón → F. Sala; hogar provincial → Hogar; Els Oms → F-11 o F-8 según la modalidad (la de la temporada, con la de `EQUIPO` de respaldo); el resto → Otros.
-
-**Duración** (`finPartidos(partidosDeUnaColumna)` en `horarios-cuadrante.js`, función pura; constantes `DURACION_F11 = 120`, `DURACION_F8 = 60`, que también valen para Sala, Hogar y Otros). Cada partido llega hasta la hora de inicio del siguiente de **su columna y su día** (el que empieza después; los que empiezan a la vez no cuentan): si empieza antes de acabar la duración normal, el bloque se acorta; si empieza más tarde, se alarga para ocupar el hueco. El último usa su duración normal. Un partido **sin hora** no se pinta: sale en la lista «Partidos en casa sin hora» (equipo, rival y día, con enlace al partido) debajo del bloque.
-
-**Bloques.** Color de la categoría del equipo, nombre completo si cabe y si no el código corto (`codigoEquipo`), tramos si coinciden dos en la misma columna y la línea de 2 px entre bloques, como en Entrenamientos (el mismo `ajustarTextos`, con la segunda línea «vs {rival}» → solo la hora de inicio → nada). El rival sale sin siglas, como en la app (`NombreRival.corto`, la misma regla que `nombreEquipoCorto` de la app; el sufijo «(Retirado)» no llega a salir porque esos partidos se excluyen).
-
-**Ficha flotante** (al pasar el ratón o enfocar): equipo y categoría, rival con su escudo si lo hay (`/api/public/escudos-rivales/{id}?v=N`), día y hora, campo tal cual viene, competición (`EQUIPOS_FFCV.COMPETICION`, solo en los oficiales) y jornada, «Oficial (FFCV)» o «Amistoso» (por `PARTIDOS.ORIGEN`) y si tiene convocatoria. **Al pulsar** se abre `Calendario/Resultados?partido={id}`, que abre el equipo, baja hasta la fila del partido y la marca (`calendario-resultados.html`). En este bloque no se edita nada.
-
-**Leyenda.** La de arriba resalta los dos bloques a la vez y el contador de cada categoría suma los horarios (de lunes a viernes) y los partidos que se ven.
-
-### Vistas, recorte e impresión
-
-- **Semana:** los dos bloques uno debajo del otro, Entrenamientos primero, los dos a todo el ancho y cada uno con su propio recorte de horas (`recorteDia`): Partidos, de la hora en punto anterior al primer partido a la posterior al último fin (por defecto 9:00–14:00 sin partidos con hora); una sola franja aunque haya mañana y tarde.
-- **Día:** el selector sigue siendo L M X J V S D. L–J muestran Entrenamientos; S y D, Partidos en casa; V y L muestran los dos bloques si ese día hay partidos en casa (si no, solo Entrenamientos). El bloque visible ocupa todo el ancho.
-- **Imprimir:** en Semana, un desplegable «Imprimir» con **«Imprimir entrenamientos»** e **«Imprimir partidos del fin de semana»**; cada uno imprime solo su bloque en una hoja A4 apaisada a todo el papel (`main.imprime-ent` / `main.imprime-par` en el CSS de impresión). El título de la hoja de partidos es «Partidos en casa · fin de semana del 18 al 21 de diciembre». En Día, el botón «Imprimir cuadrante» imprime lo que se ve (si son los dos bloques, cada uno ocupa la mitad del alto útil de la hoja). Ctrl+P en Semana imprime Entrenamientos como antes.
-- **El borrador** solo afecta a Entrenamientos: la banda amarilla y «Ver lo que hay en la app» no cambian nada de Partidos.
-
-La app no se toca (Coordinación → Horarios sigue solo con entrenamientos).
-
-### Tests
-
-- Servicio: `ColumnaPartidoCasaTest` (clasificación de columnas), `PartidosCasaServiceImplTest` (fuera, cancelados y rival retirado no salen; solo viernes a lunes del fin de semana elegido; ficha), `NombreRivalTest`.
-- Página: `HorariosAdminPaginaTest` (dos bloques, sin sábado ni domingo en Entrenamientos y aviso, `fs` y flechas, desplegable de imprimir, fallo de BD en partidos).
-- JS: no hay ejecutor de JS en Maven. Las pruebas de las funciones puras (`finPartidos`, `diasPartidos`, `etiquetasFinDeSemana`, `recorteDia`) están en `mvc/src/test/js/horarios-cuadrante.test.html`: se abre en un navegador, o `chrome --headless --allow-file-access-from-files --dump-dom horarios-cuadrante.test.html`, y `#resultado` dice «OK n pruebas» o lista los fallos.

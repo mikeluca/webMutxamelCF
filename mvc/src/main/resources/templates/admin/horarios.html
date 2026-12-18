@@ -24,8 +24,6 @@
 		.cuadrante .celda.h0 { border-top: 1px solid #adb5bd; }
 		.cuadrante .celda.h30 { border-top: 1px solid #ced4da; }
 		.cuadrante .celda:hover { background: #f8f9fa; }
-		.cuadrante .celda.fija { cursor: default; }
-		.cuadrante .celda.fija:hover { background: transparent; }
 		.cuadrante.vista-dia .bloque { font-size: .85rem; padding: 4px 8px; }
 		.bloque.corto { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .18) 0 4px, transparent 4px 8px); }
 		.selector-dia .btn { min-width: 2.4rem; }
@@ -76,20 +74,13 @@
 		.titulo-impresion { display: none; }
 		.cuadrante-scroll.modo-impresion { width: 280mm; margin-left: 0; max-height: none; overflow: visible; border: 0; }
 		.modo-impresion .cuadrante .cabecera-dia, .modo-impresion .cuadrante .cabecera-zona, .modo-impresion .cuadrante .esquina, .modo-impresion .cuadrante .etiqueta-hora { position: static; }
-		.vacio-dia { grid-row: 3 / -1; display: flex; align-items: flex-start; justify-content: center; padding-top: 1.5rem; color: #6c757d; font-size: .85rem; pointer-events: none; text-align: center; }
-		.selector-fin-de-semana .btn { padding-top: 0; padding-bottom: 0; }
-		.partidos-sin-hora li { margin-bottom: .15rem; }
 		@page { size: A4 landscape; margin: 8mm; }
 		@media print {
 			html, body { background: #fff !important; }
 			body > :not(main) { display: none !important; }
-			/* Solo se imprimen los bloques elegidos (main.imprime-ent / main.imprime-par), cada uno con su título y su cuadrante */
-			main.admin-screen-shell > :not(.bloque-cuadrante) { display: none !important; }
-			main:not(.imprime-ent) > #bloqueEntrenos, main:not(.imprime-par) > #bloquePartidos { display: none !important; }
-			.bloque-cuadrante > :not(.titulo-impresion):not(.cuadrante-scroll) { display: none !important; }
-			.bloque-cuadrante { margin: 0 !important; }
-			.bloque-cuadrante > .titulo-impresion { display: block !important; font-size: 11pt; font-weight: 700; margin: 0 0 4px; line-height: 1.2; }
-			.bloque-cuadrante > .cuadrante-scroll { display: block !important; }
+			main.admin-screen-shell > :not(.titulo-impresion):not(.cuadrante-scroll) { display: none !important; }
+			main > .titulo-impresion { display: block !important; font-size: 11pt; font-weight: 700; margin: 0 0 4px; line-height: 1.2; }
+			main > .cuadrante-scroll { display: block !important; }
 			.admin-screen-shell { width: 100% !important; margin: 0 !important; padding: 0 !important; }
 			.cuadrante-scroll { width: 280mm; margin-left: 0; max-height: none; overflow: visible; border: 0; }
 			.cuadrante, .cuadrante * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -104,7 +95,7 @@
 
 	<main class="admin-screen-shell lead">
 		<p class="dashboard-eyebrow mb-1">Administración Deportiva</p>
-		<h1 class="admin-screen-title">Horarios</h1>
+		<h1 class="admin-screen-title">Horarios de entrenamiento</h1>
 
 		<p class="text-muted no-print">
 			El horario semanal de todos los equipos. Al cargar el borrador en la app se actualizan los entrenamientos futuros
@@ -189,47 +180,11 @@
 				<button type="button" class="btn btn-outline-primary" id="btnVistaDia">Día</button>
 			</div>
 			<div class="btn-group btn-group-sm selector-dia" role="group" aria-label="Día" id="selectorDia" hidden></div>
-			<div class="ms-auto">
-				<!-- Semana: un desplegable con los dos bloques; Día: un botón que imprime lo que se ve -->
-				<div class="dropdown" id="menuImprimir">
-					<button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" id="btnImprimirMenu" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-printer"></i> Imprimir</button>
-					<ul class="dropdown-menu dropdown-menu-end">
-						<li><button type="button" class="dropdown-item" id="btnImprimirEntrenos">Imprimir entrenamientos</button></li>
-						<li><button type="button" class="dropdown-item" id="btnImprimirPartidos">Imprimir partidos del fin de semana</button></li>
-					</ul>
-				</div>
-				<button type="button" class="btn btn-outline-secondary btn-sm" id="btnImprimir" hidden><i class="bi bi-printer"></i> Imprimir cuadrante</button>
-			</div>
+			<button type="button" class="btn btn-outline-secondary btn-sm ms-auto" id="btnImprimir"><i class="bi bi-printer"></i> Imprimir cuadrante</button>
 		</div>
 
-		<section class="bloque-cuadrante" id="bloqueEntrenos">
-			<h2 class="h5 no-print" id="tituloEntrenos">Entrenamientos (lunes a viernes)</h2>
-			<div th:if="${horariosFinDeSemana > 0}" class="alert alert-warning no-print" role="status" id="avisoFinDeSemana"
-				th:title="${equiposHorariosFinDeSemana}"
-				th:text="${horariosFinDeSemana == 1} ? 'Hay 1 horario de entrenamiento en sábado o domingo que no se muestra aquí' : 'Hay ' + ${horariosFinDeSemana} + ' horarios de entrenamiento en sábado o domingo que no se muestran aquí'"></div>
-			<p class="titulo-impresion" id="tituloImpresion" th:attr="data-temporada=${temporadaSeleccionada != null ? temporadaSeleccionada.nombre : ''},data-borrador=${hayBorrador}"></p>
-			<div class="cuadrante-scroll"><div id="cuadrante" class="cuadrante"></div></div>
-		</section>
-
-		<section class="bloque-cuadrante mt-4" id="bloquePartidos">
-			<div class="d-flex align-items-center gap-3 flex-wrap mb-2 no-print">
-				<h2 class="h5 mb-0" id="cabeceraPartidos">Partidos en casa</h2>
-				<div class="d-flex align-items-center gap-2 selector-fin-de-semana" id="selectorFinDeSemana" th:attr="data-viernes=${fsViernes}">
-					<a class="btn btn-outline-secondary btn-sm" id="fsAnterior" title="Fin de semana anterior" aria-label="Fin de semana anterior"
-						th:href="@{/admin/horarios(temporadaId=${temporadaSeleccionada != null ? temporadaSeleccionada.id : null},fs=${fsAnterior})}">‹</a>
-					<span id="fsTexto" class="fw-semibold"></span>
-					<a class="btn btn-outline-secondary btn-sm" id="fsSiguiente" title="Fin de semana siguiente" aria-label="Fin de semana siguiente"
-						th:href="@{/admin/horarios(temporadaId=${temporadaSeleccionada != null ? temporadaSeleccionada.id : null},fs=${fsSiguiente})}">›</a>
-				</div>
-			</div>
-			<div th:if="${errorPartidos}" class="alert alert-danger no-print" role="alert" th:text="${errorPartidos}"></div>
-			<p class="titulo-impresion" id="tituloImpresionPartidos"></p>
-			<div class="cuadrante-scroll"><div id="cuadrantePartidos" class="cuadrante"></div></div>
-			<div class="mt-2 no-print" id="partidosSinHora" hidden>
-				<h3 class="h6">Partidos en casa sin hora</h3>
-				<ul class="list-unstyled small partidos-sin-hora mb-0" id="listaPartidosSinHora"></ul>
-			</div>
-		</section>
+		<p class="titulo-impresion" id="tituloImpresion" th:attr="data-temporada=${temporadaSeleccionada != null ? temporadaSeleccionada.nombre : ''},data-borrador=${hayBorrador}"></p>
+		<div class="cuadrante-scroll"><div id="cuadrante" class="cuadrante"></div></div>
 		<div id="ficha" role="tooltip" hidden></div>
 
 		<section class="mt-4 no-print">
@@ -344,19 +299,7 @@
 	<script th:inline="javascript">
 		const DATOS = JSON.parse(/*[[${cuadranteJson}]]*/ '{}');
 		const SOLO_LECTURA = /*[[${soloLectura}]]*/ false;
-		// Partidos en casa del fin de semana elegido (?fs=): solo lectura, ya clasificados por columna por el servidor
-		const PARTIDOS = JSON.parse(/*[[${partidosJson}]]*/ '{"partidos":[]}');
-		const URL_CALENDARIO = /*[[@{/admin/calendario-resultados}]]*/ '/admin/calendario-resultados';
-		// El bloque Entrenamientos es de lunes a viernes; el de partidos tiene sus propios días (diasPartidos)
-		const DIAS_ENTRENAMIENTO = [1, 2, 3, 4, 5];
-		const COLUMNAS_PARTIDOS = [
-			{ clave: 'F11', corto: 'F-11', largo: 'Els Oms · fútbol 11 (campo entero)' },
-			{ clave: 'F8', corto: 'F-8', largo: 'Els Oms · fútbol 8 y fútbol 5' },
-			{ clave: 'SALA', corto: 'F. Sala', largo: 'Pabellón (fútbol sala)' },
-			{ clave: 'HOGAR', corto: 'Hogar', largo: 'Hogar Provincial' },
-			{ clave: 'OTROS', corto: 'Otros', largo: 'Otro campo o sin campo' }
-		];
-		const DIAS =['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+		const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 		const PALETA = ['#0d6efd', '#198754', '#d63384', '#fd7e14', '#6f42c1', '#20c997', '#dc3545', '#0aa2c0', '#795548', '#5c636a'];
 		const PASO = 15; // minutos por fila
 		const DURACION_NORMAL = HorariosCuadrante.DURACION_NORMAL; // 1 h 30
@@ -382,8 +325,6 @@
 		const equipos = new Map();
 		DATOS.horarios.concat(DATOS.publicados).forEach(h => { if (!equipos.has(h.equipoId)) equipos.set(h.equipoId, { id: h.equipoId, nombre: h.equipoNombre, categoria: h.categoria, orden: h.ordenEquipo }); });
 		DATOS.equiposSinHorario.forEach(e => { if (!equipos.has(e.id)) equipos.set(e.id, { id: e.id, nombre: e.nombre, categoria: e.categoria, orden: 9999 }); });
-		// Los equipos con partido en casa también cuentan para las categorías, sus colores y el filtro de equipo
-		PARTIDOS.partidos.forEach(p => { if (!equipos.has(p.equipoId)) equipos.set(p.equipoId, { id: p.equipoId, nombre: p.equipo, categoria: p.categoria, orden: p.ordenEquipo }); });
 		const listaEquipos = Array.from(equipos.values()).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
 		const categorias = [];
 		listaEquipos.forEach(e => { if (e.categoria && !categorias.includes(e.categoria)) categorias.push(e.categoria); });
@@ -494,11 +435,6 @@
 			return 'OT';
 		}
 
-		// Los partidos que pasan los filtros de categoría y equipo (los de arriba valen para los dos bloques)
-		function partidosVisibles() {
-			return PARTIDOS.partidos.filter(p => (!selCat.value || p.categoria === selCat.value) && (!selEq.value || String(p.equipoId) === selEq.value));
-		}
-
 		// "1 h", "1 h 30", "45 min", "sin hora de fin"
 		function duracionTexto(h) {
 			if (!h.horaFin) return 'sin hora de fin';
@@ -512,80 +448,52 @@
 		let vista = params.get('vista') === 'dia' ? 'dia' : 'semana';
 		let diaVista = parseInt(params.get('dia'), 10) || 0;
 
-		// Con día en la URL, ese; si no, hoy si tiene algo (entrenamientos de L a V o partidos en casa) y si no, el primero que tenga
 		function elegirDiaPorDefecto(todas) {
 			if (diaVista >= 1 && diaVista <= 7) return diaVista;
 			const hoy = new Date().getDay() || 7; // domingo = 7
-			const tiene = d => (DIAS_ENTRENAMIENTO.includes(d) && todas.some(h => h.diaSemana === d)) || PARTIDOS.partidos.some(p => p.diaSemana === d);
-			if (tiene(hoy)) return hoy;
-			const con = [1, 2, 3, 4, 5, 6, 7].find(tiene);
+			if (todas.some(h => h.diaSemana === hoy)) return hoy;
+			const con = [1, 2, 3, 4, 5, 6, 7].find(d => todas.some(h => h.diaSemana === d));
 			return con || 1;
 		}
 
-		// ---- Plantilla de cada cuadrante y modo impresión (A4 horizontal, una hoja por bloque) ----
-		// ent = Entrenamientos, par = Partidos en casa
-		const BLOQUES = {
-			ent: { grid: el('cuadrante'), seccion: el('bloqueEntrenos'), plantilla: null },
-			par: { grid: el('cuadrantePartidos'), seccion: el('bloquePartidos'), plantilla: null }
-		};
-		let modoImpresion = false;
+		// ---- Plantilla del cuadrante y modo impresión (A4 horizontal, una sola hoja) ----
+		let plantilla = null, modoImpresion = false;
 
-		// Con n bloques en la misma hoja, cada uno se reparte el alto útil
-		function aplicarPlantilla(clave, bloquesEnHoja) {
-			const b = BLOQUES[clave];
-			const plantilla = b.plantilla;
+		function aplicarPlantilla() {
 			if (!plantilla) return;
-			const g = b.grid;
+			const g = el('cuadrante');
 			g.style.gridTemplateColumns = '56px ' + plantilla.cols.map(n => 'repeat(' + n + ', minmax(' + (modoImpresion ? 0 : plantilla.minCol) + 'px, 1fr))').join(' ');
-			const fila = modoImpresion ? HorariosCuadrante.alturaFila(plantilla.filas, { alto: HorariosCuadrante.IMPRESION.alto / (bloquesEnHoja || 1) }) : plantilla.alto;
+			const fila = modoImpresion ? HorariosCuadrante.alturaFila(plantilla.filas) : plantilla.alto;
 			g.style.gridTemplateRows = '30px 22px repeat(' + plantilla.filas + ', ' + fila + 'px)';
 			// Mínimo por sub-columna: el cuadrante hace scroll en su caja; al imprimir, sin mínimo
-			g.style.minWidth = modoImpresion ? '' : (56 + plantilla.minCol * plantilla.cols.reduce((a, c) => a + c, 0)) + 'px';
+			g.style.minWidth = modoImpresion ? '' : (56 + plantilla.minCol * plantilla.cols.reduce((a, b) => a + b, 0)) + 'px';
 		}
 
-		const bloqueVisible = clave => !BLOQUES[clave].seccion.hidden;
-		let clavesImpresion = [];
-
-		// claves: los bloques que se imprimen; sin ellas, lo que se ve (en Semana, Entrenamientos como hasta ahora con Ctrl+P)
-		function prepararImpresion(claves) {
+		function prepararImpresion() {
 			if (modoImpresion) return;
-			clavesImpresion = (claves && claves.length ? claves : vista === 'semana' ? ['ent'] : ['ent', 'par'].filter(bloqueVisible)).filter(bloqueVisible);
-			if (!clavesImpresion.length) clavesImpresion = ['ent', 'par'].filter(bloqueVisible);
 			modoImpresion = true;
 			ocultarFicha();
-			const main = document.querySelector('main');
-			clavesImpresion.forEach(k => {
-				main.classList.add('imprime-' + k);
-				BLOQUES[k].grid.style.zoom = '';
-				BLOQUES[k].seccion.querySelector('.cuadrante-scroll').classList.add('modo-impresion');
-				aplicarPlantilla(k, clavesImpresion.length);
-			});
+			const g = el('cuadrante');
+			g.style.zoom = '';
+			document.querySelector('.cuadrante-scroll').classList.add('modo-impresion');
+			aplicarPlantilla();
 			ajustarTextos();
-			// Seguridad: si aun así no cupiera en el alto útil de su parte de la hoja, se reduce todo
-			const util = HorariosCuadrante.IMPRESION.alto / clavesImpresion.length;
-			clavesImpresion.forEach(k => {
-				const total = BLOQUES[k].grid.getBoundingClientRect().height + HorariosCuadrante.IMPRESION.titulo;
-				if (total > util) BLOQUES[k].grid.style.zoom = String(util / total);
-			});
+			// Seguridad: si aun así no cupiera en el alto útil de la hoja, se reduce todo
+			const total = g.getBoundingClientRect().height + HorariosCuadrante.IMPRESION.titulo;
+			if (total > HorariosCuadrante.IMPRESION.alto) g.style.zoom = String(HorariosCuadrante.IMPRESION.alto / total);
 		}
 
 		function terminarImpresion() {
 			if (!modoImpresion) return;
 			modoImpresion = false;
-			const main = document.querySelector('main');
-			Object.keys(BLOQUES).forEach(k => {
-				main.classList.remove('imprime-' + k);
-				BLOQUES[k].grid.style.zoom = '';
-				BLOQUES[k].seccion.querySelector('.cuadrante-scroll').classList.remove('modo-impresion');
-			});
+			el('cuadrante').style.zoom = '';
+			document.querySelector('.cuadrante-scroll').classList.remove('modo-impresion');
 			pintar();
 		}
 
-		window.addEventListener('beforeprint', () => prepararImpresion());
+		window.addEventListener('beforeprint', prepararImpresion);
 		window.addEventListener('afterprint', terminarImpresion);
 		el('btnImprimir').addEventListener('click', () => { prepararImpresion(); window.print(); });
-		el('btnImprimirEntrenos').addEventListener('click', () => { prepararImpresion(['ent']); window.print(); });
-		el('btnImprimirPartidos').addEventListener('click', () => { prepararImpresion(['par']); window.print(); });
 
 		// ---- Texto de los bloques según su tamaño real (medido después de pintar) ----
 		let entradas = [];
@@ -612,21 +520,20 @@
 					// la misma letra); si no cabe, el código corto; y la franja completa, solo la hora de inicio o nada según el sitio
 					const unaLinea = HorariosCuadrante.nivelTexto(rc.height).unaLinea;
 					const med = e.btn.querySelector('.medida');
-					// Cada entrada trae su nombre, su segunda línea (la franja o "vs rival") y la hora de inicio
-					const nombre = e.nombre;
-					const franja = e.segunda;
+					const nombre = e.h.equipoNombre;
+					const franja = e.h.hora + (e.h.horaFin ? '–' + e.h.horaFin : '');
 					cont.style.paddingRight = e.anchoMarcas ? e.anchoMarcas + 'px' : ''; cont.style.paddingLeft = ''; cont.style.paddingTop = '';
 					const disponible = cont.clientWidth - e.anchoMarcas;
 					const cabe = c => med.querySelector(c).getBoundingClientRect().width <= disponible + 0.01;
 					const t = HorariosCuadrante.textoQueCabe(nombre, HorariosCuadrante.codigoEquipo(nombre), cabe('.m-n'));
 					let html;
 					if (t.modo === 'completo') {
-						const segunda = unaLinea ? '' : HorariosCuadrante.franjaQueCabe(franja, e.hora, cabe('.m-f'), cabe('.m-h'));
+						const segunda = unaLinea ? '' : HorariosCuadrante.franjaQueCabe(franja, e.h.hora, cabe('.m-f'), cabe('.m-h'));
 						html = '<span class="l nombre">' + escapar(nombre) + '</span>' + (segunda ? '<span class="l">' + escapar(segunda) + '</span>' : '');
 					} else {
 						// Código corto centrado y, debajo, la hora de inicio si cabe; el código nunca se recorta con «…»
 						html = '<span class="l codigo">' + escapar(t.texto) + '</span>'
-							+ (unaLinea || !cabe('.m-h') ? '' : '<span class="l hora">' + escapar(e.hora) + '</span>');
+							+ (unaLinea || !cabe('.m-h') ? '' : '<span class="l hora">' + escapar(e.h.hora) + '</span>');
 						// Con punto o aviso en la esquina: el código centrado cede sitio por los dos lados, o baja si no hay ancho
 						if (e.anchoMarcas) {
 							if (rc.width - 2 * e.anchoMarcas >= 36) { cont.style.paddingRight = e.anchoMarcas + 'px'; cont.style.paddingLeft = e.anchoMarcas + 'px'; }
@@ -668,25 +575,8 @@
 			return html;
 		}
 
-		const DIAS_LARGOS_MIN = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-
-		// La ficha de un partido en casa: equipo y categoría, rival con su escudo, día y hora, campo tal cual, competición y jornada,
-		// si es oficial o amistoso y si ya tiene convocatoria
-		function fichaPartidoHtml(p) {
-			const f = p.dia.split('-');
-			const competicion = [p.competicion, p.jornada != null ? 'Jornada ' + p.jornada : ''].filter(Boolean).join(' · ');
-			return '<div class="f-titulo">' + escapar(p.equipo) + '</div>'
-				+ '<div class="f-cat"><i style="background:' + colorDe(p.categoria) + '"></i> ' + escapar(p.categoria) + '</div>'
-				+ '<div class="d-flex align-items-center gap-1">' + (p.escudoUrl ? '<img src="' + escapar(p.escudoUrl) + '" alt="" width="20" height="20">' : '') + '<span>vs ' + escapar(p.rival) + '</span></div>'
-				+ '<div>' + DIAS_LARGOS_MIN[p.diaSemana] + ' ' + f[2] + '/' + f[1] + (p.hora ? ' · ' + escapar(p.hora) : ' · sin hora') + '</div>'
-				+ '<div>' + (p.campo ? escapar(p.campo) : 'Sin campo') + '</div>'
-				+ (competicion ? '<div>' + escapar(competicion) + '</div>' : '')
-				+ '<div>' + (p.oficial ? 'Oficial (FFCV)' : 'Amistoso') + '</div>'
-				+ '<div>' + (p.convocatoria ? 'Con convocatoria' : 'Sin convocatoria') + '</div>';
-		}
-
-		function mostrarFicha(btn, h, html) {
-			ficha.innerHTML = html || fichaHtml(h);
+		function mostrarFicha(btn, h) {
+			ficha.innerHTML = fichaHtml(h);
 			ficha.hidden = false;
 			btn.setAttribute('aria-describedby', 'ficha');
 			const rc = btn.getBoundingClientRect();
@@ -718,10 +608,9 @@
 		// ---- Leyenda de colores con filtro rápido: solo resalta (atenúa el resto), no oculta ni recoloca ----
 		const categoriasResaltadas = new Set((params.get('resaltar') || '').split(',').filter(c => categorias.includes(c)));
 
-		function pintarLeyenda(hs, ps) {
+		function pintarLeyenda(hs) {
 			const antes = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cat : null;
-			// El contador de cada categoría suma sus horarios (de lunes a viernes) y sus partidos en casa
-			const cuenta = c => hs.filter(h => h.categoria === c).length + ps.filter(p => p.categoria === c).length;
+			const cuenta = c => hs.filter(h => h.categoria === c).length;
 			el('leyenda').innerHTML = categorias.map(c => '<button type="button" class="leyenda-cat" data-cat="' + escapar(c) + '" aria-pressed="'
 				+ categoriasResaltadas.has(c) + '"><i style="background:' + colorDe(c) + '"></i>' + escapar(c) + ' (' + cuenta(c) + ')</button>').join('')
 				+ (categoriasResaltadas.size ? '<button type="button" class="btn btn-link btn-sm" id="verTodas">Ver todas</button>' : '');
@@ -763,57 +652,9 @@
 			});
 
 			const esDia = vista === 'dia';
-			const ps = partidosVisibles();
-			const diasPar = HorariosCuadrante.diasPartidos(PARTIDOS.partidos);
-
-			// Semana: los dos bloques uno debajo del otro. Día: el día elegido en el bloque que lo tenga (L-J, entrenamientos;
-			// S y D, partidos; V y L, los dos si ese día hay partidos en casa)
-			const verEnt = !esDia || DIAS_ENTRENAMIENTO.includes(diaVista);
-			const verPar = !esDia || diasPar.includes(diaVista);
-			BLOQUES.ent.seccion.hidden = !verEnt;
-			BLOQUES.par.seccion.hidden = !verPar;
-			el('btnImprimir').hidden = !esDia;
-			el('menuImprimir').hidden = esDia;
-
-			entradas = [];
-			if (el('leyendaPuntos')) el('leyendaPuntos').hidden = viendoPublicado();
-			const hsEntreno = hs.filter(h => DIAS_ENTRENAMIENTO.includes(h.diaSemana));
-			pintarLeyenda(hsEntreno, ps);
-
-			if (verEnt) pintarEntrenamientos(hsEntreno, todas, lectura, esDia); else BLOQUES.ent.grid.innerHTML = '';
-			if (verPar) pintarPartidos(ps, esDia, diasPar); else BLOQUES.par.grid.innerHTML = '';
-			pintarPartidosSinHora(ps);
-			pintarCabeceraPartidos(ps);
-
-			ajustarTextos();
-			pintarTabla(hs);
-		}
-
-		// Franjas de 1 px en el borde de un trozo con el trozo contiguo del mismo horario: solo en la parte que el vecino no
-		// cubre (en el «escalón»), porque ahí el borde da a otro horario o al vacío; donde se tocan no hay línea
-		function separadores(r, vecino, lado) {
-			if (!vecino) return '';
-			const a = r.izquierda, b = r.izquierda + r.ancho, va = vecino.izquierda, vb = vecino.izquierda + vecino.ancho;
-			const tramos = [];
-			if (va > a) tramos.push([a, Math.min(va, b)]);
-			if (vb < b) tramos.push([Math.max(vb, a), b]);
-			return tramos.filter(t => t[1] > t[0]).map(t => '<span class="sep ' + lado + '" style="left:' + ((t[0] - a) / r.ancho * 100) + '%;width:' + ((t[1] - t[0]) / r.ancho * 100) + '%"></span>').join('');
-		}
-
-		// Medidor oculto del texto natural (nombre en negrita, segunda línea, hora) para saber si cabe; no se ve ni se imprime
-		function medidorTexto(nombre, segunda, hora) {
-			return '<span class="medida" aria-hidden="true"><span class="m-n"><strong>' + escapar(nombre) + '</strong></span><span class="m-f">'
-				+ escapar(segunda) + '</span><span class="m-h">' + escapar(hora) + '</span></span>';
-		}
-
-		// Un bloque (todos sus trozos) resaltado al pasar el ratón
-		function resaltarEn(g, id, si) {
-			g.querySelectorAll('[data-horario-id="' + id + '"]').forEach(e => e.classList.toggle('resaltado', si));
-		}
-
-		// ---- Bloque Entrenamientos (de lunes a viernes) ----
-		function pintarEntrenamientos(hs, todas, lectura, esDia) {
-			const dias = esDia ? [diaVista] : DIAS_ENTRENAMIENTO;
+			const conFinde = todas.some(h => h.diaSemana >= 6);
+			const dias = esDia ? [diaVista]
+				: conFinde ? [1, 2, 3, 4, 5, 6, 7].filter(d => d <= 5 || todas.some(h => h.diaSemana === d)) : [1, 2, 3, 4, 5];
 			const alto = esDia ? 22 : 25; // px por cada 15 minutos (Semana: un 40 % más alta que antes, 18 -> 25)
 
 			// Recorte del día: de la hora en punto anterior al primer inicio a la hora en punto siguiente al último fin de lo
@@ -822,8 +663,11 @@
 				fin: h.horaFin ? aMin(h.horaFin) : aMin(h.hora) + DURACION_SIN_FIN })), { inicio: INICIO_MINIMO, fin: FIN_MAXIMO });
 			const ini = corte.inicio, fin = corte.fin;
 			const filas = (fin - ini) / PASO;
+			entradas = [];
 			// Los puntos de estado solo si hay algo distinto de "Nuevo" en el borrador (si todo es nuevo ya lo dice la banda)
 			const conPuntos = !viendoPublicado() && todas.some(h => (h.estado || 'SIN_CAMBIOS') !== 'NUEVO');
+			if (el('leyendaPuntos')) el('leyendaPuntos').hidden = viendoPublicado();
+			pintarLeyenda(hs);
 
 			// Las sub-columnas de cada día: solo las que tienen horarios ese día (Els Oms Fútbol siempre con sus dos mitades)
 			let siguiente = 2;
@@ -842,8 +686,8 @@
 			const g = el('cuadrante');
 			g.innerHTML = '';
 			g.classList.toggle('vista-dia', esDia);
-			BLOQUES.ent.plantilla = { filas, alto, minCol: esDia ? 150 : 90, cols: infoDia.map(x => x.cols.length) };
-			aplicarPlantilla('ent', modoImpresion ? clavesImpresion.length : 1);
+			plantilla = { filas, alto, minCol: esDia ? 150 : 90, cols: infoDia.map(x => x.cols.length) };
+			aplicarPlantilla();
 			el('tituloImpresion').textContent = 'Horarios de entrenamiento · ' + (el('tituloImpresion').dataset.temporada || '') + ' · ' + (esDia ? DIAS[diaVista] : 'Semana')
 				+ (el('tituloImpresion').dataset.borrador === 'true' && !viendoPublicado() ? ' (borrador sin cargar)' : '');
 
@@ -881,7 +725,25 @@
 			// con otros dos, un tercio) y el ancho cambia a lo largo del bloque. Un horario son uno o varios rectángulos
 			// que se ven como una sola pieza. Campo entero cuenta en Mitad 1 y en Mitad 2 y cubre las dos.
 			const idDe = h => h.borradorId != null ? 'b' + h.borradorId : 'h' + h.horarioId;
+			const resaltar = (id, si) => g.querySelectorAll('[data-horario-id="' + id + '"]').forEach(e => e.classList.toggle('resaltado', si));
 			const ordenFijo = (p, q) => p.a - q.a || p.h.ordenEquipo - q.h.ordenEquipo || p.h.equipoNombre.localeCompare(q.h.equipoNombre);
+
+			// Franjas de 1 px en el borde de un trozo con el trozo contiguo del mismo horario: solo en la parte que el vecino no
+			// cubre (en el «escalón»), porque ahí el borde da a otro horario o al vacío; donde se tocan no hay línea
+			function separadores(r, vecino, lado) {
+				if (!vecino) return '';
+				const a = r.izquierda, b = r.izquierda + r.ancho, va = vecino.izquierda, vb = vecino.izquierda + vecino.ancho;
+				const tramos = [];
+				if (va > a) tramos.push([a, Math.min(va, b)]);
+				if (vb < b) tramos.push([Math.max(vb, a), b]);
+				return tramos.filter(t => t[1] > t[0]).map(t => '<span class="sep ' + lado + '" style="left:' + ((t[0] - a) / r.ancho * 100) + '%;width:' + ((t[1] - t[0]) / r.ancho * 100) + '%"></span>').join('');
+			}
+
+			// Medidor oculto del texto natural (nombre en negrita, franja, hora) para saber si cabe; no se ve ni se imprime
+			function medidor(h) {
+				return '<span class="medida" aria-hidden="true"><span class="m-n"><strong>' + escapar(h.equipoNombre) + '</strong></span><span class="m-f">'
+					+ escapar(h.hora + (h.horaFin ? '–' + h.horaFin : '')) + '</span><span class="m-h">' + escapar(h.hora) + '</span></span>';
+			}
 
 			function dibujarHorario(x, b, rectangulos, posicionColumna, columnas) {
 				const h = b.h;
@@ -912,8 +774,8 @@
 					btn.style.marginTop = previo ? '0' : '1px';
 					btn.style.marginBottom = siguiente ? '0' : '1px';
 					btn.setAttribute('aria-label', h.equipoNombre + ', ' + DIAS[h.diaSemana] + ' ' + h.hora + (h.horaFin ? '–' + h.horaFin : ''));
-					btn.addEventListener('mouseenter', () => { resaltarEn(g, id, true); if (!atenuado) mostrarFicha(btn, h); });
-					btn.addEventListener('mouseleave', () => { resaltarEn(g, id, false); ocultarFicha(); });
+					btn.addEventListener('mouseenter', () => { resaltar(id, true); if (!atenuado) mostrarFicha(btn, h); });
+					btn.addEventListener('mouseleave', () => { resaltar(id, false); ocultarFicha(); });
 					btn.addEventListener('focus', () => { if (!atenuado) mostrarFicha(btn, h); });
 					btn.addEventListener('blur', ocultarFicha);
 					btn.addEventListener('click', () => abrirEdicion(h));
@@ -924,9 +786,9 @@
 						if (conPuntos && estado !== 'SIN_CAMBIOS') marcas += '<span class="punto ' + estado.toLowerCase() + '"></span>';
 						if (h.cambiadoEnApp) marcas += '<span class="conflicto" aria-label="Cambiado en la app mientras tanto"><i class="bi bi-exclamation-triangle-fill"></i></span>';
 					}
-					btn.innerHTML = '<span class="contenido"></span>' + (j === mayor ? medidorTexto(h.equipoNombre, h.hora + (h.horaFin ? '–' + h.horaFin : ''), h.hora) : '') + (marcas ? '<span class="marcas">' + marcas + '</span>' : '')
+					btn.innerHTML = '<span class="contenido"></span>' + (j === mayor ? medidor(h) : '') + (marcas ? '<span class="marcas">' + marcas + '</span>' : '')
 						+ separadores(r, previo, 'arriba') + separadores(r, siguiente, 'abajo');
-					entradas.push({ btn, nombre: h.equipoNombre, segunda: h.hora + (h.horaFin ? '–' + h.horaFin : ''), hora: h.hora, texto: j === mayor, ultimo, etiquetaDur, anchoMarcas: marcas ? (marcas.indexOf('conflicto') >= 0 && marcas.indexOf('punto') >= 0 ? 30 : 16) : 0 });
+					entradas.push({ btn, h, texto: j === mayor, ultimo, etiquetaDur, anchoMarcas: marcas ? (marcas.indexOf('conflicto') >= 0 && marcas.indexOf('punto') >= 0 ? 30 : 16) : 0 });
 					g.appendChild(btn);
 				});
 			}
@@ -952,157 +814,9 @@
 				enteros.forEach(b => dibujarHorario(x, b, [{ inicio: b.a, fin: b.b, izquierda: 0, ancho: 1 }], x.cols.findIndex(c => c.clave === 'M1'), 2));
 			});
 
-		}
+			ajustarTextos();
 
-		// ---- Bloque Partidos en casa (solo lectura) ----
-		const FECHA_DIA = d => ({ 5: PARTIDOS.viernes, 6: PARTIDOS.sabado, 7: PARTIDOS.domingo, 1: PARTIDOS.lunes })[d];
-		const ddmm = iso => iso.split('-')[2] + '/' + iso.split('-')[1];
-		const MIN_PARTIDOS_DEFECTO = { inicio: 9 * 60, fin: 14 * 60 };
-
-		function pintarPartidos(ps, esDia, diasPar) {
-			const dias = esDia ? [diaVista] : diasPar;
-			const alto = esDia ? 22 : 25;
-			const ordenFijo = (p, q) => p.a - q.a || p.p.ordenEquipo - q.p.ordenEquipo || p.p.equipo.localeCompare(q.p.equipo);
-
-			// Por día y columna: los partidos con hora, con el fin de cada uno (hasta el siguiente de la columna o su duración normal)
-			const porDia = {};
-			dias.forEach(d => {
-				const porColumna = {};
-				ps.filter(p => p.diaSemana === d && p.hora).forEach(p => { (porColumna[p.columna] = porColumna[p.columna] || []).push({ p, a: aMin(p.hora), b: 0 }); });
-				Object.keys(porColumna).forEach(clave => {
-					const lista = porColumna[clave].sort(ordenFijo);
-					const fines = HorariosCuadrante.finPartidos(lista.map(b => ({ id: b.p.id, inicio: b.a, columna: clave })));
-					lista.forEach(b => { b.b = fines[b.p.id]; });
-				});
-				porDia[d] = porColumna;
-			});
-
-			// Recorte propio: de la primera hora con partido a la última (una sola franja aunque haya mañana y tarde)
-			const todos = dias.flatMap(d => Object.values(porDia[d]).flat());
-			const corte = HorariosCuadrante.recorteDia(todos.map(b => ({ inicio: b.a, fin: b.b })), MIN_PARTIDOS_DEFECTO);
-			const ini = corte.inicio, filas = (corte.fin - corte.inicio) / PASO;
-
-			let siguiente = 2;
-			const infoDia = dias.map(d => {
-				let cols = COLUMNAS_PARTIDOS.filter(c => porDia[d][c.clave]);
-				const vacio = !cols.length;
-				if (vacio) cols = [{ clave: 'VACIO', corto: 'Sin partidos', largo: 'Sin partidos en casa' }];
-				const info = { d, cols, vacio, inicio: siguiente };
-				siguiente += cols.length;
-				return info;
-			});
-
-			const g = BLOQUES.par.grid;
-			g.innerHTML = '';
-			g.classList.toggle('vista-dia', esDia);
-			BLOQUES.par.plantilla = { filas, alto, minCol: esDia ? 150 : 90, cols: infoDia.map(x => x.cols.length) };
-			aplicarPlantilla('par', 1);
-
-			const corner = document.createElement('div'); corner.className = 'esquina'; corner.style.gridRow = '1 / span 2'; corner.style.gridColumn = 1; corner.style.borderLeft = '0'; g.appendChild(corner);
-			infoDia.forEach(x => {
-				const c = document.createElement('div'); c.className = 'cabecera-dia'; c.textContent = DIAS[x.d] + ' ' + ddmm(FECHA_DIA(x.d));
-				c.style.gridColumn = x.inicio + ' / span ' + x.cols.length; c.style.gridRow = 1; g.appendChild(c);
-				x.cols.forEach((col, k) => {
-					const z = document.createElement('div'); z.className = 'cabecera-zona' + (k === 0 ? ' ini-dia' : '');
-					z.textContent = col.corto; z.title = col.largo; z.dataset.clave = col.clave;
-					z.style.gridColumn = x.inicio + k; z.style.gridRow = 2; g.appendChild(z);
-				});
-				if (x.vacio) {
-					const v = document.createElement('div'); v.className = 'vacio-dia'; v.textContent = 'Sin partidos en casa';
-					v.style.gridColumn = x.inicio; g.appendChild(v);
-				}
-			});
-
-			for (let r = 0; r < filas; r++) {
-				const m = ini + r * PASO;
-				const tipo = m % 60 === 0 ? ' h0' : m % 30 === 0 ? ' h30' : '';
-				const et = document.createElement('div'); et.className = 'etiqueta-hora' + tipo; et.style.gridColumn = 1; et.style.gridRow = r + 3;
-				if (m % 60 === 0) et.textContent = aHora(m); else if (m % 30 === 0) et.textContent = ':30';
-				g.appendChild(et);
-				infoDia.forEach(x => x.cols.forEach((col, k) => {
-					const c = document.createElement('div'); c.className = 'celda fija' + tipo + (k === 0 ? ' ini-dia' : '');
-					c.style.gridColumn = x.inicio + k; c.style.gridRow = r + 3;
-					g.appendChild(c);
-				}));
-			}
-
-			infoDia.forEach(x => {
-				Object.keys(porDia[x.d]).forEach(clave => {
-					const lista = porDia[x.d][clave];
-					const res = HorariosCuadrante.tramosDeBloques(lista.map((b, i) => ({ id: i, inicio: b.a, fin: b.b })));
-					const posicion = x.cols.findIndex(c => c.clave === clave);
-					lista.forEach((b, i) => dibujarPartido(g, x, b, res[i], posicion, ini));
-				});
-			});
-		}
-
-		function dibujarPartido(g, x, b, rectangulos, posicion, ini) {
-			const p = b.p;
-			const id = 'p' + p.id;
-			const mayor = HorariosCuadrante.indiceMayor(rectangulos);
-			const atenuado = categoriasResaltadas.size > 0 && !categoriasResaltadas.has(p.categoria);
-			const html = fichaPartidoHtml(p);
-
-			rectangulos.forEach((r, j) => {
-				const ultimo = j === rectangulos.length - 1;
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.dataset.horarioId = id;
-				btn.className = 'bloque' + (j === 0 ? ' pieza-primera' : '') + (ultimo ? ' pieza-ultima' : '') + (atenuado ? ' atenuado' : '');
-				btn.style.background = colorDe(p.categoria);
-				btn.style.gridColumn = String(x.inicio + posicion);
-				btn.style.gridRow = (3 + Math.round((r.inicio - ini) / PASO)) + ' / span ' + Math.max(1, Math.round((r.fin - r.inicio) / PASO));
-				btn.style.width = 'calc(' + (r.ancho * 100) + '% - 2px)';
-				btn.style.marginLeft = 'calc(' + (r.izquierda * 100) + '% + 1px)';
-				const previo = j > 0 ? rectangulos[j - 1] : null, siguiente = j < rectangulos.length - 1 ? rectangulos[j + 1] : null;
-				btn.style.marginTop = previo ? '0' : '1px';
-				btn.style.marginBottom = siguiente ? '0' : '1px';
-				btn.setAttribute('aria-label', p.equipo + ' vs ' + p.rival + ', ' + DIAS[p.diaSemana] + ' ' + p.hora);
-				btn.addEventListener('mouseenter', () => { resaltarEn(g, id, true); if (!atenuado) mostrarFicha(btn, null, html); });
-				btn.addEventListener('mouseleave', () => { resaltarEn(g, id, false); ocultarFicha(); });
-				btn.addEventListener('focus', () => { if (!atenuado) mostrarFicha(btn, null, html); });
-				btn.addEventListener('blur', ocultarFicha);
-				// Aquí no se edita nada: se abre el partido en Calendario/Resultados
-				btn.addEventListener('click', () => { window.location.href = enlacePartido(p.id); });
-				btn.innerHTML = '<span class="contenido"></span>' + (j === mayor ? medidorTexto(p.equipo, 'vs ' + p.rival, p.hora) : '')
-					+ separadores(r, previo, 'arriba') + separadores(r, siguiente, 'abajo');
-				entradas.push({ btn, nombre: p.equipo, segunda: 'vs ' + p.rival, hora: p.hora, texto: j === mayor, ultimo, etiquetaDur: '', anchoMarcas: 0 });
-				g.appendChild(btn);
-			});
-		}
-
-		const enlacePartido = id => URL_CALENDARIO + '?partido=' + encodeURIComponent(id);
-
-		// Partidos en casa sin hora: no se pintan en el cuadrante
-		function pintarPartidosSinHora(ps) {
-			const sin = ps.filter(p => !p.hora && (vista !== 'dia' || p.diaSemana === diaVista));
-			el('partidosSinHora').hidden = !sin.length;
-			el('listaPartidosSinHora').innerHTML = sin.map(p => '<li><a href="' + escapar(enlacePartido(p.id)) + '"><strong>' + escapar(p.equipo) + '</strong></a> vs '
-				+ escapar(p.rival) + ' · ' + DIAS_LARGOS_MIN[p.diaSemana] + ' ' + ddmm(p.dia) + '</li>').join('');
-		}
-
-		// Título del bloque, selector de fin de semana (los enlaces conservan los demás filtros de la URL) y título de impresión
-		const FS_ANTERIOR = new URL(el('fsAnterior').href, window.location.href).searchParams.get('fs');
-		const FS_SIGUIENTE = new URL(el('fsSiguiente').href, window.location.href).searchParams.get('fs');
-
-		function enlaceFs(fs) {
-			const q = new URLSearchParams(window.location.search);
-			q.set('fs', fs);
-			return window.location.pathname + '?' + q.toString();
-		}
-
-		function pintarCabeceraPartidos(ps) {
-			const et = HorariosCuadrante.etiquetasFinDeSemana(PARTIDOS.viernes);
-			el('cabeceraPartidos').innerHTML = 'Partidos en casa · ' + escapar(et.cabecera)
-				+ ' <span class="badge bg-secondary ms-1">' + ps.length + (ps.length === 1 ? ' partido' : ' partidos') + '</span>';
-			el('fsTexto').textContent = et.selector;
-			el('fsAnterior').href = enlaceFs(FS_ANTERIOR);
-			el('fsSiguiente').href = enlaceFs(FS_SIGUIENTE);
-			el('tituloImpresionPartidos').textContent = 'Partidos en casa · ' + et.cabecera + (vista === 'dia' ? ' · ' + DIAS[diaVista] : '');
-		}
-
-		// Tabla de todos los horarios (también los de sábado y domingo, que el cuadrante de entrenamientos no pinta)
-		function pintarTabla(hs) {
+			// Tabla imprimible
 			const orden = hs.slice().sort((x, y) => x.ordenEquipo - y.ordenEquipo || x.diaSemana - y.diaSemana || x.hora.localeCompare(y.hora));
 			document.querySelector('#tablaHorarios tbody').innerHTML = orden.map(h =>
 				'<tr><td>' + escapar(h.equipoNombre) + '</td><td>' + DIAS[h.diaSemana] + '</td><td>' + escapar(h.hora) + (h.horaFin ? ' – ' + escapar(h.horaFin) : '')
@@ -1110,6 +824,7 @@
 				+ ETIQUETAS_ESTADO[h.estado || 'SIN_CAMBIOS'] + '</td></tr>').join('')
 				|| '<tr><td colspan="8" class="text-center text-muted">No hay horarios.</td></tr>';
 		}
+
 		// Equipos sin horario: enlaces que abren "Nuevo horario". Con borrador salen del borrador; viendo lo publicado, de lo publicado
 		function sinHorarioActual() {
 			if (!viendoPublicado()) return DATOS.equiposSinHorario;

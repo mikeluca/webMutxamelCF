@@ -1,9 +1,6 @@
 package com.mikedev.mutxamelcf.mvc.controller;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,13 +19,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mikedev.mutxamelcf.model.ComparacionBorrador;
 import com.mikedev.mutxamelcf.model.CuadranteBorradorResponse;
 import com.mikedev.mutxamelcf.model.HorarioBorradorFila;
-import com.mikedev.mutxamelcf.model.PartidosCasaResponse;
 import com.mikedev.mutxamelcf.model.ResultadoCarga;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.service.HorarioBorradorService;
-import com.mikedev.mutxamelcf.service.PartidosCasaService;
 import com.mikedev.mutxamelcf.service.TemporadaService;
-import com.mikedev.mutxamelcf.serviceimpl.FinDeSemana;
 
 /**
  * Horarios de entrenamiento de todo el club (cuadrante semanal). Solo SUPER y ADMIN (ver PermisosPanel).
@@ -46,20 +40,17 @@ public class HorariosAdminController {
 
     private final HorarioBorradorService borradorService;
     private final TemporadaService temporadaService;
-    private final PartidosCasaService partidosCasaService;
     private final ObjectMapper objectMapper;
 
     public HorariosAdminController(HorarioBorradorService borradorService, TemporadaService temporadaService,
-            PartidosCasaService partidosCasaService, ObjectMapper objectMapper) {
+            ObjectMapper objectMapper) {
         this.borradorService = borradorService;
         this.temporadaService = temporadaService;
-        this.partidosCasaService = partidosCasaService;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping
-    public String ver(@RequestParam(required = false) Long temporadaId, @RequestParam(required = false) String fs,
-            Model model) throws JsonProcessingException {
+    public String ver(@RequestParam(required = false) Long temporadaId, Model model) throws JsonProcessingException {
 
         List<TemporadaDTO> temporadas = temporadaService.obtenerTodos();
         TemporadaDTO seleccionada = temporadaId != null ? temporadaService.obtenerPorId(temporadaId)
@@ -94,55 +85,7 @@ public class HorariosAdminController {
         model.addAttribute("ultimoCambio", cuadrante.ultimoCambio());
         model.addAttribute("cuadranteJson", objectMapper.writeValueAsString(cuadrante));
 
-        // El bloque Entrenamientos es de lunes a viernes: los horarios activos de sábado o domingo no se pintan, se avisa
-        List<HorarioBorradorFila> enFinDeSemana = cuadrante.horarios().stream()
-                .filter(h -> h.activo() && h.diaSemana() >= 6).toList();
-        model.addAttribute("horariosFinDeSemana", enFinDeSemana.size());
-        model.addAttribute("equiposHorariosFinDeSemana", enFinDeSemana.stream().map(HorarioBorradorFila::equipoNombre)
-                .distinct().collect(Collectors.joining(", ")));
-
-        // Bloque Partidos en casa: el fin de semana elegido (?fs=, el viernes) o el de hoy; es independiente de la temporada
-        PartidosCasaResponse partidos = partidosEnCasa(parsearFecha(fs), model);
-        LocalDate viernes = LocalDate.parse(partidos.viernes());
-        model.addAttribute("partidosJson", objectMapper.writeValueAsString(partidos));
-        model.addAttribute("fsViernes", partidos.viernes());
-        model.addAttribute("fsAnterior", viernes.minusWeeks(1).toString());
-        model.addAttribute("fsSiguiente", viernes.plusWeeks(1).toString());
-
         return "admin/horarios";
-    }
-
-    private PartidosCasaResponse partidosEnCasa(LocalDate fecha, Model model) {
-
-        try {
-
-            return partidosCasaService.partidosEnCasa(fecha);
-
-        } catch (DataAccessException e) {
-
-            logger.error("Error de base de datos al leer los partidos en casa del fin de semana: {}", e.getMessage(), e);
-            model.addAttribute("errorPartidos",
-                    "No se han podido cargar los partidos en casa: error de base de datos. Revisa los registros del servidor.");
-
-            LocalDate viernes = FinDeSemana.viernes(fecha != null ? fecha : LocalDate.now());
-
-            return new PartidosCasaResponse(viernes.toString(), viernes.plusDays(1).toString(),
-                    viernes.plusDays(2).toString(), FinDeSemana.lunes(viernes).toString(), List.of());
-        }
-    }
-
-    /** La fecha de ?fs=yyyy-MM-dd, o null si no viene o no es una fecha (entonces vale el fin de semana de hoy). */
-    static LocalDate parsearFecha(String texto) {
-
-        if (texto == null || texto.isBlank()) {
-            return null;
-        }
-
-        try {
-            return LocalDate.parse(texto.trim());
-        } catch (DateTimeParseException e) {
-            return null;
-        }
     }
 
     @PostMapping("/guardar")

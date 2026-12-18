@@ -52,22 +52,13 @@ public class CoordinacionDaoImpl implements CoordinacionDao {
 
 	@Override
 	public List<PartidoCoordinacion> partidosEntre(LocalDate desde, LocalDate hasta) {
-		long temporadaId = TemporadaActivaId.obtenerOMenosUno(jdbcTemplate);
-
 		return jdbcTemplate.query("""
 				SELECT P.ID, P.EQUIPO_ID, E.NOMBRE, P.RIVAL, P.DIA, P.HORA, P.ES_LOCAL, P.CANCELADO,
 				       P.GOLES_FAVOR, P.RESULTADO,
 				       CASE WHEN EXISTS (SELECT 1 FROM CONVOCATORIAS C WHERE C.PARTIDO_ID = P.ID)
-				            THEN 1 ELSE 0 END AS CON_CONVOCATORIA,
-				       P.CAMPO, E.CATEGORIA, COALESCE(ET.MODALIDAD, E.MODALIDAD) AS MODALIDAD, E.ORDEN,
-				       P.CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
-				                         FROM CLUBES_RIVALES CR WHERE CR.ID = P.CLUB_RIVAL_ID) AS ESCUDO_VERSION,
-				       P.ORIGEN, P.JORNADA,
-				       (SELECT MIN(F.COMPETICION) FROM EQUIPOS_FFCV F
-				        WHERE F.EQUIPO_ID = E.ID AND (? < 0 OR F.TEMPORADA_ID = ?)) AS COMPETICION
+				            THEN 1 ELSE 0 END AS CON_CONVOCATORIA
 				FROM PARTIDOS P
 				JOIN EQUIPO E ON E.ID = P.EQUIPO_ID
-				LEFT JOIN EQUIPO_TEMPORADA ET ON ET.EQUIPO_ID = E.ID AND ET.TEMPORADA_ID = ?
 				WHERE P.DIA BETWEEN ? AND ?
 				ORDER BY E.ORDEN, E.NOMBRE, P.DIA, P.ID
 				""",
@@ -76,22 +67,14 @@ public class CoordinacionDaoImpl implements CoordinacionDao {
 					boolean local = rs.wasNull() || esLocal == 1;
 					int golesFavor = rs.getInt("GOLES_FAVOR");
 					boolean sinGoles = rs.wasNull();
-					long club = rs.getLong("CLUB_RIVAL_ID");
-					Long clubId = rs.wasNull() ? null : club;
-					long version = rs.getLong("ESCUDO_VERSION");
-					Long escudoVersion = rs.wasNull() ? null : version;
-					int jornada = rs.getInt("JORNADA");
-					Integer jornadaValor = rs.wasNull() ? null : jornada;
 
 					return new PartidoCoordinacion(
 							rs.getLong("ID"), rs.getLong("EQUIPO_ID"), rs.getString("NOMBRE"), rs.getString("RIVAL"),
 							rs.getDate("DIA").toLocalDate(), rs.getString("HORA"), local,
 							rs.getInt("CANCELADO") == 1, sinGoles ? null : golesFavor, rs.getString("RESULTADO"),
-							rs.getInt("CON_CONVOCATORIA") == 1, rs.getString("CAMPO"), rs.getString("CATEGORIA"),
-							rs.getString("MODALIDAD"), rs.getString("ORDEN"), clubId, escudoVersion,
-							rs.getString("ORIGEN"), jornadaValor, rs.getString("COMPETICION"));
+							rs.getInt("CON_CONVOCATORIA") == 1);
 				},
-				temporadaId, temporadaId, temporadaId, Date.valueOf(desde), Date.valueOf(hasta));
+				Date.valueOf(desde), Date.valueOf(hasta));
 	}
 
 	@Override

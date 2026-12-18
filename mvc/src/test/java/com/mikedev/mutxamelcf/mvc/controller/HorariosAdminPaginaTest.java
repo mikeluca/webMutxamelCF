@@ -36,13 +36,10 @@ import com.mikedev.mutxamelcf.model.CuadranteBorradorResponse;
 import com.mikedev.mutxamelcf.model.DatosHorario;
 import com.mikedev.mutxamelcf.model.EquipoSinHorarioResponse;
 import com.mikedev.mutxamelcf.model.HorarioBorradorFila;
-import com.mikedev.mutxamelcf.model.PartidoCasaFila;
-import com.mikedev.mutxamelcf.model.PartidosCasaResponse;
 import com.mikedev.mutxamelcf.model.ResultadoCarga;
 import com.mikedev.mutxamelcf.model.ResumenHorario;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.service.HorarioBorradorService;
-import com.mikedev.mutxamelcf.service.PartidosCasaService;
 import com.mikedev.mutxamelcf.service.TemporadaService;
 
 /** La pantalla /admin/horarios del panel con la plantilla y la seguridad reales. */
@@ -57,15 +54,13 @@ class HorariosAdminPaginaTest {
     private HorarioBorradorService borradorService;
     @MockBean
     private TemporadaService temporadaService;
-    @MockBean
-    private PartidosCasaService partidosCasaService;
 
     @Autowired
     private MockMvc mockMvc;
 
     @BeforeEach
     void datos() {
-        reset(borradorService, temporadaService, partidosCasaService);
+        reset(borradorService, temporadaService);
 
         TemporadaDTO actual = new TemporadaDTO();
         actual.setId(5L);
@@ -77,7 +72,6 @@ class HorariosAdminPaginaTest {
         when(temporadaService.obtenerTemporadaActiva()).thenReturn(actual);
         when(temporadaService.obtenerPorId(5L)).thenReturn(actual);
         when(borradorService.cuadrante(5L)).thenReturn(sinBorrador());
-        when(partidosCasaService.partidosEnCasa(any())).thenReturn(finDeSemana(List.of()));
     }
 
     private static HorarioBorradorFila fila(Long borradorId, Long horarioId, int dia, String hora, String estado,
@@ -120,7 +114,7 @@ class HorariosAdminPaginaTest {
         for (String rol : List.of("SUPER", "ADMIN")) {
             mockMvc.perform(get("/admin/horarios").with(user("u").roles(rol)))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Entrenamientos (lunes a viernes)")))
+                    .andExpect(content().string(containsString("Horarios de entrenamiento")))
                     .andExpect(content().string(containsString("Alev\\u00EDn A")))
                     .andExpect(content().string(containsString("Alev\\u00EDn B")))
                     .andExpect(content().string(containsString("Nuevo horario")))
@@ -336,141 +330,6 @@ class HorariosAdminPaginaTest {
                 .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 
         org.assertj.core.api.Assertions.assertThat(js).contains("function alturaFila(filas, medidas)").contains("IMPRESION");
-    }
-
-    // ---- los dos bloques: entrenamientos (L-V) y partidos en casa -----------------------------------------------------------
-
-    private static PartidosCasaResponse finDeSemana(List<PartidoCasaFila> partidos) {
-        return new PartidosCasaResponse("2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", partidos);
-    }
-
-    private static PartidoCasaFila partido(long id, String dia, int diaSemana, String hora) {
-        return new PartidoCasaFila(id, 10L, "Alevín A", "Alevín", 1, dia, diaSemana, hora, "Hércules", "Els Oms", "F8", "F8",
-                true, "Alevín Primera", 12, "/api/public/escudos-rivales/7?v=2", false);
-    }
-
-    @Test
-    void laPaginaTieneLosDosBloquesYElDeEntrenamientosEsDeLunesAViernes() throws Exception {
-        String html = mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-
-        org.assertj.core.api.Assertions.assertThat(html)
-                .contains("id=\"bloqueEntrenos\"").contains("Entrenamientos (lunes a viernes)")
-                .contains("id=\"bloquePartidos\"").contains("id=\"cabeceraPartidos\"").contains("id=\"cuadrantePartidos\"")
-                // Primero Entrenamientos y después Partidos en casa
-                .containsPattern("(?s)id=\"bloqueEntrenos\".*id=\"bloquePartidos\"")
-                // Entrenamientos solo pinta de lunes a viernes: ni sábado ni domingo
-                .contains("const DIAS_ENTRENAMIENTO = [1, 2, 3, 4, 5];").contains("function pintarEntrenamientos(")
-                .contains("const dias = esDia ? [diaVista] : DIAS_ENTRENAMIENTO;")
-                .doesNotContain("conFinde")
-                // Partidos: sábado y domingo siempre y viernes o lunes solo si ese día hay partido en casa (diasPartidos)
-                .contains("HorariosCuadrante.diasPartidos(PARTIDOS.partidos)").contains("HorariosCuadrante.finPartidos(")
-                .contains("Sin partidos en casa").contains("Partidos en casa sin hora").contains("id=\"partidosSinHora\"")
-                // Cuadrante de solo lectura: al pulsar se abre el partido en Calendario/Resultados
-                .contains("enlacePartido(").contains("?partido=")
-                // Los dos bloques con su propio recorte de horas
-                .contains("MIN_PARTIDOS_DEFECTO").contains("function pintarPartidos(");
-
-        String js = new String(new org.springframework.core.io.ClassPathResource("static/js/horarios-cuadrante.js")
-                .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-
-        org.assertj.core.api.Assertions.assertThat(js).contains("function finPartidos(").contains("function diasPartidos(")
-                .contains("DURACION_F11 = 120").contains("DURACION_F8 = 60");
-    }
-
-    @Test
-    void loshorariosActivosDeSabadoODomingoSeAvisanEnElBloqueDeEntrenamientosConLosEquiposEnElTitle() throws Exception {
-        List<HorarioBorradorFila> filas = List.of(
-                fila(null, 20L, 2, "18:00", "SIN_CAMBIOS", false, null),
-                fila(null, 21L, 6, "10:00", "SIN_CAMBIOS", false, null),
-                new HorarioBorradorFila(null, 22L, 11L, "Alevín B", "Alevín", 2, 7, "11:00", "12:30", "Els Oms", true,
-                        "SIN_CAMBIOS", false, null),
-                new HorarioBorradorFila(null, 23L, 12L, "Infantil A", "Infantil", 3, 6, "11:00", "12:30", "Els Oms", false,
-                        "SIN_CAMBIOS", false, null));
-        when(borradorService.cuadrante(5L)).thenReturn(new CuadranteBorradorResponse(5L, false, false, 0, null, null, filas,
-                filas, List.of(), List.of("Els Oms")));
-
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"avisoFinDeSemana\"")))
-                .andExpect(content().string(containsString("title=\"Alevín A, Alevín B\"")))
-                .andExpect(content().string(containsString("Hay 2 horarios de entrenamiento en sábado o domingo que no se muestran aquí")));
-    }
-
-    @Test
-    void sinHorariosDeFinDeSemanaNoSaleElAviso() throws Exception {
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("id=\"avisoFinDeSemana\""))));
-    }
-
-    @Test
-    void elFormularioDelHorarioSigueDejandoElegirCualquierDia() throws Exception {
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(content().string(containsString("<option value=\"6\">Sábado</option>")))
-                .andExpect(content().string(containsString("<option value=\"7\">Domingo</option>")));
-    }
-
-    @Test
-    void sinFsSePideElFinDeSemanaDeHoyYConFsElElegido() throws Exception {
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN"))).andExpect(status().isOk());
-        verify(partidosCasaService).partidosEnCasa(null);
-
-        mockMvc.perform(get("/admin/horarios?fs=2026-12-25").with(user("u").roles("ADMIN"))).andExpect(status().isOk());
-        verify(partidosCasaService).partidosEnCasa(java.time.LocalDate.of(2026, 12, 25));
-
-        // Una fecha que no es fecha vale como si no viniera
-        mockMvc.perform(get("/admin/horarios?fs=pepe").with(user("u").roles("ADMIN"))).andExpect(status().isOk());
-        verify(partidosCasaService, org.mockito.Mockito.times(2)).partidosEnCasa(null);
-    }
-
-    @Test
-    void lasFlechasCambianFsDeSemanaEnSemana() throws Exception {
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"fsAnterior\"")))
-                .andExpect(content().string(containsString("id=\"fsSiguiente\"")))
-                .andExpect(content().string(containsString("href=\"/admin/horarios?temporadaId=5&amp;fs=2026-12-11\"")))
-                .andExpect(content().string(containsString("href=\"/admin/horarios?temporadaId=5&amp;fs=2026-12-25\"")))
-                .andExpect(content().string(containsString("data-viernes=\"2026-12-18\"")));
-    }
-
-    @Test
-    void losPartidosSalenEnElJsonDeLaPaginaYLaTemporadaNoLosCambia() throws Exception {
-        when(partidosCasaService.partidosEnCasa(any())).thenReturn(finDeSemana(List.of(
-                partido(1L, "2026-12-18", 5, "18:00"), partido(2L, "2026-12-19", 6, null))));
-
-        mockMvc.perform(get("/admin/horarios?temporadaId=5&fs=2026-12-18").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("diaSemana\\\":5")))
-                .andExpect(content().string(containsString("columna\\\":\\\"F8\\\"")))
-                .andExpect(content().string(containsString("escudoUrl\\\":\\\"\\/api\\/public\\/escudos-rivales\\/7?v=2")));
-    }
-
-    @Test
-    void siFallaLaBaseDeDatosDeLosPartidosLaPaginaSigueYAvisa() throws Exception {
-        when(partidosCasaService.partidosEnCasa(any())).thenThrow(new org.springframework.dao.DataRetrievalFailureException("x"));
-
-        mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No se han podido cargar los partidos en casa")))
-                .andExpect(content().string(containsString("Entrenamientos (lunes a viernes)")));
-    }
-
-    @Test
-    void elDesplegableDeImprimirTieneLasDosOpcionesYElBotonDeDiaImprimeLoQueSeVe() throws Exception {
-        String html = mockMvc.perform(get("/admin/horarios").with(user("u").roles("ADMIN")))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-
-        org.assertj.core.api.Assertions.assertThat(html)
-                .contains("id=\"menuImprimir\"").contains("data-bs-toggle=\"dropdown\"")
-                .contains("id=\"btnImprimirEntrenos\"").contains("Imprimir entrenamientos")
-                .contains("id=\"btnImprimirPartidos\"").contains("Imprimir partidos del fin de semana")
-                .containsPattern("id=\"btnImprimir\"[^>]*hidden")
-                // Cada opción imprime solo su bloque, en la misma hoja A4 apaisada
-                .contains("prepararImpresion(['ent'])").contains("prepararImpresion(['par'])")
-                .contains("main:not(.imprime-ent) > #bloqueEntrenos").contains("main:not(.imprime-par) > #bloquePartidos")
-                .contains("id=\"tituloImpresionPartidos\"").contains("'Partidos en casa · ' + et.cabecera");
     }
 
     // ---- guardar en el borrador -----------------------------------------------------------------------------------------

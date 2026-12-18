@@ -133,61 +133,6 @@ const HorariosCuadrante = (function () {
 		return { inicio, fin };
 	}
 
-	// ---- Bloque Partidos en casa (funciones puras) ----
-
-	/** Duración normal de un partido (minutos): F-11 = 2 h; F-8 y F-5 = 1 h. */
-	const DURACION_F11 = 120;
-	const DURACION_F8 = 60;
-
-	function duracionPartido(columna) {
-		return columna === 'F11' ? DURACION_F11 : DURACION_F8;
-	}
-
-	/**
-	 * Hasta qué hora llega cada partido de UNA columna de UN día. partidos = [{id, inicio, columna}] (inicio en minutos).
-	 * Cada partido llega hasta la hora de inicio del siguiente (el que empieza después; los que empiezan a la vez no cuentan):
-	 * si empieza antes de que acabe la duración normal, se acorta; si empieza más tarde, se alarga hasta él. El último usa su
-	 * duración normal. Devuelve {id: fin} en minutos.
-	 */
-	function finPartidos(partidos) {
-		const fines = {};
-		partidos.forEach(p => {
-			const siguientes = partidos.filter(q => q.inicio > p.inicio).map(q => q.inicio);
-			fines[p.id] = siguientes.length ? Math.min.apply(null, siguientes) : p.inicio + duracionPartido(p.columna);
-		});
-		return fines;
-	}
-
-	/** Los días (1 = lunes ... 7 = domingo) del bloque de partidos, en su orden: viernes y lunes solo si ese día hay partido. */
-	function diasPartidos(partidos) {
-		const hay = d => partidos.some(p => p.diaSemana === d);
-		return [5].filter(hay).concat([6, 7], [1].filter(hay));
-	}
-
-	const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-	const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-
-	function fechaUtc(iso) {
-		const p = String(iso).split('-');
-		return new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)));
-	}
-
-	const dos = n => String(n).padStart(2, '0');
-
-	/**
-	 * Los textos del fin de semana que empieza ese viernes (ISO): cabecera = "fin de semana del 19 al 22 de diciembre"
-	 * (del viernes al lunes; con otro mes, "del 30 de enero al 2 de febrero") y selector = "sáb 19/12 – dom 20/12".
-	 */
-	function etiquetasFinDeSemana(viernesIso) {
-		const v = fechaUtc(viernesIso);
-		const dia = k => new Date(v.getTime() + k * 86400000);
-		const l = dia(3), s = dia(1), d = dia(2);
-		const mismoMes = v.getUTCMonth() === l.getUTCMonth();
-		const cabecera = 'fin de semana del ' + v.getUTCDate() + (mismoMes ? '' : ' de ' + MESES[v.getUTCMonth()]) + ' al ' + l.getUTCDate() + ' de ' + MESES[l.getUTCMonth()];
-		const corto = (f, n) => DIAS_CORTOS[f.getUTCDay()] + ' ' + dos(f.getUTCDate()) + '/' + dos(f.getUTCMonth() + 1);
-		return { cabecera, selector: corto(s) + ' – ' + corto(d) };
-	}
-
 
 	/** Medidas de la hoja A4 apaisada a 96 ppp con márgenes de 8 mm: alto útil (px), título, cabeceras de día/zona y reserva. */
 	const IMPRESION = { alto: 733, titulo: 28, cabeceras: 52, reserva: 6 };
@@ -199,6 +144,5 @@ const HorariosCuadrante = (function () {
 		return Math.floor((m.alto - m.titulo - m.cabeceras - m.reserva) / filas * 100) / 100;
 	}
 
-	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, textoQueCabe, franjaQueCabe, etiquetaDuracion, recorteDia, IMPRESION, alturaFila,
-		DURACION_F11, DURACION_F8, duracionPartido, finPartidos, diasPartidos, etiquetasFinDeSemana };
+	return { tramosDeBloques, indiceMayor, DURACION_NORMAL, DURACION_SIN_FIN, CODIGOS, letraEquipo, codigoEquipo, nivelTexto, textoQueCabe, franjaQueCabe, etiquetaDuracion, recorteDia, IMPRESION, alturaFila };
 })();

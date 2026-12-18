@@ -105,7 +105,7 @@
 									<!-- Una fila por partido existente del equipo -->
 									<tr th:each="partido : ${equipoConPartidos.partidos}" class="partido-fila"
 										th:classappend="${partido.tipo != null ? 'tipo-' + #strings.toLowerCase(partido.tipo) : ''}"
-										th:data-filtro="${partido.rival}" th:data-partido-id="${partido.id}">
+										th:data-filtro="${partido.rival}">
 										<form
 											th:action="@{/admin/calendario-resultados/{id}/actualizar(id=${partido.id})}"
 											method="post">
@@ -1013,27 +1013,6 @@
 	</script>
 
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-
-	<script>
-		// ?partido=ID (desde Panel → Horarios, bloque Partidos en casa): abre el equipo del partido, lo deja a la vista y lo marca
-		(function () {
-			const id = new URLSearchParams(window.location.search).get('partido');
-			if (!id) return;
-			const fila = document.querySelector('tr.partido-fila[data-partido-id="' + id.replace(/[^0-9]/g, '') + '"]');
-			if (!fila) return;
-			const panel = fila.closest('.accordion-collapse');
-			const mostrar = () => {
-				fila.querySelectorAll('td').forEach(td => td.classList.add('table-warning'));
-				fila.scrollIntoView({ block: 'center' });
-			};
-			if (panel && !panel.classList.contains('show')) {
-				panel.addEventListener('shown.bs.collapse', mostrar, { once: true });
-				bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
-			} else {
-				mostrar();
-			}
-		})();
-	</script>
 </body>
 
 </html>
