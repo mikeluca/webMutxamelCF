@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pruebas de horarios-cuadrante.js</title>
+<!--
+	Pruebas de las funciones puras de horarios-cuadrante.js. No hay ejecutor de JS en Maven: se abre este archivo en un navegador
+	(o `chrome --headless --dump-dom horarios-cuadrante.test.html`) y el resultado queda en #resultado ("OK n pruebas" o los fallos).
+-->
+</head>
+<body>
+<pre id="resultado"></pre>
+<script src="../../main/resources/static/js/horarios-cuadrante.js"></script>
+<script>
+	const H = HorariosCuadrante;
+	const fallos = [];
+	let total = 0;
+	const igual = (nombre, real, esperado) => {
+		total++;
+		if (JSON.stringify(real) !== JSON.stringify(esperado)) fallos.push(nombre + ': esperado ' + JSON.stringify(esperado) + ' y salió ' + JSON.stringify(real));
+	};
+	const h = (hh, mm) => hh * 60 + (mm || 0);
+
+	// finPartidos
+	igual('F-11 a las 10:00 con otro a las 11:30 llega hasta las 11:30',
+		H.finPartidos([{ id: 1, inicio: h(10), columna: 'F11' }, { id: 2, inicio: h(11, 30), columna: 'F11' }])[1], h(11, 30));
+	igual('F-8 a las 10:00 con otro a las 12:00 llega hasta las 12:00',
+		H.finPartidos([{ id: 1, inicio: h(10), columna: 'F8' }, { id: 2, inicio: h(12), columna: 'F8' }])[1], h(12));
+	igual('el último F-8 dura 1 h', H.finPartidos([{ id: 1, inicio: h(10), columna: 'F8' }, { id: 2, inicio: h(12), columna: 'F8' }])[2], h(13));
+	igual('el último F-11 dura 2 h', H.finPartidos([{ id: 1, inicio: h(10), columna: 'F11' }, { id: 2, inicio: h(11, 30), columna: 'F11' }])[2], h(13, 30));
+	igual('un F-11 solo dura 2 h', H.finPartidos([{ id: 1, inicio: h(9), columna: 'F11' }])[1], h(11));
+	igual('un partido de otra columna (sala, hogar, otros) dura 1 h', H.finPartidos([{ id: 1, inicio: h(9), columna: 'SALA' }])[1], h(10));
+	igual('los que empiezan a la vez no se acortan entre sí',
+		H.finPartidos([{ id: 1, inicio: h(10), columna: 'F8' }, { id: 2, inicio: h(10), columna: 'F8' }, { id: 3, inicio: h(13), columna: 'F8' }]),
+		{ 1: h(13), 2: h(13), 3: h(14) });
+	igual('sin partidos', H.finPartidos([]), {});
+
+	// días del bloque de partidos
+	igual('sin viernes ni lunes: sábado y domingo', H.diasPartidos([{ diaSemana: 6 }]), [6, 7]);
+	igual('con viernes', H.diasPartidos([{ diaSemana: 5 }, { diaSemana: 6 }]), [5, 6, 7]);
+	igual('con lunes', H.diasPartidos([{ diaSemana: 1 }]), [6, 7, 1]);
+	igual('con viernes y lunes en su orden', H.diasPartidos([{ diaSemana: 1 }, { diaSemana: 5 }]), [5, 6, 7, 1]);
+	igual('sin ningún partido', H.diasPartidos([]), [6, 7]);
+
+	// textos del fin de semana
+	igual('etiquetas del mismo mes', H.etiquetasFinDeSemana('2026-12-18'), { cabecera: 'fin de semana del 18 al 21 de diciembre', selector: 'sáb 19/12 – dom 20/12' });
+	igual('etiquetas con cambio de mes', H.etiquetasFinDeSemana('2027-01-29').cabecera, 'fin de semana del 29 de enero al 1 de febrero');
+
+	// recorte de horas del bloque de partidos (la misma función que los entrenamientos)
+	igual('solo mañanas: de 9:00 a 14:00', H.recorteDia([{ inicio: h(9, 30), fin: h(10, 30) }, { inicio: h(12), fin: h(13, 30) }]), { inicio: h(9), fin: h(14) });
+	igual('mañana y tarde: una sola franja', H.recorteDia([{ inicio: h(10), fin: h(12) }, { inicio: h(16), fin: h(17) }]), { inicio: h(10), fin: h(17) });
+
+	document.getElementById('resultado').textContent = fallos.length ? 'FALLOS\n' + fallos.join('\n') : 'OK ' + total + ' pruebas';
+</script>
+</body>
+</html>
