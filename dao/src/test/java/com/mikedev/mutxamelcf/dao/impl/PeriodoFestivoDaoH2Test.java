@@ -15,6 +15,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import com.mikedev.mutxamelcf.dao.EsquemaH2;
 import com.mikedev.mutxamelcf.model.PeriodoFestivo;
 import com.mikedev.mutxamelcf.model.SesionEntrenamiento;
+import com.mikedev.mutxamelcf.model.TemaArranque;
 
 /**
  * PERIODOS_FESTIVOS y PERIODOS_FESTIVOS_CATEGORIA con el esquema de sql/2026-12-09_periodos_festivos.sql (H2 en modo
@@ -155,6 +156,112 @@ class PeriodoFestivoDaoH2Test {
                 .extracting(PeriodoFestivo::getNombre).containsExactly("Navidad");
         assertThat(dao.obtenerQueAfectanAEquipo(1L, LocalDate.parse("2027-01-07"), LocalDate.parse("2027-01-10")))
                 .isEmpty();
+    }
+
+    // ---------- tema de arranque ----------
+
+    private PeriodoFestivo conTema(String nombre, String inicio, String fin, long temporada, TemaArranque tema,
+            boolean soloTema) {
+        PeriodoFestivo p = new PeriodoFestivo();
+        p.setTemporadaId(temporada);
+        p.setNombre(nombre);
+        p.setFechaInicio(LocalDate.parse(inicio));
+        p.setFechaFin(LocalDate.parse(fin));
+        p.setTodoElClub(true);
+        p.setTemaArranque(tema);
+        p.setSoloTema(soloTema);
+        p.setCreadoPorPanel("admin");
+        return dao.crear(p);
+    }
+
+    @Test
+    void guardaYLeeElTemaYSoloTemaYSinTemaQuedaNuloYNormal() {
+        PeriodoFestivo sin = periodo("Fiesta", "2026-12-08", "2026-12-08", true);
+        PeriodoFestivo con = conTema("Cáncer de mama", "2026-10-19", "2026-10-19", 1, TemaArranque.CANCER_MAMA, true);
+
+        assertThat(dao.obtenerPorId(sin.getId()).getTemaArranque()).isNull();
+        assertThat(dao.obtenerPorId(sin.getId()).isSoloTema()).isFalse();
+        assertThat(dao.obtenerPorId(con.getId()).getTemaArranque()).isEqualTo(TemaArranque.CANCER_MAMA);
+        assertThat(dao.obtenerPorId(con.getId()).isSoloTema()).isTrue();
+
+        con.setSoloTema(false);
+        con.setTemaArranque(TemaArranque.PASCUA);
+        dao.actualizar(con);
+
+        assertThat(dao.obtenerPorId(con.getId()).getTemaArranque()).isEqualTo(TemaArranque.PASCUA);
+        assertThat(dao.obtenerPorId(con.getId()).isSoloTema()).isFalse();
+    }
+
+    @Test
+    void elTemaActivoEsElDelFestivoQueContieneLaFechaConLosExtremosIncluidos() {
+        conTema("Navidad", "2026-12-22", "2027-01-06", 1, TemaArranque.NAVIDAD, false);
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-22")).getTemaArranque()).isEqualTo(TemaArranque.NAVIDAD);
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-01-06")).getTemaArranque()).isEqualTo(TemaArranque.NAVIDAD);
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-21"))).isNull();
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-01-07"))).isNull();
+    }
+
+    @Test
+    void sinTemaOConCategoriasNoHayTemaActivo() {
+        periodo("Fiesta sin tema", "2026-12-08", "2026-12-08", true);
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-08"))).isNull();
+    }
+
+    @Test
+    void siSeSolapanGanaElDeInicioMasRecienteYAIgualdadElDeMayorId() {
+        conTema("Navidad", "2026-12-22", "2027-01-06", 1, TemaArranque.NAVIDAD, false);
+        conTema("Año Nuevo", "2026-12-31", "2027-01-01", 1, TemaArranque.ANO_NUEVO, false);
+        conTema("Reyes", "2027-01-05", "2027-01-06", 1, TemaArranque.REYES, false);
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-25")).getTemaArranque()).isEqualTo(TemaArranque.NAVIDAD);
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-31")).getTemaArranque()).isEqualTo(TemaArranque.ANO_NUEVO);
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-01-01")).getNombre()).isEqualTo("Año Nuevo");
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-01-06")).getTemaArranque()).isEqualTo(TemaArranque.REYES);
+
+        // Mismo inicio: gana el último creado
+        conTema("Uno", "2027-02-01", "2027-02-03", 1, TemaArranque.PASCUA, false);
+        conTema("Dos", "2027-02-01", "2027-02-03", 1, TemaArranque.VERANO, false);
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-02-02")).getTemaArranque()).isEqualTo(TemaArranque.VERANO);
+    }
+
+    @Test
+    void elTemaActivoSaleDeCualquierTemporadaYTambienDeUnPeriodoSoloTema() {
+        conTema("Verano", "2027-06-20", "2027-08-31", 7, TemaArranque.VERANO, false);
+        conTema("Cáncer de mama", "2026-10-19", "2026-10-19", 3, TemaArranque.CANCER_MAMA, true);
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-07-15")).getTemaArranque()).isEqualTo(TemaArranque.VERANO);
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-10-19")).getTemaArranque())
+                .isEqualTo(TemaArranque.CANCER_MAMA);
+    }
+
+    @Test
+    void losPeriodosSoloTemaNoSalenComoFestivosDeUnEquipo() {
+        conTema("Moros i Cristians", "2026-12-08", "2026-12-10", 1, TemaArranque.MOROS_CRISTIANS, true);
+        conTema("Navidad", "2026-12-22", "2027-01-06", 1, TemaArranque.NAVIDAD, false);
+
+        LocalDate desde = LocalDate.parse("2026-12-01");
+        LocalDate hasta = LocalDate.parse("2027-01-31");
+
+        assertThat(dao.obtenerQueAfectanAEquipo(1L, desde, hasta)).extracting(PeriodoFestivo::getNombre)
+                .containsExactly("Navidad");
+        // Pero sí están en la lista de la temporada (el panel los gestiona)
+        assertThat(dao.obtenerPorTemporada(1L)).extracting(PeriodoFestivo::getNombre)
+                .containsExactly("Moros i Cristians", "Navidad");
+    }
+
+    @Test
+    void elEsquemaRechazaSoloTemaSinTemaOConCategoriasYUnTemaDesconocido() {
+        org.assertj.core.api.Assertions
+                .assertThatThrownBy(() -> jdbc.update("INSERT INTO PERIODOS_FESTIVOS (TEMPORADA_ID, NOMBRE, FECHA_INICIO,"
+                        + " FECHA_FIN, TODO_EL_CLUB, SOLO_TEMA) VALUES (1, 'x', DATE '2026-12-01', DATE '2026-12-01', 1, 1)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        org.assertj.core.api.Assertions
+                .assertThatThrownBy(() -> jdbc.update("INSERT INTO PERIODOS_FESTIVOS (TEMPORADA_ID, NOMBRE, FECHA_INICIO,"
+                        + " FECHA_FIN, TODO_EL_CLUB, TEMA_ARRANQUE) VALUES (1, 'x', DATE '2026-12-01', DATE '2026-12-01', 1, 'OTRO')"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     @Test

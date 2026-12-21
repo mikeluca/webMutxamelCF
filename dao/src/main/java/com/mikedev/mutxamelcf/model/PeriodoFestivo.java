@@ -20,6 +20,26 @@ public class PeriodoFestivo {
     private List<String> categorias = new ArrayList<>();
     private Long creadoPorUsuarioAppId;
     private String creadoPorPanel;
+    /** Tema de la pantalla de arranque de la app mientras dura el periodo; solo con {@code todoElClub}. Null: sin tema. */
+    private TemaArranque temaArranque;
+    /** El periodo solo sirve para el tema: no quita entrenamientos, no avisa ni sale como festivo en el calendario. */
+    private boolean soloTema;
+
+    public TemaArranque getTemaArranque() {
+        return temaArranque;
+    }
+
+    public void setTemaArranque(TemaArranque temaArranque) {
+        this.temaArranque = temaArranque;
+    }
+
+    public boolean isSoloTema() {
+        return soloTema;
+    }
+
+    public void setSoloTema(boolean soloTema) {
+        this.soloTema = soloTema;
+    }
 
     public boolean contiene(LocalDate fecha) {
         return fecha != null && !fecha.isBefore(fechaInicio) && !fecha.isAfter(fechaFin);

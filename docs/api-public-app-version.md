@@ -11,12 +11,15 @@ Endpoint público (sin autenticación) que la app consulta al arrancar para sabe
   "recomendadaAndroid": "1.0.18",
   "recomendadaIos": "1.0.18",
   "urlAndroid": "https://play.google.com/store/apps/details?id=com.mutxamelcf.app",
-  "urlIos": "https://apps.apple.com/es/app/mutxamel-cf/id6820570960"
+  "urlIos": "https://apps.apple.com/es/app/mutxamel-cf/id6820570960",
+  "temaArranque": null
 }
 ```
 
 - Por debajo de la **mínima** la app se bloquea y manda a la tienda; por debajo de la **recomendada** solo avisa.
 - Se configura en `mvc/src/main/resources/application.properties` (`app.version.minima.*`, `app.version.recomendada.*`, `app.url.*`). `app.url.ios` se puede sobrescribir con la variable de entorno `APP_URL_IOS`.
+- `temaArranque`: el tema de la pantalla de arranque de hoy (Europe/Madrid) o `null`. La clave va siempre. Valores: `NAVIDAD`, `ANO_NUEVO`, `REYES`, `PASCUA`, `HOGUERAS`, `VERANO`, `DIA_COMUNITAT`, `MOROS_CRISTIANS`, `CANCER_MAMA`; la app trata cualquier otro como sin tema. Sale del periodo festivo de Todo el club con tema que contenga hoy (de cualquier temporada; si se solapan, el de inicio más reciente), y se cachea unos minutos. Ver `docs/periodos-festivos.md`.
+- Para probar en DEV: `app.tema-arranque.forzado` (`APP_TEMA_ARRANQUE_FORZADO`), vacía por defecto; con un tema válido se devuelve ese. No va en `application-prod.properties`.
 - La pantalla de estado de la app (`EstadoAppService`) marca como "por debajo de la mínima" los dispositivos con una versión anterior a la mínima de su plataforma.
 
 ## Valores actuales

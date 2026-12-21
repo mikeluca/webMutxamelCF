@@ -72,12 +72,12 @@ class AppPeriodoFestivoControllerTest {
         assertThat(controller.actualizar(7L, new PeriodoFestivoRequest(), usuario("2")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(controller.eliminar(7L, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        verify(servicio, never()).listar(any());
+        verify(servicio, never()).listar(any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
     void elCoordinadorListaLosDeLaTemporada() {
-        when(servicio.listar(5L)).thenReturn(List.of(navidad()));
+        when(servicio.listar(5L, false)).thenReturn(List.of(navidad()));
 
         ResponseEntity<?> respuesta = controller.listar(5L, usuario("1"));
 

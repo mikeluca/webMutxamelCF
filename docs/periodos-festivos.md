@@ -97,3 +97,48 @@ como una lista); los festivos viajan por el calendario combinado.
 ## Nueva temporada
 
 El cierre de temporada copia los horarios (desactivados) pero **no copia los festivos**: se hace con «Copiar de la temporada anterior».
+
+## Tema de arranque de la app («Tema de la app»)
+
+SQL: `sql/2026-12-24_festivos_tema_arranque.sql` (ejecutar como SYSTEM **antes** de desplegar: el código lee las columnas nuevas).
+
+Un periodo de **Todo el club** puede llevar un tema. Mientras dura, `GET /api/public/app/version` devuelve `temaArranque` y la app (1.0.19 o posterior) pinta los adornos de esa época en la pantalla de arranque. Las fechas las marca quien crea los festivos; no hay nada fijo en el código.
+
+| Valor | En el panel |
+|---|---|
+| `NAVIDAD` | Navidad |
+| `ANO_NUEVO` | Año Nuevo |
+| `REYES` | Día de Reyes |
+| `PASCUA` | Pascua |
+| `HOGUERAS` | Hogueras (Fogueres) |
+| `VERANO` | Verano |
+| `DIA_COMUNITAT` | Día de la Comunitat Valenciana (9 d'Octubre) |
+| `MOROS_CRISTIANS` | Festes de Moros i Cristians |
+| `CANCER_MAMA` | Día del cáncer de mama |
+
+- Columnas: `PERIODOS_FESTIVOS.TEMA_ARRANQUE` (NULL = sin tema, con CHECK de los nueve valores) y `SOLO_TEMA` (0/1).
+- **Tema activo en una fecha:** periodos con `TODO_EL_CLUB = 1` y tema, normales o «solo tema», con la fecha entre inicio y fin (incluidos), de **cualquier temporada** (el verano puede caer entre dos temporadas). Si se solapan, gana el de `FECHA_INICIO` más reciente y, a igualdad, el de mayor ID (un Año Nuevo 31/12–01/01 dentro de la Navidad 22/12–06/01 gana esos días).
+- **Reglas al guardar** (panel y API de la app): el tema solo con «Todo el club» («El tema de arranque solo se puede poner en festivos de todo el club.»); «Solo tema» necesita tema («Un periodo solo de tema necesita un tema de arranque.»); un valor desconocido da 400.
+- **Compatibilidad con la app 1.0.18:** no envía `temaArranque` ni `soloTema`. Al editar un festivo sin esos campos en el JSON se **conserva** lo que tenía (se distingue «no viene» de «viene a null» con `isTemaArranqueIndicado()` / `isSoloTemaIndicado()`, como la hora de fin de los horarios). Si esa app lo pasa a categorías concretas, pierde el tema (no puede tenerlo). Desde el panel y desde la 1.0.19 los dos campos siempre vienen.
+
+### «Solo tema»
+
+Para fechas que no son vacaciones (Día del cáncer de mama, Moros i Cristians…): el periodo **solo sirve para el tema**. No es un festivo:
+
+- no quita ni cancela entrenamientos, ni los genera de menos (`PeriodoFestivoDaoImpl.obtenerQueAfectanAEquipo` lo excluye con `P.SOLO_TEMA = 0`, y de ahí cuelgan la generación y extensión mensual de sesiones, el aviso al crear un entrenamiento suelto en festivo y el «Festivo: nombre» del calendario);
+- no envía avisos a los equipos;
+- no sale como festivo en el calendario de la app ni pide confirmación al crear un entrenamiento suelto;
+- el cuadrante de horarios del panel no usa los festivos, así que no le afecta.
+
+Al editar: de **normal a solo tema** se vuelven a generar los entrenamientos que había quitado (salvo los cancelados, como al borrar un festivo); de **solo tema a normal** se quitan (como al crear uno).
+
+**Lista de la app (Coordinación → Festivos):** `GET /api/app/periodos-festivos` **no devuelve** los periodos «solo tema». El servidor no tiene forma fiable de saber qué versión de app pregunta (no hay cabecera de versión), y la 1.0.18 los pintaría como festivos. Se gestionan desde el panel.
+
+### Panel
+
+Festivos muestra arriba «Tema de la app hoy: Navidad (festivo "Navidad", 22/12–06/01)» o «Tema de la app hoy: ninguno». El formulario lleva el desplegable «Tema de la app» (solo activo con «Todo el club») y la casilla «Solo tema» (solo activa con tema); la lista, una etiqueta con el tema y otra «Solo tema».
+
+### Caché y pruebas
+
+- `PeriodoFestivoService.temaActivoHoy()` calcula el tema de **hoy** (Europe/Madrid) y lo guarda en memoria hasta 5 minutos (nunca más allá de medianoche). Crear, editar o borrar un periodo vacía la caché. Si el cálculo falla, `/version` devuelve `temaArranque: null` y sigue respondiendo.
+- **Forzar un tema en DEV:** propiedad `app.tema-arranque.forzado` (variable `APP_TEMA_ARRANQUE_FORZADO`), vacía por defecto. Con un valor válido (los nueve de la tabla) `/version` devuelve ese y no el calculado; uno inválido se ignora (aviso en el log). **No** va en `application-prod.properties`.

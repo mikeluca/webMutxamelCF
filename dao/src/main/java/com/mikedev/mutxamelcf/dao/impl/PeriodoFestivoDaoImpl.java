@@ -17,13 +17,20 @@ import org.springframework.stereotype.Repository;
 
 import com.mikedev.mutxamelcf.dao.PeriodoFestivoDao;
 import com.mikedev.mutxamelcf.model.PeriodoFestivo;
+import com.mikedev.mutxamelcf.model.TemaArranque;
 
 @Repository
 public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
 
     private static final String COLUMNAS = """
             P.ID, P.TEMPORADA_ID, P.NOMBRE, P.FECHA_INICIO, P.FECHA_FIN, P.TODO_EL_CLUB,
-            P.CREADO_POR_USUARIO_APP_ID, P.CREADO_POR_PANEL""";
+            P.CREADO_POR_USUARIO_APP_ID, P.CREADO_POR_PANEL, P.TEMA_ARRANQUE, P.SOLO_TEMA""";
+
+    /**
+     * Los periodos «solo tema» no son festivos: no quitan entrenamientos, no avisan ni salen en el calendario. Toda consulta
+     * que use los periodos como festivos pasa por este filtro.
+     */
+    private static final String QUE_QUITAN_ENTRENAMIENTOS = "P.SOLO_TEMA = 0";
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -37,9 +44,9 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
         String sql = """
                 INSERT INTO PERIODOS_FESTIVOS (
                     TEMPORADA_ID, NOMBRE, FECHA_INICIO, FECHA_FIN, TODO_EL_CLUB,
-                    CREADO_POR_USUARIO_APP_ID, CREADO_POR_PANEL
+                    CREADO_POR_USUARIO_APP_ID, CREADO_POR_PANEL, TEMA_ARRANQUE, SOLO_TEMA
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -60,6 +67,8 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
             }
 
             ps.setString(7, periodo.getCreadoPorPanel());
+            ps.setString(8, periodo.getTemaArranque() == null ? null : periodo.getTemaArranque().name());
+            ps.setInt(9, periodo.isSoloTema() ? 1 : 0);
 
             return ps;
         }, keyHolder);
@@ -81,13 +90,16 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
 
         jdbcTemplate.update("""
                 UPDATE PERIODOS_FESTIVOS
-                SET NOMBRE = ?, FECHA_INICIO = ?, FECHA_FIN = ?, TODO_EL_CLUB = ?, FECHA_MODIFICACION = SYSTIMESTAMP
+                SET NOMBRE = ?, FECHA_INICIO = ?, FECHA_FIN = ?, TODO_EL_CLUB = ?,
+                    TEMA_ARRANQUE = ?, SOLO_TEMA = ?, FECHA_MODIFICACION = SYSTIMESTAMP
                 WHERE ID = ?
                 """,
                 periodo.getNombre(),
                 Date.valueOf(periodo.getFechaInicio()),
                 Date.valueOf(periodo.getFechaFin()),
                 periodo.isTodoElClub() ? 1 : 0,
+                periodo.getTemaArranque() == null ? null : periodo.getTemaArranque().name(),
+                periodo.isSoloTema() ? 1 : 0,
                 periodo.getId());
 
         jdbcTemplate.update("DELETE FROM PERIODOS_FESTIVOS_CATEGORIA WHERE PERIODO_ID = ?", periodo.getId());
@@ -152,14 +164,31 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
                 FROM PERIODOS_FESTIVOS P
                 WHERE P.FECHA_INICIO <= ?
                   AND P.FECHA_FIN >= ?
+                  AND %s
                   AND (P.TODO_EL_CLUB = 1
                        OR EXISTS (SELECT 1
                                   FROM PERIODOS_FESTIVOS_CATEGORIA C
                                   INNER JOIN EQUIPO E ON E.CATEGORIA = C.CATEGORIA
                                   WHERE C.PERIODO_ID = P.ID AND E.ID = ?))
                 ORDER BY P.FECHA_INICIO, P.FECHA_FIN, P.ID
-                """.formatted(COLUMNAS),
+                """.formatted(COLUMNAS, QUE_QUITAN_ENTRENAMIENTOS),
                 (rs, n) -> mapRow(rs), Date.valueOf(hasta), Date.valueOf(desde), equipoId);
+    }
+
+    @Override
+    public PeriodoFestivo obtenerTemaActivo(java.time.LocalDate fecha) {
+
+        List<PeriodoFestivo> encontrados = jdbcTemplate.query("""
+                SELECT %s
+                FROM PERIODOS_FESTIVOS P
+                WHERE P.TODO_EL_CLUB = 1
+                  AND P.TEMA_ARRANQUE IS NOT NULL
+                  AND P.FECHA_INICIO <= ?
+                  AND P.FECHA_FIN >= ?
+                ORDER BY P.FECHA_INICIO DESC, P.ID DESC
+                """.formatted(COLUMNAS), (rs, n) -> mapRow(rs), Date.valueOf(fecha), Date.valueOf(fecha));
+
+        return encontrados.isEmpty() ? null : encontrados.get(0);
     }
 
     @Override
@@ -222,6 +251,8 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
 
         periodo.setCreadoPorUsuarioAppId(rs.wasNull() ? null : usuario);
         periodo.setCreadoPorPanel(rs.getString("CREADO_POR_PANEL"));
+        periodo.setTemaArranque(TemaArranque.desde(rs.getString("TEMA_ARRANQUE")));
+        periodo.setSoloTema(rs.getInt("SOLO_TEMA") == 1);
 
         return periodo;
     }

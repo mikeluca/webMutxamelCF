@@ -7,6 +7,7 @@ import com.mikedev.mutxamelcf.model.FestivoEnRango;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoOperacionResponse;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoRequest;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
+import com.mikedev.mutxamelcf.model.TemaArranqueActivo;
 
 /**
  * Periodos festivos (Navidad, Semana Santa…): en esas fechas el horario semanal no genera entrenamientos (docs/periodos-festivos.md).
@@ -15,8 +16,17 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
  */
 public interface PeriodoFestivoService {
 
-    /** Los de la temporada, por fecha; {@code temporadaId} nulo: la activa. */
-    List<PeriodoFestivoResponse> listar(Long temporadaId);
+    /**
+     * Los de la temporada, por fecha; {@code temporadaId} nulo: la activa. Con {@code incluirSoloTema} falso salen solo los
+     * festivos de verdad (la lista de Coordinación de la app: el servidor no sabe qué versión de app pregunta, y la 1.0.18
+     * no debe ver como festivos los periodos «solo tema»).
+     */
+    List<PeriodoFestivoResponse> listar(Long temporadaId, boolean incluirSoloTema);
+
+    /** Todos los de la temporada, también los «solo tema» (el panel). */
+    default List<PeriodoFestivoResponse> listar(Long temporadaId) {
+        return listar(temporadaId, true);
+    }
 
     PeriodoFestivoResponse obtener(Long id);
 
@@ -48,6 +58,18 @@ public interface PeriodoFestivoService {
 
     /** Los festivos que afectan a ese equipo y tocan el rango (para pintarlos en el calendario). */
     List<FestivoEnRango> festivosDeEquipo(Long equipoId, LocalDate desde, LocalDate hasta);
+
+    /**
+     * El tema de arranque activo en esa fecha (periodo de todo el club con tema, de cualquier temporada; si se solapan, el de
+     * inicio más reciente), o null. No usa la caché.
+     */
+    TemaArranqueActivo temaActivo(LocalDate fecha);
+
+    /**
+     * El tema de arranque activo hoy (Europe/Madrid), con una caché de unos minutos (hasta medianoche como máximo) que se
+     * vacía al crear, editar o borrar un periodo. Null si no hay.
+     */
+    TemaArranqueActivo temaActivoHoy();
 
     /** El nombre del festivo que afecta a ese equipo ese día, o null si no es festivo. */
     String nombreFestivo(Long equipoId, LocalDate fecha);

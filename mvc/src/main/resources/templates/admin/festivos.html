@@ -24,6 +24,12 @@
 			&laquo;Festivo&raquo;, los que sí); al borrarlo, se vuelven a generar.
 		</p>
 
+		<p class="fw-bold" id="temaHoy">
+			<i class="bi bi-stars"></i>
+			<span th:if="${temaHoy != null}" th:text="${'Tema de la app hoy: ' + temaHoy.tema.etiqueta() + ' (festivo &quot;' + temaHoy.nombrePeriodo + '&quot;, ' + #temporals.format(temaHoy.fechaInicio, 'dd/MM') + '–' + #temporals.format(temaHoy.fechaFin, 'dd/MM') + ')'}"></span>
+			<span th:if="${temaHoy == null}">Tema de la app hoy: ninguno</span>
+		</p>
+
 		<div th:if="${mensaje}" class="alert alert-success" role="status" th:text="${mensaje}"></div>
 		<div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
 
@@ -58,6 +64,8 @@
 				class="row g-2 align-items-end border-bottom pb-3 mb-3 fila-propuesta">
 				<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 				<input type="hidden" name="temporadaId" th:value="${temporadaSeleccionada.id}">
+				<input type="hidden" name="temaArranque" th:value="${p.temaArranque}" th:if="${p.temaArranque != null}">
+				<input type="checkbox" name="soloTema" class="d-none" th:checked="${p.soloTema}" th:if="${p.soloTema}">
 				<div class="col-12 col-md-3">
 					<label class="form-label mb-1">Nombre</label>
 					<input type="text" name="nombre" maxlength="100" class="form-control form-control-sm" th:value="${p.nombre}" required>
@@ -101,7 +109,11 @@
 				</thead>
 				<tbody>
 					<tr th:each="p : ${periodos}" class="fila-festivo">
-						<td class="fw-bold" th:text="${p.nombre}"></td>
+						<td>
+							<span class="fw-bold" th:text="${p.nombre}"></span>
+							<span class="badge text-bg-info ms-1 etiqueta-tema" th:if="${p.temaArranque != null}" th:text="${p.temaEtiqueta()}"></span>
+							<span class="badge text-bg-secondary ms-1 etiqueta-solo-tema" th:if="${p.soloTema}">Solo tema</span>
+						</td>
 						<td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}"></td>
 						<td th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}"></td>
 						<td th:text="${p.dias}"></td>
@@ -154,6 +166,20 @@
 						<label class="form-check-label" for="todoElClub">Todo el club</label>
 					</div>
 				</div>
+				<div class="col-12 col-md-6">
+					<label for="temaArranque" class="form-label mb-1">Tema de la app</label>
+					<select id="temaArranque" name="temaArranque" class="form-select">
+						<option value="">Ninguno</option>
+						<option th:each="t : ${temas}" th:value="${t.name()}" th:text="${t.etiqueta()}"
+							th:selected="${formulario != null and formulario.temaArranque == t.name()}"></option>
+					</select>
+					<div class="form-check mt-2">
+						<input class="form-check-input" type="checkbox" id="soloTema" name="soloTema"
+							th:checked="${formulario != null and formulario.soloTema}">
+						<label class="form-check-label" for="soloTema">Solo tema (no quita entrenamientos ni avisa)</label>
+					</div>
+					<div class="form-text">Mientras dure el periodo, la pantalla de arranque de la app lleva adornos de esa época (app 1.0.19 o posterior). Marca &quot;Solo tema&quot; para fechas en las que se entrena con normalidad, como el Día del cáncer de mama.</div>
+				</div>
 				<div class="col-12" id="bloqueCategorias">
 					<span class="form-label mb-1 d-block">Categorías afectadas (en el orden del club)</span>
 					<div class="form-check form-check-inline" th:each="c, it : ${categorias}">
@@ -179,7 +205,15 @@
 			const todo = document.getElementById('todoElClub');
 			const bloque = document.getElementById('bloqueCategorias');
 			if (!todo || !bloque) return;
-			const actualizar = () => { bloque.style.display = todo.checked ? 'none' : ''; };
+			const tema = document.getElementById('temaArranque');
+			const solo = document.getElementById('soloTema');
+			const actualizar = () => {
+				bloque.style.display = todo.checked ? 'none' : '';
+				// El tema solo con "Todo el club"; "Solo tema" solo con tema
+				if (tema) { tema.disabled = !todo.checked; if (!todo.checked) tema.value = ''; }
+				if (solo) { solo.disabled = !tema || tema.disabled || tema.value === ''; if (solo.disabled) solo.checked = false; }
+			};
+			if (tema) tema.addEventListener('change', actualizar);
 			todo.addEventListener('change', actualizar);
 			actualizar();
 		})();
