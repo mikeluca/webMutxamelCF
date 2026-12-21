@@ -65,7 +65,7 @@ Crear, editar y borrar devuelven:
 
 | Método y ruta | Qué hace |
 | --- | --- |
-| `GET /api/app/periodos-festivos?temporadaId=` | Lista de la temporada (por defecto, la activa), por fecha. |
+| `GET /api/app/periodos-festivos?temporadaId=&incluirSoloTema=` | Lista de la temporada (por defecto, la activa), por fecha. `incluirSoloTema` (por defecto `false`): con `true` salen también los periodos «solo tema» (`soloTema: true`); lo manda la app 1.0.19 o posterior. |
 | `POST /api/app/periodos-festivos` | Crea (201). Cuerpo: `{ nombre, fechaInicio, fechaFin, todoElClub, categorias: [], temporadaId? }`. |
 | `PUT /api/app/periodos-festivos/{id}` | Edita (200). La temporada no cambia. |
 | `DELETE /api/app/periodos-festivos/{id}` | Borra (**200** con el resumen, no 204). |
@@ -132,7 +132,7 @@ Para fechas que no son vacaciones (Día del cáncer de mama, Moros i Cristians�
 
 Al editar: de **normal a solo tema** se vuelven a generar los entrenamientos que había quitado (salvo los cancelados, como al borrar un festivo); de **solo tema a normal** se quitan (como al crear uno).
 
-**Lista de la app (Coordinación → Festivos):** `GET /api/app/periodos-festivos` **no devuelve** los periodos «solo tema». El servidor no tiene forma fiable de saber qué versión de app pregunta (no hay cabecera de versión), y la 1.0.18 los pintaría como festivos. Se gestionan desde el panel.
+**Lista de la app (Coordinación → Festivos):** `GET /api/app/periodos-festivos` solo devuelve los periodos «solo tema» con `incluirSoloTema=true`, que manda la app 1.0.19 o posterior. La 1.0.18 no conoce el parámetro, no los recibe y no los pinta como festivos. Un periodo por id lo devuelve el servicio aunque sea solo tema (quien lo pide ya tiene el id). La propuesta de «Copiar de la temporada anterior» solo existe en el panel, que sí conserva tema y solo tema; la app no la usa.
 
 ### Panel
 

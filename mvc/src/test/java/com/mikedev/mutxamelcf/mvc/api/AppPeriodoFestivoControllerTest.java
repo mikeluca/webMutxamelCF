@@ -51,14 +51,14 @@ class AppPeriodoFestivoControllerTest {
 
     @Test
     void sinSesionDa401() {
-        assertThat(controller.listar(null, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(controller.listar(null, false, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(controller.crear(new PeriodoFestivoRequest(), null).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
     void unEntrenadorOUnaFamiliaRecibe403EnTodo() {
-        assertThat(controller.listar(null, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(controller.listar(null, false, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
         org.mockito.Mockito.doThrow(new SecurityException("Solo los coordinadores pueden gestionar los periodos festivos"))
                 .when(servicio).crear(eq(2L), any(), any());
@@ -79,10 +79,27 @@ class AppPeriodoFestivoControllerTest {
     void elCoordinadorListaLosDeLaTemporada() {
         when(servicio.listar(5L, false)).thenReturn(List.of(navidad()));
 
-        ResponseEntity<?> respuesta = controller.listar(5L, usuario("1"));
+        ResponseEntity<?> respuesta = controller.listar(5L, false, usuario("1"));
 
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(respuesta.getBody()).isEqualTo(List.of(navidad()));
+    }
+
+    @Test
+    void sinElParametroNoSalenLosSoloTemaYConIncluirSoloTemaTrueSi() {
+        PeriodoFestivoResponse soloTema = new PeriodoFestivoResponse(9L, 5L, "Cáncer de mama", LocalDate.of(2026, 10, 19),
+                LocalDate.of(2026, 10, 19), 1, true, List.of(), "CANCER_MAMA", true);
+
+        when(servicio.listar(5L, false)).thenReturn(List.of(navidad()));
+        when(servicio.listar(5L, true)).thenReturn(List.of(navidad(), soloTema));
+
+        assertThat(controller.listar(5L, false, usuario("1")).getBody()).isEqualTo(List.of(navidad()));
+
+        ResponseEntity<?> con = controller.listar(5L, true, usuario("1"));
+
+        assertThat(con.getBody()).isEqualTo(List.of(navidad(), soloTema));
+        assertThat(((List<PeriodoFestivoResponse>) con.getBody()).get(1).soloTema()).isTrue();
+        assertThat(((List<PeriodoFestivoResponse>) con.getBody()).get(1).temaArranque()).isEqualTo("CANCER_MAMA");
     }
 
     @Test

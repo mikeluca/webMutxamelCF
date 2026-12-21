@@ -34,11 +34,16 @@ public class AppPeriodoFestivoController {
         this.periodoFestivoService = periodoFestivoService;
     }
 
-    /** GET /api/app/periodos-festivos?temporadaId= (por defecto, la temporada activa). Sin los periodos «solo tema»:
-     * el servidor no sabe qué versión de app pregunta y la 1.0.18 no debe verlos como festivos. */
+    /**
+     * GET /api/app/periodos-festivos?temporadaId=&incluirSoloTema= (por defecto, la temporada activa). Los periodos «solo
+     * tema» solo salen con {@code incluirSoloTema=true}, que manda la app 1.0.19 o posterior; la 1.0.18 no conoce el
+     * parámetro y no los ve (los pintaría como festivos).
+     */
     @GetMapping("/api/app/periodos-festivos")
-    public ResponseEntity<?> listar(@RequestParam(required = false) Long temporadaId, Authentication authentication) {
-        return ejecutar(authentication, usuarioId -> ResponseEntity.ok(periodoFestivoService.listar(temporadaId, false)),
+    public ResponseEntity<?> listar(@RequestParam(required = false) Long temporadaId,
+            @RequestParam(defaultValue = "false") boolean incluirSoloTema, Authentication authentication) {
+        return ejecutar(authentication,
+                usuarioId -> ResponseEntity.ok(periodoFestivoService.listar(temporadaId, incluirSoloTema)),
                 true, "Error al obtener los periodos festivos");
     }
 
