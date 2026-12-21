@@ -21,6 +21,9 @@ final class AdminViewSupport {
 
 	static final long TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024; // 5 MB
 
+	/** Máximo de la imagen de una noticia (el de Jugadores y Cuerpo técnico es TAMANO_MAXIMO_FOTO). */
+	static final long TAMANO_MAXIMO_IMAGEN_NOTICIA = 2 * 1024 * 1024; // 2 MB
+
 	// Valida que el fichero subido sea una imagen de un tipo permitido y no
 	// supere el tamaño máximo indicado. Devuelve un mensaje de error o null si
 	// es válido.

@@ -77,6 +77,7 @@ public class JugadorAdminController {
 		model.addAttribute("listaEquipos", listaEquipos);
 		// Las opciones del desplegable "Posicion" (la misma lista cerrada que usa la app)
 		model.addAttribute("posiciones", PosicionJugador.textos());
+		model.addAttribute("tamanoMaximoImagen", AdminViewSupport.TAMANO_MAXIMO_FOTO);
 
 		// El filtro de categoría se aplica en el navegador (ver jugadores.html); el de estado, aquí.
 		String filtro = "bajas".equals(estado) || "todos".equals(estado) ? estado : "activos";

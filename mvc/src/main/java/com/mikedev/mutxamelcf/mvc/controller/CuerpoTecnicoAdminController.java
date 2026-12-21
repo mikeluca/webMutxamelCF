@@ -59,6 +59,7 @@ public class CuerpoTecnicoAdminController {
 		List<String> categorias = equiposService.obtenerCategorias();
 		model.addAttribute("categorias", categorias);
 		model.addAttribute("cuerpoTecnico", cuerpoTecnico);
+		model.addAttribute("tamanoMaximoImagen", AdminViewSupport.TAMANO_MAXIMO_FOTO);
 
 
 		logger.debug("Fin listarCuerpoTecnico: total={}", cuerpoTecnico.size());

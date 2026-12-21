@@ -205,6 +205,8 @@ public class SecurityConfig {
                                  */
                                 .exceptionHandling(exception -> exception
 
+                                                .accessDeniedHandler(new PanelAccessDeniedHandler())
+
                                                 .defaultAuthenticationEntryPointFor(
                                                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                                                                 PathPatternRequestMatcher.withDefaults()

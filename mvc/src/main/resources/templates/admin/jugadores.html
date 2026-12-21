@@ -208,7 +208,8 @@
 								</div>
 								<div class="mb-3">
 									<label for="foto">Subir Foto</label>
-									<input type="file" class="form-control" id="foto" name="foto" accept="image/*">
+									<input type="file" class="form-control" id="foto" name="foto" accept="image/jpeg,image/png,image/webp"
+										th:attr="data-max-bytes=${tamanoMaximoImagen}">
 									<small id="ayudaFoto" class="form-text text-muted" style="display:none;">Deja este
 										campo vacío para mantener la foto actual.</small>
 								</div>
@@ -401,6 +402,7 @@
 	<div th:replace="~{admin/footerAdmin.html}"></div>
 
 	<script th:src="@{/js/filtros-panel.js}"></script>
+	<script th:src="@{/js/panel-fetch.js}"></script>
 	<script>
 		const jugadorModal = document.getElementById('jugadorModal');
 
@@ -524,9 +526,7 @@
 		}
 
 		function postJson(url, formData, alerta, okMensajeRecargar) {
-			const token = document.querySelector('input[name="_csrf"]').value;
-			return fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': token }, body: formData })
-				.then(response => response.json().then(data => ({ status: response.status, body: data })));
+			return PanelFetch.enviarEstado(url, { method: 'POST', body: formData });
 		}
 
 		function darDeBaja(btn) {
@@ -539,6 +539,7 @@
 					const alerta = document.getElementById('alertaPrincipal');
 					alerta.className = result.status === 200 ? 'alert alert-success' : 'alert alert-danger';
 					alerta.textContent = result.body.mensaje || result.body.error || 'No se ha podido dar de baja.';
+					if (result.status !== 200) PanelFetch.anadirRecargar(alerta, result.body.sesionCaducada);
 					alerta.style.display = 'block';
 					if (result.status === 200) {
 						setTimeout(() => window.location.reload(), 1000);
@@ -565,6 +566,7 @@
 					const msg = document.getElementById('mensajeReactivar');
 					msg.className = result.status === 200 ? 'alert alert-success' : 'alert alert-danger';
 					msg.textContent = result.body.mensaje || result.body.error || 'No se ha podido reactivar.';
+					if (result.status !== 200) PanelFetch.anadirRecargar(msg, result.body.sesionCaducada);
 					msg.style.display = 'block';
 					if (result.status === 200) {
 						setTimeout(() => window.location.reload(), 800);
@@ -650,12 +652,7 @@
 			formData.append('parentesco', parentesco);
 			formData.append('esPrincipal', esPrincipal);
 
-			fetch('/admin/familiar-jugador/asignar', {
-				method: 'POST',
-				headers: {'X-CSRF-TOKEN': token},
-				body: formData
-			})
-				.then(response => response.json().then(data => ({ status: response.status, body: data })))
+			PanelFetch.enviarEstado('/admin/familiar-jugador/asignar', { method: 'POST', body: formData })
 				.then(result => {
 					const msg = document.getElementById('mensajeModal');
 					if (result.status === 200) {
@@ -668,6 +665,7 @@
 					} else {
 						msg.className = 'alert alert-danger';
 						msg.textContent = result.body.error || 'Error al asignar familiar.';
+						PanelFetch.anadirRecargar(msg, result.body.sesionCaducada);
 						msg.style.display = 'block';
 					}
 				})
@@ -681,11 +679,7 @@
 			if (!radio.checked) return;
 
 			const token = document.querySelector('input[name="_csrf"]').value;
-			fetch(`/admin/familiar-jugador/principal/${relacionId}`, {
-				method: 'POST',
-				headers: {'X-CSRF-TOKEN': token}
-			})
-				.then(response => response.json().then(data => ({ status: response.status, body: data })))
+			PanelFetch.enviarEstado(`/admin/familiar-jugador/principal/${relacionId}`, { method: 'POST' })
 				.then(result => {
 					const msg = document.getElementById('mensajeModal');
 					if (result.status === 200) {
@@ -696,6 +690,7 @@
 					} else {
 						msg.className = 'alert alert-danger';
 						msg.textContent = result.body.error || 'No se ha podido actualizar el familiar principal.';
+						PanelFetch.anadirRecargar(msg, result.body.sesionCaducada);
 						msg.style.display = 'block';
 						cargarFamiliaresDeJugador(jugadorId);
 					}
@@ -713,16 +708,17 @@
 
 			const token = document.querySelector('input[name="_csrf"]').value;
 
-			fetch(`/admin/familiar-jugador/desasignar/${relacionId}`, {
-				method: 'POST',
-				headers: {'X-CSRF-TOKEN': token}
-			})
-				.then(response => response.json())
-				.then(data => {
+			PanelFetch.enviarEstado(`/admin/familiar-jugador/desasignar/${relacionId}`, { method: 'POST' })
+				.then(result => {
 					const msg = document.getElementById('mensajeModal');
-					if (data.mensaje) {
+					if (result.status === 200 && result.body.mensaje) {
 						msg.className = 'alert alert-success';
-						msg.textContent = data.mensaje;
+						msg.textContent = result.body.mensaje;
+						msg.style.display = 'block';
+					} else if (result.status !== 200) {
+						msg.className = 'alert alert-danger';
+						msg.textContent = result.body.error || 'No se ha podido desasignar el familiar.';
+						PanelFetch.anadirRecargar(msg, result.body.sesionCaducada);
 						msg.style.display = 'block';
 					}
 					cargarFamiliaresDeJugador(jugadorId);
@@ -749,35 +745,53 @@
 				formData.delete("anioNacimiento");
 			}
 
-			fetch('/admin/jugadores/guardar', {
-				method: 'POST',
-				headers: {'X-CSRF-TOKEN': token},
-				body: formData
-			})
-				.then(response => {
-					if (!response.ok) {
-						return response.json().then(errorData => {
-							const msg = document.getElementById('mensajeModal');
-							msg.className = 'alert alert-danger';
-							msg.textContent = errorData.error || 'Error desconocido';
-							msg.style.display = 'block';
-						});
-					}
-					return response.json();
-				})
-				.then(data => {
-					if (data && data.mensaje) {
-						const msg = document.getElementById('mensajeModal');
-						msg.className = 'alert alert-success';
-						msg.textContent = data.mensaje;
-						msg.style.display = 'block';
+			const msg = document.getElementById('mensajeModal');
 
-						// reload() vuelve a la misma URL, con sus filtros
-						setTimeout(() => window.location.reload(), 1000);
+			// Antes de enviar: tipo y peso de la foto (si es mayor del maximo, se reduce en el navegador)
+			PanelFetch.prepararImagen(document.getElementById('foto')).then(imagen => {
+				if (imagen.error) {
+					msg.className = 'alert alert-danger';
+					msg.textContent = imagen.error;
+					msg.style.display = 'block';
+					return;
+				}
+				// prepararImagen puede haber sustituido la foto elegida por una reducida
+				const datos = formData;
+				const foto = document.getElementById('foto').files[0];
+				if (foto) datos.set('foto', foto);
+				if (imagen.aviso) {
+					msg.className = 'alert alert-info';
+					msg.textContent = imagen.aviso;
+					msg.style.display = 'block';
+				}
+
+				PanelFetch.enviar('/admin/jugadores/guardar', { method: 'POST', body: datos }).then(resultado => {
+					if (!resultado.ok) {
+						PanelFetch.mostrar(msg, resultado);
+						return;
 					}
-				})
-				.catch(console.error);
+					msg.className = 'alert alert-success';
+					msg.textContent = resultado.mensaje;
+					msg.style.display = 'block';
+
+					// reload() vuelve a la misma URL, con sus filtros
+					setTimeout(() => window.location.reload(), 1000);
+				});
+			});
 		}
+
+		// Al elegir la foto se avisa ya si no vale
+		document.getElementById('foto').addEventListener('change', function () {
+			const msg = document.getElementById('mensajeModal');
+			const problema = PanelFetch.validarImagen(this);
+			const reducible = problema && problema.startsWith('La foto pesa') && this.files[0] && ['image/jpeg', 'image/png', 'image/webp'].includes(this.files[0].type);
+			if (problema && !reducible) {
+				msg.className = 'alert alert-danger';
+				msg.textContent = problema;
+				msg.style.display = 'block';
+				this.value = '';
+			}
+		});
 
 		function borrarJugador(btn) {
 			const jugadorId = btn.dataset.id;
@@ -788,11 +802,7 @@
 				return;
 			}
 
-			fetch(`/admin/jugadores/borrar/${jugadorId}`, {
-				method: 'POST',
-				headers: { 'X-CSRF-TOKEN': token }
-			})
-				.then(response => response.json().then(data => ({ status: response.status, body: data })))
+			PanelFetch.enviarEstado(`/admin/jugadores/borrar/${jugadorId}`, { method: 'POST' })
 				.then(result => {
 					const alerta = document.getElementById('alertaPrincipal');
 					if (result.status === 200) {
@@ -803,6 +813,7 @@
 					} else {
 						alerta.className = 'alert alert-danger';
 						alerta.textContent = result.body.error || 'No se ha podido borrar el jugador.';
+						PanelFetch.anadirRecargar(alerta, result.body.sesionCaducada);
 						alerta.style.display = 'block';
 						window.scrollTo({ top: 0, behavior: 'smooth' });
 					}
@@ -919,12 +930,11 @@
 		function enviarBloque(url, cuerpo) {
 			const token = document.querySelector('input[name="_csrf"]').value;
 			bloquearBarra(true);
-			return fetch(url, {
+			return PanelFetch.enviarEstado(url, {
 				method: 'POST',
-				headers: { 'X-CSRF-TOKEN': token, 'Content-Type': 'application/json' },
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(cuerpo)
 			})
-				.then(response => response.json().then(data => ({ status: response.status, body: data })))
 				.finally(() => bloquearBarra(false));
 		}
 

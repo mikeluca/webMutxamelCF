@@ -148,7 +148,8 @@
 								<!-- Campo para subir foto -->
 								<div class="form-group">
 									<label for="foto">Subir Foto</label>
-									<input type="file" class="form-control-file" id="foto" name="foto" accept="image/*">
+									<input type="file" class="form-control-file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp"
+									th:attr="data-max-bytes=${tamanoMaximoImagen}">
 									<small id="ayudaFoto" class="form-text text-muted" style="display:none;">Deja este
 										campo vacío para mantener la foto actual.</small>
 								</div>
@@ -235,6 +236,7 @@
 	<!-- Incluir el footer -->
 	<div th:replace="~{admin/footerAdmin.html}"></div>
 
+	<script th:src="@{/js/panel-fetch.js}"></script>
 	<script>
 		const cuerpoTecnicoModal = document.getElementById('cuerpoTecnicoModal');
 		const csrf = () => document.getElementById('csrfGlobal').value;
@@ -324,41 +326,54 @@
 			// Obtén los datos del formulario
 			const formData = new FormData(document.getElementById('cuerpoTecnicoForm'));
 
-			// Enviar el formulario con AJAX
-			fetch('/admin/cuerpo-tecnico/guardar', {
-				method: 'POST',
-				headers: {
-					'X-CSRF-TOKEN': token
-				},
-				body: formData
-			})
-				.then(response => {
-					if (!response.ok) {
-						return response.json().then(errorData => {
-							document.getElementById('mensajeModal').className = 'alert alert-danger'; // Establecer clase de error
-							document.getElementById('mensajeModal').textContent = errorData.error || 'Error desconocido';
-							document.getElementById('mensajeModal').style.display = 'block'; // Mostrar el mensaje
-						});
-					}
-					return response.json();
-				})
-				.then(data => {
-					if (data && data.mensaje) {
-						document.getElementById('mensajeModal').className = 'alert alert-success'; // Establecer clase de éxito
-						document.getElementById('mensajeModal').textContent = data.mensaje;
-						document.getElementById('mensajeModal').style.display = 'block'; // Mostrar el mensaje
+			const msg = document.getElementById('mensajeModal');
 
-						// Cerrar el modal después de un breve retraso
-						setTimeout(() => {
-							window.location.href = '/admin/cuerpo-tecnico';
-						}, 1000); // Esperar 1 segundo antes de cerrar
+			// Antes de enviar: tipo y peso de la foto (si es mayor del maximo, se reduce en el navegador)
+			PanelFetch.prepararImagen(document.getElementById('foto')).then(imagen => {
+				if (imagen.error) {
+					msg.className = 'alert alert-danger';
+					msg.textContent = imagen.error;
+					msg.style.display = 'block';
+					return;
+				}
+				const foto = document.getElementById('foto').files[0];
+				if (foto) formData.set('foto', foto);
+				if (imagen.aviso) {
+					msg.className = 'alert alert-info';
+					msg.textContent = imagen.aviso;
+					msg.style.display = 'block';
+				}
+
+				// Enviar el formulario con AJAX
+				PanelFetch.enviar('/admin/cuerpo-tecnico/guardar', { method: 'POST', body: formData }).then(resultado => {
+					if (!resultado.ok) {
+						PanelFetch.mostrar(msg, resultado);
+						return;
 					}
-				})
-				.catch(error => {
-					console.error('Error:', error);
+					msg.className = 'alert alert-success';
+					msg.textContent = resultado.mensaje;
+					msg.style.display = 'block';
+
+					// Cerrar el modal después de un breve retraso
+					setTimeout(() => {
+						window.location.href = '/admin/cuerpo-tecnico';
+					}, 1000); // Esperar 1 segundo antes de cerrar
 				});
-
+			});
 		}
+
+		// Al elegir la foto se avisa ya si no vale
+		document.getElementById('foto').addEventListener('change', function () {
+			const msg = document.getElementById('mensajeModal');
+			const problema = PanelFetch.validarImagen(this);
+			const reducible = problema && problema.startsWith('La foto pesa') && this.files[0] && ['image/jpeg', 'image/png', 'image/webp'].includes(this.files[0].type);
+			if (problema && !reducible) {
+				msg.className = 'alert alert-danger';
+				msg.textContent = problema;
+				msg.style.display = 'block';
+				this.value = '';
+			}
+		});
 
 		function filtrarTabla() {
 			const texto = document.getElementById('filtroTexto').value.toLowerCase();
@@ -384,11 +399,7 @@
 				return;
 			}
 
-			fetch(`/admin/cuerpo-tecnico/borrar/${id}`, {
-				method: 'POST',
-				headers: { 'X-CSRF-TOKEN': token }
-			})
-				.then(response => response.json().then(data => ({ status: response.status, body: data })))
+			PanelFetch.enviarEstado(`/admin/cuerpo-tecnico/borrar/${id}`, { method: 'POST' })
 				.then(result => {
 					const alerta = document.getElementById('alertaPrincipal');
 					if (result.status === 200) {
@@ -399,6 +410,7 @@
 					} else {
 						alerta.className = 'alert alert-danger';
 						alerta.textContent = result.body.error || 'No se ha podido borrar el miembro del cuerpo técnico.';
+						PanelFetch.anadirRecargar(alerta, result.body.sesionCaducada);
 						alerta.style.display = 'block';
 						window.scrollTo({ top: 0, behavior: 'smooth' });
 					}
@@ -438,10 +450,7 @@
 
 		function verResumenFusion() {
 			limpiarResumenFusion();
-			fetch('/admin/cuerpo-tecnico/fusionar/resumen', {
-				method: 'POST', headers: { 'X-CSRF-TOKEN': csrf() }, body: parametrosFusion()
-			})
-				.then(r => r.json().then(body => ({ status: r.status, body })))
+			PanelFetch.enviarEstado('/admin/cuerpo-tecnico/fusionar/resumen', { method: 'POST', body: parametrosFusion() })
 				.then(res => {
 					if (res.status !== 200) {
 						mensajeFusion(res.body.error || 'No se puede fusionar.', false);
@@ -462,10 +471,7 @@
 
 		function confirmarFusion() {
 			if (!confirm('Se fusionarán las fichas y se borrarán las duplicadas. ¿Seguro?')) return;
-			fetch('/admin/cuerpo-tecnico/fusionar', {
-				method: 'POST', headers: { 'X-CSRF-TOKEN': csrf() }, body: parametrosFusion()
-			})
-				.then(r => r.json().then(body => ({ status: r.status, body })))
+			PanelFetch.enviarEstado('/admin/cuerpo-tecnico/fusionar', { method: 'POST', body: parametrosFusion() })
 				.then(res => {
 					if (res.status === 200) {
 						mensajeFusion(res.body.mensaje, true);

@@ -67,6 +67,7 @@ public class NoticiaAdminController {
 		List<String> categorias = equiposService.obtenerCategorias();
 		model.addAttribute("categorias", categorias);
 		model.addAttribute("listaNoticias", listaNoticias);
+		model.addAttribute("tamanoMaximoImagen", AdminViewSupport.TAMANO_MAXIMO_IMAGEN_NOTICIA);
 
 
 		logger.debug("Fin listarNoticias: total={}", listaNoticias.size());
@@ -105,7 +106,7 @@ public class NoticiaAdminController {
 			noticia.setFecha(noticiaExistente != null ? noticiaExistente.getFecha() : new Date());
 
 			if (!noticiaForm.getImagen().isEmpty()) {
-				long maxSize = 2 * 1024 * 1024; // 2 MB (puedes ajustar el límite)
+				long maxSize = AdminViewSupport.TAMANO_MAXIMO_IMAGEN_NOTICIA;
 				String errorImagen = AdminViewSupport.validarImagen(noticiaForm.getImagen(), maxSize);
 				if (errorImagen != null) {
 					logger.warn("Imagen de noticia invalida: titulo={}, motivo={}", noticiaForm.getTitulo(), errorImagen);
