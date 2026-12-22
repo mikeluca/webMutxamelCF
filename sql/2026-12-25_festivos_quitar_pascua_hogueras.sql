@@ -1,5 +1,6 @@
 -- Se retiran los temas de arranque PASCUA y HOGUERAS. Quedan siete.
 -- Ejecutar como SYSTEM ANTES de desplegar el backend que ya no los conoce.
+-- EJECUTADO en DEV el 22/12/2026 con SYSTEM (pendiente en PRO: ejecutarlo ANTES de desplegar).
 
 -- 1. Antes de nada: qué periodos los usan (lo normal es que no salga ninguno).
 SELECT ID, NOMBRE, FECHA_INICIO, FECHA_FIN, TEMA_ARRANQUE, SOLO_TEMA

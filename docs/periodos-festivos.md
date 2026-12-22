@@ -100,7 +100,7 @@ El cierre de temporada copia los horarios (desactivados) pero **no copia los fes
 
 ## Tema de arranque de la app («Tema de la app»)
 
-SQL: `sql/2026-12-24_festivos_tema_arranque.sql` (ejecutar como SYSTEM **antes** de desplegar: el código lee las columnas nuevas) y `sql/2026-12-25_festivos_quitar_pascua_hogueras.sql` (retira `PASCUA` y `HOGUERAS`; también **antes** de desplegar).
+SQL: `sql/2026-12-24_festivos_tema_arranque.sql` (ejecutar como SYSTEM **antes** de desplegar: el código lee las columnas nuevas) y `sql/2026-12-25_festivos_quitar_pascua_hogueras.sql` (retira `PASCUA` y `HOGUERAS`; también **antes** de desplegar; ejecutado en DEV el 22/12/2026, pendiente en PRO).
 
 Un periodo de **Todo el club** puede llevar un tema. Mientras dura, `GET /api/public/app/version` devuelve `temaArranque` y la app (1.0.19 o posterior) pinta los adornos de esa época en la pantalla de arranque. Las fechas las marca quien crea los festivos; no hay nada fijo en el código.
 
