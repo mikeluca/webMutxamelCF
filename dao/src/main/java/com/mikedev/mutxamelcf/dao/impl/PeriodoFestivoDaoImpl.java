@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -21,6 +23,8 @@ import com.mikedev.mutxamelcf.model.TemaArranque;
 
 @Repository
 public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
+
+    private static final Logger logger = LoggerFactory.getLogger(PeriodoFestivoDaoImpl.class);
 
     private static final String COLUMNAS = """
             P.ID, P.TEMPORADA_ID, P.NOMBRE, P.FECHA_INICIO, P.FECHA_FIN, P.TODO_EL_CLUB,
@@ -188,7 +192,14 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
                 ORDER BY P.FECHA_INICIO DESC, P.ID DESC
                 """.formatted(COLUMNAS), (rs, n) -> mapRow(rs), Date.valueOf(fecha), Date.valueOf(fecha));
 
-        return encontrados.isEmpty() ? null : encontrados.get(0);
+        // Un tema retirado se lee como sin tema (mapRow): se salta y se mira el siguiente periodo
+        for (PeriodoFestivo periodo : encontrados) {
+            if (periodo.getTemaArranque() != null) {
+                return periodo;
+            }
+        }
+
+        return null;
     }
 
     @Override
@@ -236,6 +247,18 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
         }
     }
 
+    /** Al leer, un valor que ya no existe cuenta como sin tema (y se avisa); no debe romper Festivos ni el calendario. */
+    private static TemaArranque leerTema(long periodoId, String valor) {
+
+        try {
+            return TemaArranque.desde(valor);
+        } catch (IllegalArgumentException e) {
+            logger.warn("El periodo festivo {} tiene el tema de arranque '{}', que ya no existe: se trata como sin tema",
+                    periodoId, valor);
+            return null;
+        }
+    }
+
     private static PeriodoFestivo mapRow(ResultSet rs) throws SQLException {
 
         PeriodoFestivo periodo = new PeriodoFestivo();
@@ -251,7 +274,7 @@ public class PeriodoFestivoDaoImpl implements PeriodoFestivoDao {
 
         periodo.setCreadoPorUsuarioAppId(rs.wasNull() ? null : usuario);
         periodo.setCreadoPorPanel(rs.getString("CREADO_POR_PANEL"));
-        periodo.setTemaArranque(TemaArranque.desde(rs.getString("TEMA_ARRANQUE")));
+        periodo.setTemaArranque(leerTema(periodo.getId(), rs.getString("TEMA_ARRANQUE")));
         periodo.setSoloTema(rs.getInt("SOLO_TEMA") == 1);
 
         return periodo;

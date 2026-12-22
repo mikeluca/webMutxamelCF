@@ -10,8 +10,6 @@ public enum TemaArranque {
     NAVIDAD("Navidad"),
     ANO_NUEVO("Año Nuevo"),
     REYES("Día de Reyes"),
-    PASCUA("Pascua"),
-    HOGUERAS("Hogueras (Fogueres)"),
     VERANO("Verano"),
     DIA_COMUNITAT("Día de la Comunitat Valenciana (9 d'Octubre)"),
     MOROS_CRISTIANS("Festes de Moros i Cristians"),

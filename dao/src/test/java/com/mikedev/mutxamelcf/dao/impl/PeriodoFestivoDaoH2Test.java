@@ -185,10 +185,10 @@ class PeriodoFestivoDaoH2Test {
         assertThat(dao.obtenerPorId(con.getId()).isSoloTema()).isTrue();
 
         con.setSoloTema(false);
-        con.setTemaArranque(TemaArranque.PASCUA);
+        con.setTemaArranque(TemaArranque.VERANO);
         dao.actualizar(con);
 
-        assertThat(dao.obtenerPorId(con.getId()).getTemaArranque()).isEqualTo(TemaArranque.PASCUA);
+        assertThat(dao.obtenerPorId(con.getId()).getTemaArranque()).isEqualTo(TemaArranque.VERANO);
         assertThat(dao.obtenerPorId(con.getId()).isSoloTema()).isFalse();
     }
 
@@ -221,10 +221,44 @@ class PeriodoFestivoDaoH2Test {
         assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-01-06")).getTemaArranque()).isEqualTo(TemaArranque.REYES);
 
         // Mismo inicio: gana el último creado
-        conTema("Uno", "2027-02-01", "2027-02-03", 1, TemaArranque.PASCUA, false);
+        conTema("Uno", "2027-02-01", "2027-02-03", 1, TemaArranque.REYES, false);
         conTema("Dos", "2027-02-01", "2027-02-03", 1, TemaArranque.VERANO, false);
 
         assertThat(dao.obtenerTemaActivo(LocalDate.parse("2027-02-02")).getTemaArranque()).isEqualTo(TemaArranque.VERANO);
+    }
+
+    private void filaConTemaRetirado(String nombre, String inicio, String fin, String tema) {
+        jdbc.update("INSERT INTO PERIODOS_FESTIVOS (TEMPORADA_ID, NOMBRE, FECHA_INICIO, FECHA_FIN, TODO_EL_CLUB, "
+                + "TEMA_ARRANQUE, SOLO_TEMA) VALUES (1, ?, ?, ?, 1, ?, 0)", nombre, Date.valueOf(inicio),
+                Date.valueOf(fin), tema);
+    }
+
+    @Test
+    void unTemaRetiradoEnLaBaseDeDatosSeLeeComoSinTemaYNoRompeLaLista() {
+        jdbc.execute("ALTER TABLE PERIODOS_FESTIVOS DROP CONSTRAINT CK_FESTIVO_TEMA");
+        filaConTemaRetirado("Pascua", "2027-03-25", "2027-04-05", "PASCUA");
+        conTema("Navidad", "2026-12-22", "2027-01-06", 1, TemaArranque.NAVIDAD, false);
+
+        assertThat(dao.obtenerPorTemporada(1L)).extracting(PeriodoFestivo::getNombre)
+                .containsExactly("Navidad", "Pascua");
+        assertThat(dao.obtenerPorTemporada(1L)).extracting(PeriodoFestivo::getTemaArranque)
+                .containsExactly(TemaArranque.NAVIDAD, null);
+        assertThat(dao.obtenerQueAfectanAEquipo(1L, LocalDate.parse("2027-03-01"), LocalDate.parse("2027-04-30")))
+                .extracting(PeriodoFestivo::getNombre).containsExactly("Pascua");
+    }
+
+    @Test
+    void elTemaActivoSaltaUnPeriodoConTemaRetiradoYMiraElSiguiente() {
+        jdbc.execute("ALTER TABLE PERIODOS_FESTIVOS DROP CONSTRAINT CK_FESTIVO_TEMA");
+        conTema("Navidad", "2026-12-22", "2027-01-06", 1, TemaArranque.NAVIDAD, false);
+        filaConTemaRetirado("Hogueras", "2026-12-30", "2027-01-02", "HOGUERAS");
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-31")).getTemaArranque())
+                .isEqualTo(TemaArranque.NAVIDAD);
+
+        jdbc.update("DELETE FROM PERIODOS_FESTIVOS WHERE NOMBRE = 'Navidad'");
+
+        assertThat(dao.obtenerTemaActivo(LocalDate.parse("2026-12-31"))).isNull();
     }
 
     @Test

@@ -163,6 +163,14 @@ class PeriodoFestivoTemaArranqueTest {
     }
 
     @Test
+    void losTemasRetiradosPascuaYHoguerasDanError() {
+        for (String retirado : new String[] { "PASCUA", "HOGUERAS" }) {
+            assertThatThrownBy(() -> service.crear(COORDINADOR, null, request(true, retirado, false)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(retirado);
+        }
+    }
+
+    @Test
     void guardaElTemaYSoloTema() {
         PeriodoFestivoOperacionResponse r = service.crear(COORDINADOR, null, request(true, "CANCER_MAMA", true));
 

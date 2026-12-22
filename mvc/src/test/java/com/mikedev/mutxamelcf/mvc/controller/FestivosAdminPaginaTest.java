@@ -230,6 +230,8 @@ class FestivosAdminPaginaTest {
                 .andExpect(content().string(containsString(">Día de Reyes</option>")))
                 .andExpect(content().string(containsString(">Festes de Moros i Cristians</option>")))
                 .andExpect(content().string(containsString(">Día del cáncer de mama</option>")))
+                .andExpect(content().string(not(containsString(">Pascua</option>"))))
+                .andExpect(content().string(not(containsString("Hogueras (Fogueres)</option>"))))
                 .andExpect(content().string(containsString("name=\"soloTema\"")))
                 .andExpect(content().string(containsString("Solo tema (no quita entrenamientos ni avisa)")))
                 .andExpect(content().string(containsString("la pantalla de arranque de la app lleva adornos de esa")))
