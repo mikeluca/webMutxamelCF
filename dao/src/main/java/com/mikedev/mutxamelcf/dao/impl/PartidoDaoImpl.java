@@ -37,6 +37,7 @@ public class PartidoDaoImpl implements PartidoDao {
 			P.ID, P.EQUIPO_ID, P.RIVAL, P.DIA, P.HORA, P.CAMPO, P.RESULTADO, P.TIPO,
 			P.USUARIO_ACTUALIZO_ID, P.FECHA_ACTUALIZACION, P.CANCELADO,
 			P.GOLES_FAVOR, P.GOLES_CONTRA, P.AVISO_RESULTADO_ENVIADO, P.ORIGEN, P.JORNADA, P.ES_LOCAL,
+			P.SUSPENDIDO, P.MOTIVO_SUSPENSION,
 			P.CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
 			                  FROM CLUBES_RIVALES CR WHERE CR.ID = P.CLUB_RIVAL_ID) AS ESCUDO_VERSION_RIVAL
 			""";
@@ -52,6 +53,7 @@ public class PartidoDaoImpl implements PartidoDao {
 
 	private static final String CONDICION_PENDIENTE_DE_AVISO = CONDICION_SIN_RESULTADO + """
 			AND P.AVISO_RESULTADO_ENVIADO = 0
+			AND P.SUSPENDIDO = 0
 			""";
 
 	/*
@@ -196,6 +198,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				SELECT ID, EQUIPO_ID, RIVAL, DIA, HORA, CAMPO, RESULTADO, TIPO,
 				       USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, CANCELADO,
 				       GOLES_FAVOR, GOLES_CONTRA, AVISO_RESULTADO_ENVIADO, ORIGEN, JORNADA, ES_LOCAL,
+				       SUSPENDIDO, MOTIVO_SUSPENSION,
 				       CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
 				                       FROM CLUBES_RIVALES CR WHERE CR.ID = PARTIDOS.CLUB_RIVAL_ID) AS ESCUDO_VERSION_RIVAL
 				FROM PARTIDOS
@@ -219,6 +222,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				SELECT ID, EQUIPO_ID, RIVAL, DIA, HORA, CAMPO, RESULTADO, TIPO,
 				       USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, CANCELADO,
 				       GOLES_FAVOR, GOLES_CONTRA, AVISO_RESULTADO_ENVIADO, ORIGEN, JORNADA, ES_LOCAL,
+				       SUSPENDIDO, MOTIVO_SUSPENSION,
 				       CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
 				                       FROM CLUBES_RIVALES CR WHERE CR.ID = PARTIDOS.CLUB_RIVAL_ID) AS ESCUDO_VERSION_RIVAL
 				FROM PARTIDOS
@@ -241,6 +245,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				SELECT ID, EQUIPO_ID, RIVAL, DIA, HORA, CAMPO, RESULTADO, TIPO,
 				       USUARIO_ACTUALIZO_ID, FECHA_ACTUALIZACION, CANCELADO,
 				       GOLES_FAVOR, GOLES_CONTRA, AVISO_RESULTADO_ENVIADO, ORIGEN, JORNADA, ES_LOCAL,
+				       SUSPENDIDO, MOTIVO_SUSPENSION,
 				       CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
 				                       FROM CLUBES_RIVALES CR WHERE CR.ID = PARTIDOS.CLUB_RIVAL_ID) AS ESCUDO_VERSION_RIVAL
 				FROM PARTIDOS
@@ -263,6 +268,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				FROM PARTIDOS P
 				WHERE P.EQUIPO_ID = ?
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND P.GOLES_FAVOR IS NOT NULL AND P.GOLES_CONTRA IS NOT NULL
 				  AND P.DIA <= ?
 				ORDER BY P.DIA DESC, P.HORA DESC, P.ID DESC
@@ -304,6 +310,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				SELECT P.ID, P.EQUIPO_ID, P.RIVAL, P.DIA, P.HORA, P.CAMPO, P.RESULTADO, P.TIPO,
 				       P.USUARIO_ACTUALIZO_ID, P.FECHA_ACTUALIZACION, P.CANCELADO,
 				       P.GOLES_FAVOR, P.GOLES_CONTRA, P.AVISO_RESULTADO_ENVIADO, P.ORIGEN, P.JORNADA, P.ES_LOCAL,
+				       P.SUSPENDIDO, P.MOTIVO_SUSPENSION,
 				       P.CLUB_RIVAL_ID, (SELECT CASE WHEN CR.ESCUDO IS NOT NULL THEN CR.ESCUDO_VERSION END
 				                         FROM CLUBES_RIVALES CR WHERE CR.ID = P.CLUB_RIVAL_ID) AS ESCUDO_VERSION_RIVAL
 				FROM PARTIDOS P
@@ -311,6 +318,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				WHERE P.EQUIPO_ID = ?
 				  AND (C.ID IS NULL OR P.ID = ?)
 				  AND (P.CANCELADO = 0 OR P.ID = ?)
+				  AND (P.SUSPENDIDO = 0 OR P.ID = ?)
 				  AND (P.DIA >= TRUNC(SYSDATE) OR P.ID = ?)
 				  -- Rival retirado: el partido no se juega, no se ofrece para convocar (misma regla que RivalRetirado.es)
 				  AND (P.RIVAL IS NULL OR UPPER(P.RIVAL) NOT LIKE '%RETIRAD%' OR P.ID = ?)
@@ -320,7 +328,7 @@ public class PartidoDaoImpl implements PartidoDao {
 		long incluirId = incluirPartidoId != null ? incluirPartidoId : -1L;
 
 		List<Partido> partidos = jdbcTemplate.query(
-				sql, PARTIDO_ROW_MAPPER, equipoId, incluirId, incluirId, incluirId, incluirId);
+				sql, PARTIDO_ROW_MAPPER, equipoId, incluirId, incluirId, incluirId, incluirId, incluirId);
 
 		logger.debug("Fin obtenerPartidosSinConvocatoria: equipoId={}, total={}", equipoId, partidos.size());
 
@@ -345,6 +353,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				WHERE UPPER(TRIM(E.NOMBRE)) = UPPER(TRIM(?))
 				  AND UPPER(TRIM(E.CATEGORIA)) = UPPER(TRIM(?))
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND %s
 				  AND P.DIA >= TRUNC(SYSDATE)
 				ORDER BY P.DIA ASC, P.ID ASC
@@ -357,6 +366,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				WHERE UPPER(TRIM(E.NOMBRE)) = UPPER(TRIM(?))
 				  AND UPPER(TRIM(E.CATEGORIA)) = UPPER(TRIM(?))
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND P.DIA <= TRUNC(SYSDATE)
 				ORDER BY P.DIA DESC, P.ID DESC
 				FETCH FIRST 1 ROW ONLY
@@ -373,6 +383,7 @@ public class PartidoDaoImpl implements PartidoDao {
 				WHERE UPPER(TRIM(E.NOMBRE)) = UPPER(TRIM(?))
 				  AND UPPER(TRIM(E.CATEGORIA)) = UPPER(TRIM(?))
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND NOT %s
 				  AND P.DIA <= TRUNC(SYSDATE)
 				  AND P.DIA >= TRUNC(SYSDATE - 1)
@@ -675,6 +686,39 @@ public class PartidoDaoImpl implements PartidoDao {
 		logger.debug("Fin cancelar: id={}", id);
 	}
 
+	@Override
+	public void suspender(Long id, String motivo, LocalDateTime fecha) {
+
+		/*
+		 * Sin resultado ni goles: un directo a medias escribe los goles en PARTIDOS y, suspendido, no hay marcador. Los
+		 * eventos del directo no se tocan.
+		 */
+		int filasAfectadas = jdbcTemplate.update(
+				"UPDATE PARTIDOS SET SUSPENDIDO = 1, MOTIVO_SUSPENSION = ?, FECHA_SUSPENSION = ?,"
+						+ " GOLES_FAVOR = NULL, GOLES_CONTRA = NULL, RESULTADO = NULL WHERE ID = ?",
+				motivo, Timestamp.valueOf(fecha), id);
+
+		logger.info("Partido suspendido: id={}, filasAfectadas={}", id, filasAfectadas);
+	}
+
+	@Override
+	public void quitarSuspension(Long id) {
+
+		int filasAfectadas = jdbcTemplate.update(
+				"UPDATE PARTIDOS SET SUSPENDIDO = 0, MOTIVO_SUSPENSION = NULL, FECHA_SUSPENSION = NULL WHERE ID = ?", id);
+
+		logger.info("Suspension quitada: id={}, filasAfectadas={}", id, filasAfectadas);
+	}
+
+	@Override
+	public List<Partido> obtenerSuspendidosFfcv(LocalDate desde, LocalDate hasta) {
+
+		String sql = "SELECT " + CAMPOS_SELECT + " FROM PARTIDOS P WHERE P.SUSPENDIDO = 1 AND P.ORIGEN = 'FFCV'"
+				+ " AND P.CANCELADO = 0 AND P.DIA BETWEEN ? AND ? ORDER BY P.DIA ASC, P.ID ASC";
+
+		return jdbcTemplate.query(sql, PARTIDO_ROW_MAPPER, java.sql.Date.valueOf(desde), java.sql.Date.valueOf(hasta));
+	}
+
 	private static boolean tieneColumna(ResultSet rs, String columna) throws SQLException {
 		java.sql.ResultSetMetaData meta = rs.getMetaData();
 
@@ -709,6 +753,8 @@ public class PartidoDaoImpl implements PartidoDao {
 
 		partido.setFechaActualizacion(rs.getTimestamp("FECHA_ACTUALIZACION"));
 		partido.setCancelado(rs.getInt("CANCELADO") == 1);
+		partido.setSuspendido(rs.getInt("SUSPENDIDO") == 1);
+		partido.setMotivoSuspension(rs.getString("MOTIVO_SUSPENSION"));
 
 		int golesFavor = rs.getInt("GOLES_FAVOR");
 		partido.setGolesFavor(rs.wasNull() ? null : golesFavor);

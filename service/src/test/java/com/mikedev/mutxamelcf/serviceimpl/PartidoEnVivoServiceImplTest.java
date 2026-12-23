@@ -860,6 +860,7 @@ class PartidoEnVivoServiceImplTest {
                     GOLES_CONTRA NUMBER, AVISO_RESULTADO_ENVIADO NUMBER(1) DEFAULT 0, ORIGEN VARCHAR2(10),
                     JORNADA NUMBER, ES_LOCAL NUMBER(1) DEFAULT 1, FECHA_IMPORTACION TIMESTAMP,
                     CLUB_RIVAL_ID NUMBER)""");
+        com.mikedev.mutxamelcf.dao.EsquemaH2.crearPartidosSuspendidos(jdbc);
         jdbc.execute("CREATE TABLE IF NOT EXISTS CLUBES_RIVALES (ID NUMBER PRIMARY KEY,"
                 + " ESCUDO BLOB, ESCUDO_VERSION NUMBER DEFAULT 0)");
         jdbc.update("INSERT INTO PARTIDOS (ID, EQUIPO_ID, RIVAL, DIA, HORA, ORIGEN) VALUES (?, ?, 'Pego C.F.', ?,"

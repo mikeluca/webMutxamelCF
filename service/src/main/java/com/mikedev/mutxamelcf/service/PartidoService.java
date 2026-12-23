@@ -21,6 +21,18 @@ public interface PartidoService {
 	PartidoDTO actualizarComoAdmin(Long partidoId, PartidoGuardarRequest request);
 
 	/**
+	 * Marca el partido como suspendido (se jugara otro dia; no es lo mismo que cancelar). Mismo permiso que para poner el
+	 * resultado. Ver {@link SuspensionPartidoService}.
+	 */
+	PartidoDTO suspender(Long usuarioAppId, Long partidoId, String motivo, boolean avisar);
+
+	PartidoDTO quitarSuspension(Long usuarioAppId, Long partidoId);
+
+	PartidoDTO suspenderComoAdmin(Long partidoId, String motivo, boolean avisar);
+
+	PartidoDTO quitarSuspensionComoAdmin(Long partidoId);
+
+	/**
 	 * Borra desde la app un partido SIN datos (convocatoria, resultado, retransmisión, alineación, estadísticas):
 	 * para cualquier rol. Con datos no borra nada y lanza IllegalStateException (409 en la API)
 	 * ({@link #MENSAJE_PARTIDO_CON_DATOS}): el borrado en cascada es solo del panel ({@link #eliminarComoAdmin}).

@@ -157,6 +157,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                 DETALLE + """
                           AND CJ.ESTADO_INVITACION IN ('PENDIENTE_COORDINACION', 'PENDIENTE_ENTRENADOR')
                           AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                           AND P.DIA >= ?
                         ORDER BY P.DIA, P.HORA, CJ.FECHA_SOLICITUD, CJ.ID
                         """,
@@ -187,6 +188,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                           AND CJ.ESTADO_INVITACION <> 'RECHAZADO'
                           AND CJ.ID <> ?
                           AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                           AND P.DIA >= ? AND P.DIA < ?
                         ORDER BY CJ.ID
                         """,
@@ -223,6 +225,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                           AND CJ.AVISO_12H_ENVIADO = 0
                           AND CJ.FECHA_PETICION_ENTRENADOR <= ?
                           AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                         ORDER BY CJ.FECHA_PETICION_ENTRENADOR, CJ.ID
                         """,
                 DETALLE_ROW_MAPPER,
@@ -237,6 +240,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                           AND CJ.EQUIPO_ORIGEN_ID = ?
                           AND CJ.ESTADO_INVITACION IN ('PENDIENTE_ENTRENADOR', 'AUTORIZADO')
                           AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                           AND ((P.DIA >= ? AND P.DIA < ?) OR (P.DIA >= ? AND P.DIA < ?))
                         ORDER BY P.DIA, CJ.ID
                         """,
@@ -256,6 +260,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                 FROM PARTIDOS P
                 WHERE P.EQUIPO_ID = ?
                   AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                   AND P.DIA >= ? AND P.DIA < ?
                 ORDER BY P.HORA, P.ID
                 """,
@@ -279,6 +284,7 @@ public class InvitacionDaoImpl implements InvitacionDao {
                   AND CJ.EQUIPO_ORIGEN_ID IS NULL
                   AND C.EQUIPO_ID = ?
                   AND P.CANCELADO = 0
+                          AND P.SUSPENDIDO = 0
                   AND P.DIA >= ? AND P.DIA < ?
                 ORDER BY CJ.ID
                 """,

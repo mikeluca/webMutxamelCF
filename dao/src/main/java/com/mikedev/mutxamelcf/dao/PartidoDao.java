@@ -136,4 +136,16 @@ public interface PartidoDao {
      */
     void bloquearPorId(Long id);
 
+    /**
+     * Marca el partido como suspendido (SUSPENDIDO = 1) con su motivo (puede ser null) y la fecha de la marca, y lo deja
+     * sin goles ni resultado (un directo a medias los escribe en PARTIDOS). Los eventos del directo se conservan.
+     */
+    void suspender(Long id, String motivo, LocalDateTime fecha);
+
+    /** Quita la suspension: SUSPENDIDO = 0 y motivo y fecha a NULL. */
+    void quitarSuspension(Long id);
+
+    /** Partidos FFCV suspendidos (no cancelados) con DIA entre las dos fechas (la temporada activa). */
+    List<Partido> obtenerSuspendidosFfcv(LocalDate desde, LocalDate hasta);
+
 }

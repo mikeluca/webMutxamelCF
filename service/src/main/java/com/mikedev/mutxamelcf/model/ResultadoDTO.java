@@ -43,6 +43,10 @@ public class ResultadoDTO {
 	private List<String> goleadores = new ArrayList<>();
 	/** Reloj en directo; null salvo en la primera parte, el descanso y la segunda parte. */
 	private RelojPartido reloj;
+	/** true si el partido esta suspendido (se jugara otro dia): no hay resultado que esperar. */
+	private boolean suspendido;
+	/** Motivo de la suspension; null si no hay o no esta suspendido. */
+	private String motivoSuspension;
 
 	public ResultadoDTO() {
 		super();
@@ -255,6 +259,23 @@ public class ResultadoDTO {
 
 	public void setRivalEsPropio(boolean rivalEsPropio) {
 		this.rivalEsPropio = rivalEsPropio;
+	}
+
+
+	public boolean isSuspendido() {
+		return suspendido;
+	}
+
+	public void setSuspendido(boolean suspendido) {
+		this.suspendido = suspendido;
+	}
+
+	public String getMotivoSuspension() {
+		return motivoSuspension;
+	}
+
+	public void setMotivoSuspension(String motivoSuspension) {
+		this.motivoSuspension = motivoSuspension;
 	}
 
 }

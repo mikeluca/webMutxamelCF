@@ -54,7 +54,7 @@ public class CoordinacionDaoImpl implements CoordinacionDao {
 	public List<PartidoCoordinacion> partidosEntre(LocalDate desde, LocalDate hasta) {
 		return jdbcTemplate.query("""
 				SELECT P.ID, P.EQUIPO_ID, E.NOMBRE, P.RIVAL, P.DIA, P.HORA, P.ES_LOCAL, P.CANCELADO,
-				       P.GOLES_FAVOR, P.RESULTADO,
+				       P.GOLES_FAVOR, P.RESULTADO, P.SUSPENDIDO, P.MOTIVO_SUSPENSION,
 				       CASE WHEN EXISTS (SELECT 1 FROM CONVOCATORIAS C WHERE C.PARTIDO_ID = P.ID)
 				            THEN 1 ELSE 0 END AS CON_CONVOCATORIA
 				FROM PARTIDOS P
@@ -72,7 +72,8 @@ public class CoordinacionDaoImpl implements CoordinacionDao {
 							rs.getLong("ID"), rs.getLong("EQUIPO_ID"), rs.getString("NOMBRE"), rs.getString("RIVAL"),
 							rs.getDate("DIA").toLocalDate(), rs.getString("HORA"), local,
 							rs.getInt("CANCELADO") == 1, sinGoles ? null : golesFavor, rs.getString("RESULTADO"),
-							rs.getInt("CON_CONVOCATORIA") == 1);
+							rs.getInt("CON_CONVOCATORIA") == 1,
+							rs.getInt("SUSPENDIDO") == 1, rs.getString("MOTIVO_SUSPENSION"));
 				},
 				Date.valueOf(desde), Date.valueOf(hasta));
 	}

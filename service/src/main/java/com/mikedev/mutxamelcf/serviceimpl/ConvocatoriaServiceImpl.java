@@ -1353,6 +1353,11 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
                                         "El partido está cancelado: no se puede crear una convocatoria para él");
                 }
 
+                if (partido.isSuspendido()) {
+                        throw new IllegalArgumentException(
+                                        "El partido está suspendido: no se puede crear una convocatoria para él");
+                }
+
                 // Rival retirado: el partido no se juega, no se convoca
                 if (partido.isRivalRetirado()) {
                         throw new IllegalArgumentException(RivalRetirado.MENSAJE);

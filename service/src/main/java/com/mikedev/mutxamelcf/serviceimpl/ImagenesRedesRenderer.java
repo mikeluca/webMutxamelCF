@@ -252,6 +252,14 @@ public class ImagenesRedesRenderer {
             return;
         }
 
+        // Suspendido: se jugara otro dia, en lugar de la hora, la fecha y el campo va "SUSPENDIDO" en gris.
+        if (fila.estado() == Estado.SUSPENDIDO) {
+            g.setColor(GRIS);
+            g.setFont(negrita.deriveFont(42f));
+            centrar(g, "SUSPENDIDO", DERECHA_X + DERECHA_ANCHO / 2, centroY + 14);
+            return;
+        }
+
         int arriba = centroY - 20;
         int abajo = centroY + 26;
 
@@ -280,7 +288,8 @@ public class ImagenesRedesRenderer {
         int centroX = DERECHA_X + DERECHA_ANCHO / 2;
         Estado estado = fila.estado();
 
-        if (fila.marcador() != null && estado != Estado.APLAZADO && estado != Estado.RIVAL_RETIRADO) {
+        if (fila.marcador() != null && estado != Estado.APLAZADO && estado != Estado.RIVAL_RETIRADO
+                && estado != Estado.SUSPENDIDO) {
             g.setColor(AZUL);
             g.setFont(ultraNegrita.deriveFont(66f));
             centrar(g, fila.marcador(), centroX, centroY + 14);
@@ -303,6 +312,7 @@ public class ImagenesRedesRenderer {
             case SIN_RESULTADO -> "SIN RESULTADO";
             case APLAZADO -> "APLAZADO";
             case RIVAL_RETIRADO -> "RIVAL RETIRADO";
+            case SUSPENDIDO -> "SUSPENDIDO";
         };
 
         g.setColor(switch (estado) {

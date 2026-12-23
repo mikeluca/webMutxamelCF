@@ -9,6 +9,8 @@ import java.util.List;
  * @param partido    el partido emparejado; null si no se ha encontrado (entonces salen {@code candidatos})
  * @param candidatos partidos de los equipos con acta de ±7 días, para elegir uno
  * @param nuestroLado LOCAL o VISITANTE; null si el Mutxamel no juega este acta
+ * @param puedeMarcarSuspendido true si el acta figura como suspendida y el partido emparejado se puede marcar como
+ *                             suspendido (POST /admin/calendario-resultados/{id}/suspender); el acta no se importa
  */
 public record PrevisualizacionActa(
         ActaFfcv acta,
@@ -24,7 +26,17 @@ public record PrevisualizacionActa(
         Diferencias diferencias,
         List<String> avisos,
         List<String> errores,
-        boolean puedeConfirmar) {
+        boolean puedeConfirmar,
+        boolean puedeMarcarSuspendido) {
+
+    /** Sin la opcion de suspender (los usos anteriores). */
+    public PrevisualizacionActa(ActaFfcv acta, PartidoActa partido, List<PartidoActa> candidatos, String nuestroLado,
+            String equipoNuestro, String rival, String resultadoActa, List<JugadorActaVista> jugadores,
+            List<OpcionJugador> opciones, List<EventoActaVista> cronologia, Diferencias diferencias,
+            List<String> avisos, List<String> errores, boolean puedeConfirmar) {
+        this(acta, partido, candidatos, nuestroLado, equipoNuestro, rival, resultadoActa, jugadores, opciones,
+                cronologia, diferencias, avisos, errores, puedeConfirmar, false);
+    }
 
     /** @param tieneDirecto si el partido ya tiene eventos de goles, cambios o tarjetas */
     public record PartidoActa(Long id, String equipo, String rival, String fecha, String hora, Integer jornada,

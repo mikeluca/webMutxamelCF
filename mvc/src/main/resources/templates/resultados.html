@@ -86,7 +86,8 @@
 								<td th:if="${resultado.descansa}" colspan="5" class="text-center text-muted" th:text="#{resultados.descansa}">Descansa</td>
 								<td th:if="${!resultado.descansa and (resultado.rival == null or #strings.isEmpty(resultado.rival))}" colspan="5" class="text-center text-muted" th:text="#{resultados.sinPartido}">No tiene partido</td>
 								<th:block th:unless="${resultado.descansa or resultado.rival == null or #strings.isEmpty(resultado.rival)}">
-									<td th:text="${resultado.resultado}"></td>
+									<td th:if="${resultado.suspendido}" th:text="${resultado.motivoSuspension != null} ? #{resultados.suspendido} + ': ' + ${resultado.motivoSuspension} : #{resultados.suspendido}"></td>
+									<td th:unless="${resultado.suspendido}" th:text="${resultado.resultado}"></td>
 									<td th:text="${resultado.rival}"></td>
 									<td th:text="${#dates.format(resultado.dia, 'dd/MM/yyyy')}"></td>
 									<td th:text="${resultado.hora}"></td>

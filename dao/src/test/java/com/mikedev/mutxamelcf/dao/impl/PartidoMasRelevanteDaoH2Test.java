@@ -56,6 +56,7 @@ class PartidoMasRelevanteDaoH2Test {
                 )""");
         jdbc.update("INSERT INTO EQUIPO (ID, NOMBRE, CATEGORIA) VALUES (?, 'Primer Equipo', 'Primer Equipo')", EQUIPO);
 
+        EsquemaH2.crearPartidosSuspendidos(jdbc);
         EsquemaH2.crearEscudosRivales(jdbc);
 
         dao = new PartidoDaoImpl(jdbc);
@@ -209,4 +210,41 @@ class PartidoMasRelevanteDaoH2Test {
         assertThat(rivalPorNombre()).isNull();
     }
 
+
+    @Test
+    void unPartidoSuspendidoNoEsElProximoDelPrimerEquipoPeroSiSale_enLaListaDelEquipo() {
+        partido("Futuro", 3, null, 0, null);
+        partido("Pasado", -10, "2-0", 0, 2);
+        long id = jdbc.queryForObject("SELECT ID FROM PARTIDOS WHERE RIVAL = 'Futuro'", Long.class);
+
+        dao.suspender(id, "Lluvia", java.time.LocalDateTime.now());
+
+        // Primer Equipo (portada, carteles): el suspendido no cuenta, queda el ultimo jugado.
+        assertThat(rivalPorNombre()).isEqualTo("Pasado");
+        // Lista de partidos del equipo: sigue visible, con su estado.
+        Partido enLista = dao.obtenerMasRelevantePorEquipo(EQUIPO);
+        assertThat(enLista.getRival()).isEqualTo("Futuro");
+        assertThat(enLista.isSuspendido()).isTrue();
+        assertThat(enLista.getMotivoSuspension()).isEqualTo("Lluvia");
+
+        dao.quitarSuspension(id);
+
+        assertThat(rivalPorNombre()).isEqualTo("Futuro");
+        assertThat(dao.obtenerPorId(id).isSuspendido()).isFalse();
+        assertThat(dao.obtenerPorId(id).getMotivoSuspension()).isNull();
+    }
+
+    @Test
+    void suspenderLimpiaElMarcadorDeUnDirectoAMedias() {
+        partido("Directo", 0, "1-0", 0, 1);
+        long id = jdbc.queryForObject("SELECT ID FROM PARTIDOS WHERE RIVAL = 'Directo'", Long.class);
+
+        dao.suspender(id, null, java.time.LocalDateTime.now());
+
+        Partido p = dao.obtenerPorId(id);
+        assertThat(p.isSuspendido()).isTrue();
+        assertThat(p.getGolesFavor()).isNull();
+        assertThat(p.getGolesContra()).isNull();
+        assertThat(p.getResultado()).isNull();
+    }
 }

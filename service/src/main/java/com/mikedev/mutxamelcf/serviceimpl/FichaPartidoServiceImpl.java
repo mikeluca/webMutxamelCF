@@ -137,7 +137,8 @@ public class FichaPartidoServiceImpl implements FichaPartidoService {
 
         String rival = partido.getRival() == null ? "" : partido.getRival();
 
-        String fase = fase(eventos);
+        // Suspendido: aunque queden eventos de un directo a medias, ni esta en juego ni tiene marcador (estado PROXIMO)
+        String fase = partido.isSuspendido() ? null : fase(eventos);
 
         Integer golesFavor = partido.getGolesFavor();
         Integer golesContra = partido.getGolesContra();
@@ -151,6 +152,8 @@ public class FichaPartidoServiceImpl implements FichaPartidoService {
 
         if (partido.isCancelado()) {
             estado = FichaPartidoDTO.CANCELADO;
+        } else if (partido.isSuspendido()) {
+            estado = FichaPartidoDTO.PROXIMO;
         } else if (fase != null) {
             estado = switch (fase) {
                 case "DESCANSO" -> FichaPartidoDTO.DESCANSO;
@@ -181,7 +184,9 @@ public class FichaPartidoServiceImpl implements FichaPartidoService {
                 goleadores(partido.getId(), fase != null, eventos, jugadores, idioma),
                 partido.getCampo(),
                 partido.getJornada(),
-                partido.isRivalRetirado());
+                partido.isRivalRetirado(),
+                partido.isSuspendido(),
+                partido.isSuspendido() ? partido.getMotivoSuspension() : null);
     }
 
     /*

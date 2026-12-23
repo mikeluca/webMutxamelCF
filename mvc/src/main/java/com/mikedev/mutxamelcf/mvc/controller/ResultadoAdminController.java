@@ -130,6 +130,41 @@ public class ResultadoAdminController {
 		return "redirect:/admin/calendario-resultados";
 	}
 
+	// Suspender: el partido se jugara otro dia. Motivo opcional y casilla "Avisar al equipo" (sin marcar por defecto).
+	@PostMapping("/calendario-resultados/{id}/suspender")
+	public String suspender(@PathVariable Long id, @RequestParam(required = false) String motivo,
+			@RequestParam(required = false, defaultValue = "false") boolean avisar) {
+
+		try {
+			partidoService.suspenderComoAdmin(id, motivo, avisar);
+		} catch (IllegalArgumentException e) {
+			return "redirect:/admin/calendario-resultados?error=" + org.springframework.web.util.UriUtils
+					.encodeQueryParam(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (Exception e) {
+			logger.error("Error al suspender el partido {}: {}", id, e.getMessage(), e);
+			return "redirect:/admin/calendario-resultados?error=Error al suspender el partido";
+		}
+
+		return "redirect:/admin/calendario-resultados";
+	}
+
+	// Quitar la suspension a mano.
+	@PostMapping("/calendario-resultados/{id}/quitar-suspension")
+	public String quitarSuspension(@PathVariable Long id) {
+
+		try {
+			partidoService.quitarSuspensionComoAdmin(id);
+		} catch (IllegalArgumentException e) {
+			return "redirect:/admin/calendario-resultados?error=" + org.springframework.web.util.UriUtils
+					.encodeQueryParam(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (Exception e) {
+			logger.error("Error al quitar la suspension del partido {}: {}", id, e.getMessage(), e);
+			return "redirect:/admin/calendario-resultados?error=Error al quitar la suspension del partido";
+		}
+
+		return "redirect:/admin/calendario-resultados";
+	}
+
 	// Lo que se borraría junto con el partido, para el diálogo de confirmación (JSON, lo pide el JS de la página).
 	@GetMapping("/calendario-resultados/{id}/resumen-borrado")
 	@ResponseBody

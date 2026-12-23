@@ -30,7 +30,7 @@ public class ImagenRedesDaoImpl implements ImagenRedesDao {
 		return jdbcTemplate.query("""
 				SELECT P.ID, P.EQUIPO_ID, E.NOMBRE, E.ORDEN, COALESCE(ET.MODALIDAD, E.MODALIDAD) AS MODALIDAD,
 				       P.RIVAL, P.CLUB_RIVAL_ID, P.DIA, P.HORA, P.CAMPO, P.ES_LOCAL, P.CANCELADO,
-				       P.GOLES_FAVOR, P.GOLES_CONTRA, P.RESULTADO
+				       P.GOLES_FAVOR, P.GOLES_CONTRA, P.RESULTADO, P.SUSPENDIDO, P.MOTIVO_SUSPENSION
 				FROM PARTIDOS P
 				JOIN EQUIPO E ON E.ID = P.EQUIPO_ID
 				LEFT JOIN EQUIPO_TEMPORADA ET ON ET.EQUIPO_ID = E.ID AND ET.TEMPORADA_ID = ?
@@ -51,7 +51,8 @@ public class ImagenRedesDaoImpl implements ImagenRedesDao {
 							rs.getLong("ID"), rs.getLong("EQUIPO_ID"), rs.getString("NOMBRE"), rs.getString("ORDEN"),
 							rs.getString("MODALIDAD"), rs.getString("RIVAL"), clubId, rs.getDate("DIA").toLocalDate(),
 							rs.getString("HORA"), rs.getString("CAMPO"), local, rs.getInt("CANCELADO") == 1,
-							golesFavor, golesContra, rs.getString("RESULTADO"));
+							golesFavor, golesContra, rs.getString("RESULTADO"), rs.getInt("SUSPENDIDO") == 1,
+							rs.getString("MOTIVO_SUSPENSION"));
 				},
 				temporadaId, Date.valueOf(desde), Date.valueOf(hasta));
 	}

@@ -520,7 +520,13 @@ class ImportacionActaFfccServiceImplH2Test {
         ActaFfcv suspendida = new ActaFfcv(acta.codacta(), acta.competicion(), acta.grupo(), acta.jornada(),
                 acta.fecha(), acta.hora(), acta.campo(), true, true, acta.local(), acta.visitante(), List.of());
 
-        assertThat(service.previsualizar(suspendida, null).errores()).anyMatch(e -> e.contains("suspendido"));
+        // Ya no es un error sin salida: se avisa, no se puede confirmar y se ofrece marcar el partido como suspendido
+        var previa = service.previsualizar(suspendida, null);
+
+        assertThat(previa.errores()).isEmpty();
+        assertThat(previa.avisos()).anyMatch(e -> e.contains("suspendido"));
+        assertThat(previa.puedeConfirmar()).isFalse();
+        assertThat(previa.puedeMarcarSuspendido()).isTrue();
         assertThatThrownBy(() -> service.confirmar("admin", new ConfirmarActaRequest(suspendida, P, Map.of())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("suspendido");
 

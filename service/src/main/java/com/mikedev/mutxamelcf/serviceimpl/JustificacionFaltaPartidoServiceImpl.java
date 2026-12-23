@@ -426,6 +426,10 @@ public class JustificacionFaltaPartidoServiceImpl implements JustificacionFaltaP
 			throw new IllegalArgumentException("El partido está cancelado");
 		}
 
+		if (partido.isSuspendido()) {
+			throw new IllegalArgumentException("El partido está suspendido: no se puede justificar la ausencia");
+		}
+
 		return partido;
 	}
 

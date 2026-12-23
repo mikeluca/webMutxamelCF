@@ -61,6 +61,8 @@ final class CriterioResultadoPartido {
 
 		return dia != null
 				&& !partido.isCancelado()
+				// Suspendido: se jugara otro dia, no hay resultado que pedir
+				&& !partido.isSuspendido()
 				&& !tieneResultado(partido)
 				// Rival retirado: el partido no se juega, no hay resultado que pedir (RivalRetirado)
 				&& !partido.isRivalRetirado()

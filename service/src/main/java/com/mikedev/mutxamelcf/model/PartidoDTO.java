@@ -23,6 +23,10 @@ public class PartidoDTO {
 	/** true si el Mutxamel juega como local (se muestra a la izquierda). */
 	private boolean local = true;
 	private boolean cancelado;
+	/** true si el partido esta suspendido (se jugara otro dia). Las apps 1.0.18 y 1.0.19 lo ignoran. */
+	private boolean suspendido;
+	/** Motivo de la suspension; null si no hay o no esta suspendido. */
+	private String motivoSuspension;
 	/**
 	 * Solo se rellena cuando se pide el calendario de un jugador
 	 * concreto: {@code true}/{@code false} si el partido ya tiene
@@ -149,6 +153,22 @@ public class PartidoDTO {
 
 	public void setCampo(String campo) {
 		this.campo = campo;
+	}
+
+	public boolean isSuspendido() {
+		return suspendido;
+	}
+
+	public void setSuspendido(boolean suspendido) {
+		this.suspendido = suspendido;
+	}
+
+	public String getMotivoSuspension() {
+		return motivoSuspension;
+	}
+
+	public void setMotivoSuspension(String motivoSuspension) {
+		this.motivoSuspension = motivoSuspension;
 	}
 
 	public boolean isCancelado() {

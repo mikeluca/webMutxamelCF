@@ -313,7 +313,7 @@ public class PartidoEnVivoServiceImpl implements PartidoEnVivoService {
         LocalDate hoy = LocalDate.now(clock);
 
         return partidoDao.obtenerPorEquipoYRangoFechas(primerEquipo.getId(), hoy, hoy).stream()
-                .filter(partido -> !partido.isCancelado() && !partido.isRivalRetirado())
+                .filter(partido -> !partido.isCancelado() && !partido.isRivalRetirado() && !partido.isSuspendido())
                 .sorted(Comparator
                         .comparing(Partido::getHora, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Partido::getId))
@@ -1445,6 +1445,11 @@ public class PartidoEnVivoServiceImpl implements PartidoEnVivoService {
 
             if (partido.isCancelado()) {
                 throw new IllegalArgumentException("El partido está cancelado");
+            }
+
+            if (partido.isSuspendido()) {
+                throw new IllegalArgumentException(
+                        "El partido está suspendido: no se puede iniciar el directo ni añadir eventos");
             }
 
             // Rival retirado: el partido no se juega, no hay directo ni resultado

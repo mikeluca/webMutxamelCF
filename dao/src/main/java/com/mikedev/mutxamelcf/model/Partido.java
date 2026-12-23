@@ -42,6 +42,14 @@ public class Partido {
     private Long clubRivalId;
     private Long escudoRivalVersion;
 
+    /*
+     * Suspendido: se jugara otro dia (no es lo mismo que cancelado). Mientras lo este no se pide resultado ni
+     * convocatoria. El motivo (max. 200) es opcional y lo ve cualquiera. Se escriben solo con PartidoDao.suspender /
+     * quitarSuspension.
+     */
+    private boolean suspendido;
+    private String motivoSuspension;
+
     public Partido() {
         super();
     }
@@ -154,6 +162,23 @@ public class Partido {
 
     public void setFechaActualizacion(Timestamp fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    /** La regla unica del partido suspendido (SUSPENDIDO = 1 en SQL). */
+    public boolean isSuspendido() {
+        return suspendido;
+    }
+
+    public void setSuspendido(boolean suspendido) {
+        this.suspendido = suspendido;
+    }
+
+    public String getMotivoSuspension() {
+        return motivoSuspension;
+    }
+
+    public void setMotivoSuspension(String motivoSuspension) {
+        this.motivoSuspension = motivoSuspension;
     }
 
     public boolean isCancelado() {

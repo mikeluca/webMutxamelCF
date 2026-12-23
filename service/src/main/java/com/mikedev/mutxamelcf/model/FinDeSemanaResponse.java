@@ -15,7 +15,24 @@ public record FinDeSemanaResponse(
         List<ResultadoPendiente> resultadosPendientes,
         List<Descanso> descansan,
         List<SinPartido> sinPartido,
-        Resumen resumen) {
+        Resumen resumen,
+        List<PartidoSuspendido> suspendidos) {
+
+    /** Sin partidos suspendidos (los usos anteriores). */
+    public FinDeSemanaResponse(LocalDate desde, LocalDate hasta, List<PartidoSinConvocatoria> sinConvocatoria,
+            List<ResultadoPendiente> resultadosPendientes, List<Descanso> descansan, List<SinPartido> sinPartido,
+            Resumen resumen) {
+        this(desde, hasta, sinConvocatoria, resultadosPendientes, descansan, sinPartido, resumen, List.of());
+    }
+
+    /**
+     * Un partido suspendido del fin de semana: no pide convocatoria ni resultado hasta que tenga nueva fecha.
+     * {@code motivo} es null si no se indico.
+     */
+    public record PartidoSuspendido(
+            Long equipoId, String equipo, Long partidoId, String rival, LocalDate dia, String hora, boolean local,
+            String motivo) {
+    }
 
     public record PartidoSinConvocatoria(
             Long equipoId, String equipo, Long partidoId, String rival, LocalDate dia, String hora, boolean local) {

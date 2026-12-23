@@ -34,6 +34,7 @@ public class EstadisticasPublicasDaoImpl implements EstadisticasPublicasDao {
 				FROM PARTIDOS
 				WHERE EQUIPO_ID = ?
 				  AND CANCELADO = 0
+				  AND SUSPENDIDO = 0
 				  AND DIA BETWEEN ? AND ?
 				  AND TIPO IN ('LIGA', 'COPA')
 				  AND GOLES_FAVOR IS NOT NULL

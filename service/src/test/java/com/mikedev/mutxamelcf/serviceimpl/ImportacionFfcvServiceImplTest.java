@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -814,5 +815,93 @@ class ImportacionFfcvServiceImplTest {
 
         verify(partidoDao).actualizarDatosFfcv(any(Partido.class));
         verify(invitadosService, never()).alCambiarFechaPartido(any(), any(), any());
+    }
+
+    // ---- Partidos suspendidos ---------------------------------------------------------------------------------------
+
+    /** Un partido FFCV del Filial suspendido, de la jornada 4 contra el Calpe, fuera del rango del archivo. */
+    private Partido filialSuspendidoFueraDeRango() {
+        Partido partido = partido(60L, FILIAL, LocalDate.of(2026, 9, 20), "FFCV", "C.F. Calpe", "19:30", "Camp Nou", 4);
+        partido.setResultado(null);
+        partido.setSuspendido(true);
+        partido.setMotivoSuspension("Lluvia");
+        partido.setTipo("LIGA");
+
+        var temporadaDao = mock(com.mikedev.mutxamelcf.dao.TemporadaDao.class);
+        var temporada = new com.mikedev.mutxamelcf.model.Temporada();
+        temporada.setFechaInicio(java.sql.Date.valueOf(LocalDate.of(2026, 8, 1)));
+        temporada.setFechaFin(java.sql.Date.valueOf(LocalDate.of(2027, 6, 30)));
+        when(temporadaDao.obtenerTemporadaActiva()).thenReturn(temporada);
+        when(partidoDao.obtenerSuspendidosFfcv(any(), any())).thenReturn(List.of(partido));
+        when(partidoDao.obtenerPorId(60L)).thenReturn(partido);
+        service.setTemporadaDao(temporadaDao);
+
+        return partido;
+    }
+
+    @Test
+    void unSuspendidoFueraDelRangoQueLlegaConFechaNuevaSeActualizaSinDuplicar() {
+        filialSuspendidoFueraDeRango();
+
+        PrevisualizacionFfcv previa = service.previsualizar(archivoBasico());
+        FfcvFilaPrevisualizacion filial = fila(previa, SEGONA, "B");
+
+        assertThat(filial.estado()).isEqualTo(EstadoFilaFfcv.ACTUALIZADO);
+        assertThat(filial.partidoId()).isEqualTo(60L);
+        assertThat(filial.cambios()).contains("Deja de estar suspendido");
+        assertThat(previa.desaparecidos()).isEmpty();
+    }
+
+    @Test
+    void confirmarReactivaElSuspendidoPorElCambioDeDia() {
+        Partido suspendido = filialSuspendidoFueraDeRango();
+        var suspension = mock(com.mikedev.mutxamelcf.service.SuspensionPartidoService.class);
+        service.setSuspensionService(suspension);
+
+        ResultadoImportacionFfcv resultado = service.confirmar(
+                "coordinador", service.previsualizar(archivoBasico()), List.of());
+
+        assertThat(resultado.actualizados()).isEqualTo(1);
+        verify(suspension).reactivarSiProcede(eq(suspendido), eq(LocalDate.of(2026, 9, 20)), eq(SABADO), eq(false));
+    }
+
+    @Test
+    void otraJornadaOtroRivalNoSeEmparejanConElSuspendido() {
+        filialSuspendidoFueraDeRango().setJornada(3);
+        assertThat(fila(service.previsualizar(archivoBasico()), SEGONA, "B").estado()).isEqualTo(EstadoFilaFfcv.NUEVO);
+
+        Partido otroRival = filialSuspendidoFueraDeRango();
+        otroRival.setRival("C.D. Otro");
+        assertThat(fila(service.previsualizar(archivoBasico()), SEGONA, "B").estado()).isEqualTo(EstadoFilaFfcv.NUEVO);
+    }
+
+    @Test
+    void otroTipoDeCompeticionNoSeEmparejaConElSuspendido() {
+        filialSuspendidoFueraDeRango().setTipo("COPA");
+
+        assertThat(fila(service.previsualizar(archivoBasico()), SEGONA, "B").estado()).isEqualTo(EstadoFilaFfcv.NUEVO);
+    }
+
+    @Test
+    void unSuspendidoQueSigueLlegandoConSuFechaAntiguaNoSeToca() {
+        Partido suspendido = partido(61L, FILIAL, SABADO, "FFCV", "C.F. Calpe", "18:00", "Camp Nou", 4);
+        suspendido.setResultado(null);
+        suspendido.setSuspendido(true);
+        partidos.add(suspendido);
+
+        PrevisualizacionFfcv previa = service.previsualizar(archivoBasico());
+
+        assertThat(fila(previa, SEGONA, "B").cambios()).doesNotContain("Deja de estar suspendido");
+        assertThat(previa.desaparecidos()).isEmpty();
+    }
+
+    @Test
+    void unSuspendidoQueNoVieneEnElArchivoNoSaleComoDesaparecido() {
+        Partido suspendido = partido(62L, FILIAL, DOMINGO, "FFCV", "Otro Club", "10:00", "Camp Nou", 9);
+        suspendido.setResultado(null);
+        suspendido.setSuspendido(true);
+        partidos.add(suspendido);
+
+        assertThat(service.previsualizar(archivoBasico()).desaparecidos()).isEmpty();
     }
 }

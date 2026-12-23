@@ -49,6 +49,7 @@ import com.mikedev.mutxamelcf.service.ClubRivalService;
 import com.mikedev.mutxamelcf.service.ConvocatoriaService;
 import com.mikedev.mutxamelcf.service.InvitadosService;
 import com.mikedev.mutxamelcf.service.PartidoService;
+import com.mikedev.mutxamelcf.service.SuspensionPartidoService;
 
 @Service
 public class PartidoServiceImpl implements PartidoService {
@@ -96,6 +97,14 @@ public class PartidoServiceImpl implements PartidoService {
 
 	/** Opcional: sin él los partidos no se enlazan con su club rival (los tests antiguos construyen el servicio sin él). */
 	private ClubRivalService clubRivalService;
+
+	/** Opcional: sin el los partidos suspendidos no se reactivan al cambiar de dia ni al ponerles resultado. */
+	private SuspensionPartidoService suspensionService;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setSuspensionService(SuspensionPartidoService suspensionService) {
+		this.suspensionService = suspensionService;
+	}
 
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	public void setClubRivalService(ClubRivalService clubRivalService) {
@@ -218,6 +227,7 @@ public class PartidoServiceImpl implements PartidoService {
 
 		partidoDao.actualizar(partido);
 		enlazarClubRival(partido);
+		reactivarSuspendido(partido, diaAntes);
 
 		// Si cambia el día, las invitaciones de otros equipos se anulan o se vuelven a evaluar (misma transacción).
 		invitadosService.alCambiarFechaPartido(partido, diaAntes, PlazoJustificacionPartido.dia(partido));
@@ -289,6 +299,7 @@ public class PartidoServiceImpl implements PartidoService {
 
 		partidoDao.actualizar(partido);
 		enlazarClubRival(partido);
+		reactivarSuspendido(partido, diaAntes);
 
 		// Si cambia el día, las invitaciones de otros equipos se anulan o se vuelven a evaluar (misma transacción).
 		invitadosService.alCambiarFechaPartido(partido, diaAntes, PlazoJustificacionPartido.dia(partido));
@@ -296,6 +307,62 @@ public class PartidoServiceImpl implements PartidoService {
 		logger.debug("Fin actualizarComoAdmin: id={}", partido.getId());
 
 		return construirDTO(partido);
+	}
+
+	@Override
+	@Transactional
+	public PartidoDTO suspender(Long usuarioAppId, Long partidoId, String motivo, boolean avisar) {
+
+		exigirSuspension();
+
+		return construirDTO(suspensionService.suspender(usuarioAppId, partidoId, motivo, avisar));
+	}
+
+	@Override
+	@Transactional
+	public PartidoDTO quitarSuspension(Long usuarioAppId, Long partidoId) {
+
+		exigirSuspension();
+
+		return construirDTO(suspensionService.quitarSuspension(usuarioAppId, partidoId));
+	}
+
+	@Override
+	@Transactional
+	public PartidoDTO suspenderComoAdmin(Long partidoId, String motivo, boolean avisar) {
+
+		exigirSuspension();
+
+		return construirDTO(suspensionService.suspenderComoAdmin(partidoId, motivo, avisar));
+	}
+
+	@Override
+	@Transactional
+	public PartidoDTO quitarSuspensionComoAdmin(Long partidoId) {
+
+		exigirSuspension();
+
+		return construirDTO(suspensionService.quitarSuspensionComoAdmin(partidoId));
+	}
+
+	private void exigirSuspension() {
+
+		if (suspensionService == null) {
+			throw new IllegalStateException("El servicio de suspension no esta disponible");
+		}
+	}
+
+	/**
+	 * Un partido suspendido deja de estarlo al cambiar el dia o al ponerle resultado (solo en un sitio: el servicio de
+	 * suspension). Cambiar la hora, el campo o el rival no la quita. Si cambia el dia y ha dejado de estar suspendido, 
+	 * tambien se reinicia el directo que tuviera a medias.
+	 */
+	private void reactivarSuspendido(Partido partido, LocalDate diaAntes) {
+
+		if (suspensionService != null) {
+			suspensionService.reactivarSiProcede(partido, diaAntes, PlazoJustificacionPartido.dia(partido),
+					tieneResultado(partido));
+		}
 	}
 
 	@Override
@@ -644,7 +711,7 @@ public class PartidoServiceImpl implements PartidoService {
 
 		dto.setLimiteJustificacion(limite);
 		dto.setPuedeJustificar(
-				!partido.isCancelado() && limite != null && !LocalDateTime.now(clock).isAfter(limite));
+				!partido.isCancelado() && !partido.isSuspendido() && limite != null && !LocalDateTime.now(clock).isAfter(limite));
 	}
 
 	/**
@@ -768,6 +835,8 @@ public class PartidoServiceImpl implements PartidoService {
 		resultado.setLocal(partido.isLocal());
 		resultado.setEnCasaElsOms(CampoCartel.enCasaElsOms(partido.isLocal(), partido.getCampo()));
 		resultado.setPendienteResultado(pendienteResultado(partido));
+		resultado.setSuspendido(partido.isSuspendido());
+		resultado.setMotivoSuspension(partido.isSuspendido() ? partido.getMotivoSuspension() : null);
 
 		aplicarDirecto(resultado, partido, idioma);
 
@@ -927,6 +996,7 @@ public class PartidoServiceImpl implements PartidoService {
 		boolean tienePartidoPendiente = partidoRelevante != null
 				&& partidoRelevante.getDia() != null
 				&& !partidoRelevante.isCancelado()
+				&& !partidoRelevante.isSuspendido()
 				&& !tieneResultado(partidoRelevante)
 				&& !aLocalDate(partidoRelevante.getDia()).isBefore(hoy)
 				&& !aLocalDate(partidoRelevante.getDia()).isAfter(finDeSemana);
@@ -957,7 +1027,8 @@ public class PartidoServiceImpl implements PartidoService {
 	 */
 	private boolean pendienteResultado(Partido partido) {
 
-		if (partido == null || partido.getDia() == null || partido.isCancelado() || tieneResultado(partido)) {
+		if (partido == null || partido.getDia() == null || partido.isCancelado() || partido.isSuspendido()
+				|| tieneResultado(partido)) {
 			return false;
 		}
 
@@ -1049,7 +1120,7 @@ public class PartidoServiceImpl implements PartidoService {
 		}
 
 		// Un partido con el rival retirado no se juega: no tiene resultado y no bloquea crear el siguiente
-		partidosEquipo = partidosEquipo.stream().filter(p -> !p.isRivalRetirado()).toList();
+		partidosEquipo = partidosEquipo.stream().filter(p -> !p.isRivalRetirado() && !p.isSuspendido()).toList();
 
 		if (partidosEquipo.isEmpty()) {
 			return;
@@ -1109,6 +1180,8 @@ public class PartidoServiceImpl implements PartidoService {
 		dto.setLocal(partido.isLocal());
 		dto.setEnCasaElsOms(CampoCartel.enCasaElsOms(partido.isLocal(), partido.getCampo()));
 		dto.setCancelado(partido.isCancelado());
+		dto.setSuspendido(partido.isSuspendido());
+		dto.setMotivoSuspension(partido.isSuspendido() ? partido.getMotivoSuspension() : null);
 
 		return dto;
 	}
@@ -1147,6 +1220,8 @@ public class PartidoServiceImpl implements PartidoService {
 		dto.setCampo(partido.getCampo());
 		dto.setLocal(partido.isLocal());
 		dto.setEnCasaElsOms(CampoCartel.enCasaElsOms(partido.isLocal(), partido.getCampo()));
+		dto.setSuspendido(partido.isSuspendido());
+		dto.setMotivoSuspension(partido.isSuspendido() ? partido.getMotivoSuspension() : null);
 
 		return dto;
 	}

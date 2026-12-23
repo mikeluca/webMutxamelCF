@@ -534,6 +534,10 @@ public class InvitadosServiceImpl implements InvitadosService {
             throw new IllegalArgumentException("El partido está cancelado");
         }
 
+        if (partido.isSuspendido()) {
+            throw new IllegalArgumentException("El partido está suspendido");
+        }
+
         LocalDate dia = PlazoJustificacionPartido.dia(partido);
 
         if (dia != null) {

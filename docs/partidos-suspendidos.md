@@ -1,0 +1,37 @@
+# Partidos suspendidos
+
+Un partido suspendido NO es un partido cancelado ni con el rival retirado: sigue en el calendario y vuelve a jugarse en otra fecha. Columnas en `PARTIDOS` (SQL `2026-12-26_partidos_suspendidos.sql`): `SUSPENDIDO`, `MOTIVO_SUSPENSION` (max. 200), `FECHA_SUSPENSION`.
+
+## Endpoints (app, permiso `puedeGestionarEquipo`)
+
+- `POST /api/app/partidos/{id}/suspender` con `{ "motivo": "...", "avisar": false }` (los dos opcionales). Devuelve `PartidoDTO`.
+- `DELETE /api/app/partidos/{id}/suspender`. Devuelve `PartidoDTO`.
+- Panel: `POST /admin/calendario-resultados/{id}/suspender` (`motivo`, `avisar`) y `POST .../{id}/quitar-suspension`.
+
+400 si el partido esta cancelado, el rival se ha retirado, tiene resultado ("Este partido ya tiene resultado. Borralo antes de marcarlo como suspendido.") o su directo ya esta en FINAL. Un directo empezado y sin terminar se puede suspender: `GOLES_FAVOR`, `GOLES_CONTRA` y `RESULTADO` quedan a NULL y los eventos se conservan.
+
+## Vuelve a ser normal (un solo sitio: `SuspensionPartidoService.reactivarSiProcede`)
+
+- Cambia el DIA del partido (app, panel o archivo FFCV). Cambiar solo hora, campo o rival no reactiva.
+- Se le pone resultado (formulario, panel o acta FFCV).
+- Alguien quita la suspension a mano.
+
+Con el cambio de dia, los eventos de un directo a medias pasan a `ANULADO=1`, se recalculan las estadisticas y `AVISO_RESULTADO_ENVIADO` vuelve a 0.
+
+## Que deja de contar mientras esta suspendido
+
+Pendiente de resultado (Pendientes, Fin de semana, recordatorios), convocatoria nueva o pendiente (la existente se conserva), "Tu proximo partido", portada y carteles del Primer Equipo, estadisticas y resumenes de temporada, `validarPartidoAnteriorTieneResultado`, iniciar directo y justificar ausencias.
+
+Sigue visible en Partidos, calendario, Mis partidos, ficha, panel y web publica (con "Suspendido" y el motivo), en las imagenes de redes (texto "SUSPENDIDO") y en Fin de semana (seccion `suspendidos`). Cuenta como partido de la temporada.
+
+## Compatibilidad
+
+`PartidoDTO`, `ResultadoDTO`, la cabecera de la ficha, Fin de semana y partidos publicos llevan `suspendido` y `motivoSuspension`. La ficha NO tiene un estado nuevo: un suspendido sale como `PROXIMO`, sin marcador, con `suspendido: true`. Las apps 1.0.18 y 1.0.19 pueden seguir editando el partido y poner el resultado.
+
+## Importacion FFCV
+
+Los suspendidos de la temporada activa, aunque su fecha este fuera del rango del archivo, se emparejan con la fila nueva del mismo equipo, jornada, rival (normalizado) y tipo de competicion; el cambio dice "Deja de estar suspendido". Un suspendido que sigue llegando con su fecha antigua no se toca ni se avisa; uno que no viene en el archivo no sale como desaparecido. Un acta de un partido suspendido no es un error: avisa y ofrece `puedeMarcarSuspendido` en la previsualizacion.
+
+## Aviso
+
+Solo con `avisar=true` y solo al marcar. Lo firma el club y llega a jugadores, familias y cuerpo tecnico del equipo (menos quien lo marca) y a jugadores de otros equipos con invitacion aceptada, sin duplicados, en el idioma de cada usuario y despues del commit.

@@ -89,6 +89,11 @@ public class RecordatorioEntrenadorServiceImpl implements RecordatorioEntrenador
 			throw new IllegalArgumentException(RivalRetirado.MENSAJE);
 		}
 
+		// Suspendido: se jugara otro dia, no se pide convocatoria ni resultado
+		if (partido.isSuspendido()) {
+			throw new IllegalArgumentException("El partido está suspendido: no se pide convocatoria ni resultado");
+		}
+
 		LocalDateTime ahora = LocalDateTime.now(clock);
 
 		boolean esConvocatoria = TIPO_CONVOCATORIA.equals(tipoNormalizado);
@@ -213,6 +218,10 @@ public class RecordatorioEntrenadorServiceImpl implements RecordatorioEntrenador
 
 		if (partido.isCancelado()) {
 			throw new IllegalArgumentException("El partido está cancelado");
+		}
+
+		if (partido.isSuspendido()) {
+			throw new IllegalArgumentException("El partido está suspendido");
 		}
 
 		LocalDate dia = PlazoJustificacionPartido.dia(partido);

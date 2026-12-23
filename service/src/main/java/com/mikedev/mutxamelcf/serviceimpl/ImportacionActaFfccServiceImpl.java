@@ -66,6 +66,7 @@ import com.mikedev.mutxamelcf.model.Temporada;
 import com.mikedev.mutxamelcf.service.EstadisticasPublicasService;
 import com.mikedev.mutxamelcf.service.ImportacionActaFfccService;
 import com.mikedev.mutxamelcf.service.InvitadosService;
+import com.mikedev.mutxamelcf.service.SuspensionPartidoService;
 
 @Service
 public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccService {
@@ -94,6 +95,14 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
     private final EquipoGestionDao equipoGestionDao;
     private final EstadisticasPublicasService estadisticasPublicas;
     private final Clock clock;
+
+    /** Opcional: sin el un suspendido no deja de estarlo al importar su acta. */
+    private SuspensionPartidoService suspensionService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSuspensionService(SuspensionPartidoService suspensionService) {
+        this.suspensionService = suspensionService;
+    }
 
     /** Nombres de EQUIPO cuyos partidos admiten importar el acta, separados por comas. */
     @Value("${actas.ffcv.equipos:Primer Equipo}")
@@ -188,8 +197,10 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
         List<String> errores = new ArrayList<>();
         List<String> avisos = new ArrayList<>(acta.avisos() == null ? List.of() : acta.avisos());
 
+        // Un acta suspendida no se importa, pero ya no es un error sin salida: la vista previa ofrece marcar el partido como
+        // suspendido (puedeMarcarSuspendido).
         if (acta.suspendido()) {
-            errores.add("El partido figura como suspendido en el acta: no se importa");
+            avisos.add("El partido figura como suspendido en el acta: no se importa el acta");
         }
 
         if (!acta.cerrada()) {
@@ -728,11 +739,17 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
         String resultado = acta.local().equipo().trim() + " " + acta.local().goles() + " - " + acta.visitante().goles()
                 + " " + acta.visitante().equipo().trim();
 
-        boolean puedeConfirmar = a.errores().isEmpty() && partido != null;
+        boolean puedeConfirmar = a.errores().isEmpty() && partido != null && !acta.suspendido();
+
+        // Marcar el partido como suspendido (sin avisar a nadie): solo si es un partido que se puede suspender
+        boolean puedeMarcarSuspendido = acta.suspendido() && a.errores().isEmpty() && partido != null
+                && !partido.isCancelado() && !partido.isRivalRetirado() && !partido.isSuspendido()
+                && !CriterioResultadoPartido.tieneResultado(partido);
 
         return new PrevisualizacionActa(acta, partidoVista, candidatos, a.nuestroLocal() ? "LOCAL" : "VISITANTE",
                 a.equipo() == null ? null : a.equipo().getNombre(), a.rival().equipo().trim(), resultado,
-                a.jugadores(), a.opciones(), cronologia, diferencias, a.avisos(), a.errores(), puedeConfirmar);
+                a.jugadores(), a.opciones(), cronologia, diferencias, a.avisos(), a.errores(), puedeConfirmar,
+                puedeMarcarSuspendido);
     }
 
     private List<Plan> planificarSinPartido(Analisis a) {
@@ -935,6 +952,11 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
 
         Analisis a = analizar(acta, request.partidoId());
 
+        if (acta.suspendido()) {
+            throw new IllegalArgumentException(
+                    "El partido figura como suspendido en el acta: no se importa. Marca el partido como suspendido.");
+        }
+
         if (!a.errores().isEmpty()) {
             throw new IllegalArgumentException(String.join(". ", a.errores()));
         }
@@ -1041,6 +1063,11 @@ public class ImportacionActaFfccServiceImpl implements ImportacionActaFfccServic
         // 2. Partido: resultado y acta, sin avisos de resultado ni push.
         actaDao.guardarActa(partidoId, golesFavor, golesContra, golesFavor + "-" + golesContra, acta.codacta(),
                 inicio);
+
+        // Con resultado, un partido suspendido deja de estarlo
+        if (suspensionService != null && a.partido().isSuspendido()) {
+            suspensionService.reactivarSiProcede(a.partido(), null, null, true);
+        }
 
         // 3. Alineación: titulares y suplentes del acta, por dorsal. La convocatoria no se toca.
         List<Long> titulares = alineados(a.nuestro(), decididos, true);

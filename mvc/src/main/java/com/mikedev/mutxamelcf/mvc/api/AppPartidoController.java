@@ -19,6 +19,7 @@ import com.mikedev.mutxamelcf.model.PartidoDTO;
 import com.mikedev.mutxamelcf.model.PartidoEstadisticasGuardarRequest;
 import com.mikedev.mutxamelcf.model.PartidoEstadisticasResponse;
 import com.mikedev.mutxamelcf.model.PartidoGuardarRequest;
+import com.mikedev.mutxamelcf.model.SuspenderPartidoRequest;
 import com.mikedev.mutxamelcf.service.PartidoEstadisticaService;
 import com.mikedev.mutxamelcf.service.PartidoService;
 
@@ -227,6 +228,114 @@ public class AppPartidoController {
          *
          * POST /api/app/partidos/{id}/cancelar
          */
+        /**
+         * Marca el partido como suspendido (se jugara otro dia; no es lo mismo que cancelar): deja de esperar
+         * resultado. Mismo permiso que para poner el resultado. Cuerpo opcional {motivo?, avisar}.
+         *
+         * POST /api/app/partidos/{id}/suspender
+         */
+        @PostMapping("/{id}/suspender")
+        public ResponseEntity<?> suspender(
+                        @PathVariable Long id,
+                        @RequestBody(required = false) SuspenderPartidoRequest request,
+                        Authentication authentication) {
+
+                if (authentication == null
+                                || !authentication.isAuthenticated()) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.UNAUTHORIZED)
+                                        .body("Usuario no autenticado");
+                }
+
+                try {
+
+                        Long usuarioId = Long.parseLong(
+                                        authentication.getName());
+
+                        return ResponseEntity.ok(partidoService.suspender(
+                                        usuarioId,
+                                        id,
+                                        request == null ? null : request.motivo(),
+                                        request != null && request.avisar()));
+
+                } catch (NumberFormatException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.UNAUTHORIZED)
+                                        .body("Usuario no autenticado");
+
+                } catch (SecurityException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.FORBIDDEN)
+                                        .body(e.getMessage());
+
+                } catch (IllegalArgumentException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.BAD_REQUEST)
+                                        .body(e.getMessage());
+
+                } catch (Exception e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                        .body("Error al suspender el partido");
+                }
+        }
+
+        /**
+         * Quita la suspension a mano (tambien se quita sola al cambiar el dia o al poner el resultado).
+         *
+         * DELETE /api/app/partidos/{id}/suspender
+         */
+        @DeleteMapping("/{id}/suspender")
+        public ResponseEntity<?> quitarSuspension(
+                        @PathVariable Long id,
+                        Authentication authentication) {
+
+                if (authentication == null
+                                || !authentication.isAuthenticated()) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.UNAUTHORIZED)
+                                        .body("Usuario no autenticado");
+                }
+
+                try {
+
+                        Long usuarioId = Long.parseLong(
+                                        authentication.getName());
+
+                        return ResponseEntity.ok(partidoService.quitarSuspension(usuarioId, id));
+
+                } catch (NumberFormatException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.UNAUTHORIZED)
+                                        .body("Usuario no autenticado");
+
+                } catch (SecurityException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.FORBIDDEN)
+                                        .body(e.getMessage());
+
+                } catch (IllegalArgumentException e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.BAD_REQUEST)
+                                        .body(e.getMessage());
+
+                } catch (Exception e) {
+
+                        return ResponseEntity
+                                        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                        .body("Error al quitar la suspension del partido");
+                }
+        }
+
         @PostMapping("/{id}/cancelar")
         public ResponseEntity<?> cancelar(
                         @PathVariable Long id,

@@ -121,6 +121,7 @@
 											</td>
 											<td>
 												<input type="text" th:value="${partido.resultado}" name="resultado" class="form-control" />
+												<span th:if="${partido.suspendido}" class="badge bg-warning text-dark mt-1" th:text="${partido.motivoSuspension != null ? 'Suspendido: ' + partido.motivoSuspension : 'Suspendido'}">Suspendido</span>
 											</td>
 											<td>
 												<input type="text" th:value="${partido.rival}" name="rival" class="form-control" />
@@ -138,7 +139,16 @@
 												<button type="submit" class="btn btn-primary">Actualizar</button>
 											</td>
 										</form>
-										<td>
+										<td class="text-nowrap">
+											<button type="button" class="btn btn-warning btn-sm" th:unless="${partido.suspendido}"
+												data-bs-toggle="modal" data-bs-target="#suspenderPartidoModal"
+												th:data-url="@{/admin/calendario-resultados/{id}/suspender(id=${partido.id})}"
+												th:data-rival="${partido.rival}">Suspender</button>
+											<form th:if="${partido.suspendido}" class="d-inline" method="post"
+												th:action="@{/admin/calendario-resultados/{id}/quitar-suspension(id=${partido.id})}">
+												<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+												<button type="submit" class="btn btn-outline-warning btn-sm">Quitar suspensión</button>
+											</form>
 											<form
 												th:action="@{/admin/calendario-resultados/{id}/eliminar(id=${partido.id})}"
 												th:attr="data-resumen-url=@{/admin/calendario-resultados/{id}/resumen-borrado(id=${partido.id})}"
@@ -211,6 +221,33 @@
 	</main>
 
 	<!-- Importador semanal de partidos desde el CSV de la intranet de la FFCV (SUPER y ADMIN) -->
+	<!-- Suspender un partido: motivo opcional y casilla "Avisar al equipo" (sin marcar) -->
+	<div class="modal fade lead" id="suspenderPartidoModal" tabindex="-1" aria-labelledby="suspenderPartidoLabel"
+		aria-hidden="true">
+		<div class="modal-dialog">
+			<form class="modal-content" method="post" id="suspenderPartidoForm">
+				<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+				<div class="modal-header">
+					<h3 class="modal-title lead" id="suspenderPartidoLabel">Suspender partido</h3>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+				</div>
+				<div class="modal-body">
+					<p id="suspenderPartidoTexto" class="mb-2">Se jugará otro día: deja de esperar resultado.</p>
+					<label for="suspenderMotivo" class="form-label">Motivo (opcional, lo verá cualquiera)</label>
+					<input type="text" id="suspenderMotivo" name="motivo" maxlength="200" class="form-control" />
+					<div class="form-check mt-3">
+						<input class="form-check-input" type="checkbox" name="avisar" value="true" id="suspenderAvisar" />
+						<label class="form-check-label" for="suspenderAvisar">Avisar al equipo</label>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+					<button type="submit" class="btn btn-warning">Suspender</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
 	<div class="modal fade lead" id="importarFfcvModal" tabindex="-1" aria-labelledby="importarFfcvLabel"
 		aria-hidden="true" sec:authorize="hasAnyRole('SUPER', 'ADMIN')">
 		<div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -386,6 +423,20 @@
 	<div th:replace="~{admin/footerAdmin.html}"></div>
 
 	<script>
+		// Suspender: el boton de cada partido trae su URL y el rival; el dialogo es uno solo.
+		document.addEventListener('DOMContentLoaded', function () {
+			const dialogo = document.getElementById('suspenderPartidoModal');
+			if (!dialogo) return;
+			dialogo.addEventListener('show.bs.modal', function (evento) {
+				const boton = evento.relatedTarget;
+				document.getElementById('suspenderPartidoForm').action = boton.getAttribute('data-url');
+				document.getElementById('suspenderPartidoTexto').textContent =
+					'Partido contra ' + boton.getAttribute('data-rival') + ': se jugará otro día y deja de esperar resultado.';
+				document.getElementById('suspenderMotivo').value = '';
+				document.getElementById('suspenderAvisar').checked = false;
+			});
+		});
+
 		/*
 		 * Borrar un partido borra también sus datos. Antes de confirmar se pide al servidor qué tiene (convocatoria,
 		 * resultado, retransmisión, alineación, estadísticas) y el diálogo lo enumera. El envío se hace desde aquí

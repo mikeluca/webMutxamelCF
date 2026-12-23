@@ -71,6 +71,7 @@ public final class SeleccionImagenesRedes {
             }
 
             if (ahora != null && ImagenesRedesModelos.RESULTADOS.equals(tipo) && !p.cancelado() && !p.rivalRetirado()
+                    && !p.suspendido()
                     && !CriterioResultadoPartido.tieneResultado(p.golesFavor(), p.resultado())
                     && CriterioResultadoPartido.inicio(p.dia(), p.hora()).isAfter(ahora)) {
                 continue;
@@ -106,7 +107,8 @@ public final class SeleccionImagenesRedes {
 
         return new PartidoImagen(p.partidoId(), p.equipoId(), p.equipo(), p.ordenEquipo(), p.modalidad(), p.rival(),
                 p.clubRivalId(), p.dia(), p.hora(), p.campo(), p.local(), p.cancelado(),
-                Integer.valueOf(m.group(1)), Integer.valueOf(m.group(2)), p.resultado());
+                Integer.valueOf(m.group(1)), Integer.valueOf(m.group(2)), p.resultado(), p.suspendido(),
+                p.motivoSuspension());
     }
 
     /** Categorías en el orden fijo del club (comparadas sin mayúsculas ni acentos). */
@@ -242,6 +244,10 @@ public final class SeleccionImagenesRedes {
 
         if (p.cancelado()) {
             return Estado.APLAZADO;
+        }
+
+        if (p.suspendido()) {
+            return Estado.SUSPENDIDO;
         }
 
         if (p.golesFavor() == null || p.golesContra() == null) {

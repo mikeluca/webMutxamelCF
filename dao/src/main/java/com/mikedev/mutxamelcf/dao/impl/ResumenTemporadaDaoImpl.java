@@ -47,6 +47,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				WHERE CJ.JUGADOR_ID = ?
 				  AND CJ.EQUIPO_ORIGEN_ID IS NULL
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND P.DIA BETWEEN ? AND ?
 				  AND (P.DIA < ? OR (P.DIA = ? AND NOT %s))
 				""".formatted(SIN_RESULTADO),
@@ -62,6 +63,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				JOIN PARTIDOS P ON P.ID = EJ.PARTIDO_ID
 				WHERE EJ.JUGADOR_ID = ?
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND P.DIA BETWEEN ? AND ?
 				  AND NOT EXISTS (SELECT 1
 				                    FROM CONVOCATORIA_JUGADOR CJX
@@ -104,6 +106,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				JOIN PARTIDOS P ON P.ID = J.PARTIDO_ID
 				WHERE J.JUGADOR_ID = ?
 				  AND P.CANCELADO = 0
+				  AND P.SUSPENDIDO = 0
 				  AND P.DIA BETWEEN ? AND ?
 				  AND P.DIA <= ?
 				""",
@@ -176,6 +179,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				         WHERE CJ.JUGADOR_ID = J.ID
 				           AND CJ.ESTADO_INVITACION = 'AUTORIZADO'
 				           AND P.CANCELADO = 0
+				           AND P.SUSPENDIDO = 0
 				           AND P.DIA BETWEEN ? AND ?
 				           AND P.EQUIPO_ID = ?
 				           AND (P.DIA < ? OR (P.DIA = ? AND NOT %s))) AS PARTIDOS
@@ -184,7 +188,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				LEFT JOIN PARTIDO_ESTADISTICAS_JUGADOR EJ
 				       ON EJ.JUGADOR_ID = J.ID
 				      AND EJ.PARTIDO_ID IN (SELECT PP.ID FROM PARTIDOS PP
-				                             WHERE PP.CANCELADO = 0 AND PP.EQUIPO_ID = ?
+				                             WHERE PP.CANCELADO = 0 AND PP.SUSPENDIDO = 0 AND PP.EQUIPO_ID = ?
 				                               AND PP.DIA BETWEEN ? AND ?)
 				WHERE J.ID IN (SELECT CJI.JUGADOR_ID
 				                 FROM CONVOCATORIA_JUGADOR CJI
@@ -193,6 +197,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				                WHERE PI.EQUIPO_ID = ?
 				                  AND CJI.ESTADO_INVITACION = 'AUTORIZADO'
 				                  AND PI.CANCELADO = 0
+				                  AND PI.SUSPENDIDO = 0
 				                  AND PI.DIA BETWEEN ? AND ?)
 				GROUP BY J.ID, J.NOMBRE, J.APELLIDOS, COALESCE(JT.DORSAL, J.DORSAL)
 				""".formatted(SIN_RESULTADO),
@@ -221,6 +226,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				          JOIN PARTIDOS P ON P.ID = C.PARTIDO_ID
 				         WHERE CJ.JUGADOR_ID = J.ID
 				           AND P.CANCELADO = 0
+				           AND P.SUSPENDIDO = 0
 				           AND P.DIA BETWEEN ? AND ?
 				           AND P.EQUIPO_ID = ?
 				           AND (P.DIA < ? OR (P.DIA = ? AND NOT %s))) AS PARTIDOS
@@ -229,7 +235,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				LEFT JOIN PARTIDO_ESTADISTICAS_JUGADOR EJ
 				       ON EJ.JUGADOR_ID = J.ID
 				      AND EJ.PARTIDO_ID IN (SELECT PP.ID FROM PARTIDOS PP
-				                             WHERE PP.CANCELADO = 0 AND PP.EQUIPO_ID = ?
+				                             WHERE PP.CANCELADO = 0 AND PP.SUSPENDIDO = 0 AND PP.EQUIPO_ID = ?
 				                               AND PP.DIA BETWEEN ? AND ?)
 				WHERE ((JT.ID IS NOT NULL AND JT.EQUIPO_ID = ? AND JT.ESTADO <> 'BAJA')
 				    OR (JT.ID IS NULL AND J.EQUIPO_ID = ?))
@@ -335,6 +341,7 @@ public class ResumenTemporadaDaoImpl implements ResumenTemporadaDao {
 				FROM PARTIDOS
 				WHERE EQUIPO_ID = ?
 				  AND CANCELADO = 0
+				  AND SUSPENDIDO = 0
 				  AND GOLES_FAVOR IS NOT NULL
 				  AND GOLES_CONTRA IS NOT NULL
 				  AND DIA BETWEEN ? AND ?

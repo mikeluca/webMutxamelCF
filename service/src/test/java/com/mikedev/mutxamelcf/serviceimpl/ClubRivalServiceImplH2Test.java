@@ -80,6 +80,7 @@ class ClubRivalServiceImplH2Test {
                     GF NUMBER, GC NUMBER, FECHA_ULT_PARTIDO DATE, FECHA_IMPORTACION TIMESTAMP, TEMPORADA_ID NUMBER)""");
 
         EsquemaH2.crearEscudosRivales(jdbc);
+        EsquemaH2.crearPartidosSuspendidos(jdbc);
 
         jdbc.update("INSERT INTO TEMPORADAS VALUES (1, '2026/2027', ?, ?, 1)", Date.valueOf(LocalDate.of(2026, 8, 1)),
                 Date.valueOf(LocalDate.of(2027, 6, 30)));

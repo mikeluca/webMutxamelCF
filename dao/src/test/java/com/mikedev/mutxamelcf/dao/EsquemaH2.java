@@ -76,6 +76,15 @@ public final class EsquemaH2 {
         ejecutar(jdbc, "/h2/entrenamientos_observaciones.sql");
         ejecutar(jdbc, "/h2/horarios_zona.sql");
         ejecutar(jdbc, "/h2/horarios_borrador.sql");
+        ejecutar(jdbc, "/h2/partidos_suspendidos.sql");
+    }
+
+    /**
+     * SUSPENDIDO, MOTIVO_SUSPENSION y FECHA_SUSPENSION de PARTIDOS (sql/2026-12-26_partidos_suspendidos.sql), si el test ya
+     * ha creado la tabla. {@link #crear} ya lo hace: esto es para los tests que no la usan.
+     */
+    public static void crearPartidosSuspendidos(JdbcTemplate jdbc) {
+        ejecutar(jdbc, "/h2/partidos_suspendidos.sql");
     }
 
     /** HORARIOS_BORRADOR (sql/2026-12-20_horarios_borrador.sql), sin claves foráneas. También la crea {@link #crear}. */

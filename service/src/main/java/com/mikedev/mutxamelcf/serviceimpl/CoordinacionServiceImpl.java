@@ -87,18 +87,25 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 		List<PartidoCoordinacion> delFinDeSemana = coordinacionDao.partidosEntre(viernes, lunes);
 
 		List<PartidoSinConvocatoria> sinConvocatoria = delFinDeSemana.stream()
-				.filter(p -> !p.cancelado() && !p.rivalRetirado() && !p.conConvocatoria())
+				.filter(p -> !p.cancelado() && !p.rivalRetirado() && !p.suspendido() && !p.conConvocatoria())
 				.map(p -> new PartidoSinConvocatoria(
 						p.equipoId(), p.equipo(), p.partidoId(), p.rival(), p.dia(), p.hora(), p.local()))
 				.toList();
 
 		List<ResultadoPendiente> pendientes = coordinacionDao.partidosEntre(desdePendientes, hoy).stream()
-				.filter(p -> !p.cancelado() && !p.rivalRetirado()
+				.filter(p -> !p.cancelado() && !p.rivalRetirado() && !p.suspendido()
 						&& !CriterioResultadoPartido.tieneResultado(p.golesFavor(), p.resultado())
 						&& CriterioResultadoPartido.haTerminado(p.dia(), p.hora(), ahora))
 				.map(p -> new ResultadoPendiente(
 						p.equipoId(), p.equipo(), p.partidoId(), p.rival(), p.dia(), p.hora(),
 						(int) ChronoUnit.DAYS.between(p.dia(), hoy)))
+				.toList();
+
+		// Suspendidos: aparte, ni sin convocatoria, ni pendientes de resultado, ni descansan
+		List<FinDeSemanaResponse.PartidoSuspendido> suspendidos = delFinDeSemana.stream()
+				.filter(p -> p.suspendido() && !p.cancelado() && !p.rivalRetirado())
+				.map(p -> new FinDeSemanaResponse.PartidoSuspendido(p.equipoId(), p.equipo(), p.partidoId(), p.rival(),
+						p.dia(), p.hora(), p.local(), p.motivoSuspension()))
 				.toList();
 
 		List<EquipoCoordinacion> descansos = coordinacionDao.descansosEntre(viernes, lunes);
@@ -134,7 +141,8 @@ public class CoordinacionServiceImpl implements CoordinacionService {
 		return new FinDeSemanaResponse(
 				viernes, lunes, sinConvocatoria, pendientes, descansan, sinPartido,
 				new Resumen(sinConvocatoria.size(), pendientes.size(), descansan.size(), sinPartido.size(),
-						coordinacionDao.ultimaImportacionFfcv()));
+						coordinacionDao.ultimaImportacionFfcv()),
+				suspendidos);
 	}
 
 	// ---- seguimiento de jugadores -------------------------------------------------------------

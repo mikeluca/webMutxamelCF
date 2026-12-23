@@ -25,6 +25,7 @@ import com.mikedev.mutxamelcf.dao.DescansoEquipoDao;
 import com.mikedev.mutxamelcf.dao.EquipoDao;
 import com.mikedev.mutxamelcf.dao.EquipoFfcvDao;
 import com.mikedev.mutxamelcf.dao.PartidoDao;
+import com.mikedev.mutxamelcf.dao.TemporadaDao;
 import com.mikedev.mutxamelcf.model.AsignacionEquipoFfcv;
 import com.mikedev.mutxamelcf.model.DescansoEquipo;
 import com.mikedev.mutxamelcf.model.Equipo;
@@ -42,6 +43,7 @@ import com.mikedev.mutxamelcf.model.ResultadoImportacionFfcv;
 import com.mikedev.mutxamelcf.service.ClubRivalService;
 import com.mikedev.mutxamelcf.service.ImportacionFfcvService;
 import com.mikedev.mutxamelcf.service.InvitadosService;
+import com.mikedev.mutxamelcf.service.SuspensionPartidoService;
 
 @Service
 public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
@@ -68,6 +70,22 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	public void setClubRivalService(ClubRivalService clubRivalService) {
 		this.clubRivalService = clubRivalService;
+	}
+
+	/** Opcional: sin el no se buscan los suspendidos de fuera del rango del fichero. */
+	private TemporadaDao temporadaDao;
+
+	/** Opcional: sin el un suspendido no deja de estarlo al cambiar de dia. */
+	private SuspensionPartidoService suspensionService;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setTemporadaDao(TemporadaDao temporadaDao) {
+		this.temporadaDao = temporadaDao;
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setSuspensionService(SuspensionPartidoService suspensionService) {
+		this.suspensionService = suspensionService;
 	}
 
 	/** CLUB_RIVAL_ID del partido importado (o con el rival cambiado): el club de su alias, que se crea si falta. */
@@ -174,6 +192,12 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 				if (diaAntiguo != null && !diaAntiguo.equals(fila.fecha())) {
 					invitadosService.alCambiarFechaPartido(
 							partidoDao.obtenerPorId(fila.partidoId()), diaAntiguo, fila.fecha());
+
+					// Un suspendido con fecha nueva vuelve a ser un partido normal (la importacion no toca el
+					// resultado). Con la fecha antigua, el suspendido sigue como estaba.
+					if (suspensionService != null && anterior != null) {
+						suspensionService.reactivarSiProcede(anterior, diaAntiguo, fila.fecha(), false);
+					}
 				}
 
 				procesados.add(fila.partidoId());
@@ -458,10 +482,14 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 			resueltas.add(nuevaFila(fila, EstadoFilaFfcv.NUEVO, equipoId, nombreEquipo, null, List.of()));
 		}
 
+		// Suspendidos: un partido suspendido que llega con fecha nueva es el mismo partido, aunque su fecha antigua
+		// quede fuera del rango del archivo. Se empareja por equipo, jornada, rival y tipo de competición.
+		Set<Long> aplazados = emparejarSuspendidos(resueltas, ffcvExistentes, clavesVistas, desde, hasta);
+
 		// Aplazamientos: un partido FFCV que ya no aparece en su fecha y otro NUEVO del mismo equipo y la misma
 		// jornada son el mismo partido movido de día. Se actualiza el existente (conserva su convocatoria) en lugar
 		// de crear uno nuevo y dejar el antiguo como desaparecido.
-		Set<Long> aplazados = emparejarAplazamientos(resueltas, ffcvExistentes, clavesVistas);
+		aplazados.addAll(emparejarAplazamientos(resueltas, ffcvExistentes, clavesVistas));
 
 		// Descansan: equipos CON relación que no aparecen en el archivo. Los
 		// equipos sin relación (Escuelita, Veteranos...) no se marcan nunca.
@@ -481,7 +509,9 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 		List<FfcvDesaparecido> desaparecidos = new ArrayList<>();
 
 		for (Map.Entry<String, Partido> entrada : ffcvExistentes.entrySet()) {
-			if (!clavesVistas.contains(entrada.getKey()) && !aplazados.contains(entrada.getValue().getId())) {
+			// Un suspendido que ya no viene en el archivo no ha desaparecido: sigue suspendido.
+			if (!clavesVistas.contains(entrada.getKey()) && !aplazados.contains(entrada.getValue().getId())
+					&& !entrada.getValue().isSuspendido()) {
 				Partido partido = entrada.getValue();
 				Equipo equipo = equipos.get(partido.getEquipoId());
 				desaparecidos.add(new FfcvDesaparecido(
@@ -502,6 +532,106 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 	}
 
 	/*
+	 * Convierte en ACTUALIZADO las filas NUEVAS que son un partido FFCV suspendido con fecha nueva: mismo equipo, misma
+	 * jornada, mismo rival (normalizado) y mismo tipo de competicion (la jornada 5 de Liga no es la de Copa). Los
+	 * candidatos son los suspendidos del rango del archivo que ya no vienen en su fecha y los suspendidos de la
+	 * temporada activa, aunque su fecha este fuera del rango. Cada suspendido se empareja como mucho una vez.
+	 * Devuelve los ids emparejados (modificable).
+	 */
+	private Set<Long> emparejarSuspendidos(List<FfcvFilaPrevisualizacion> resueltas,
+			Map<String, Partido> ffcvExistentes, Set<String> clavesVistas, LocalDate desde, LocalDate hasta) {
+
+		Set<Long> emparejados = new HashSet<>();
+		Map<Long, Partido> candidatos = new java.util.LinkedHashMap<>();
+
+		for (Map.Entry<String, Partido> entrada : ffcvExistentes.entrySet()) {
+			Partido partido = entrada.getValue();
+
+			if (partido.isSuspendido() && !partido.isCancelado() && !clavesVistas.contains(entrada.getKey())) {
+				candidatos.put(partido.getId(), partido);
+			}
+		}
+
+		if (temporadaDao != null) {
+
+			RangoTemporada temporada = RangoTemporada.de(temporadaDao.obtenerTemporadaActiva());
+
+			if (temporada.desde() != null && temporada.hasta() != null) {
+
+				for (Partido partido : partidoDao.obtenerSuspendidosFfcv(temporada.desde(), temporada.hasta())) {
+
+					if (partido.getDia() == null) {
+						continue;
+					}
+
+					LocalDate dia = aLocalDate(partido.getDia());
+					boolean dentroDelRango = !dia.isBefore(desde) && !dia.isAfter(hasta);
+
+					// Dentro del rango, solo si ya no viene en su fecha (ya esta arriba): si viene, se queda como esta.
+					if (!dentroDelRango) {
+						candidatos.putIfAbsent(partido.getId(), partido);
+					}
+				}
+			}
+		}
+
+		if (candidatos.isEmpty()) {
+			return emparejados;
+		}
+
+		List<Partido> ordenados = new ArrayList<>(candidatos.values());
+		ordenados.sort(Comparator.comparing(Partido::getDia));
+
+		for (int i = 0; i < resueltas.size(); i++) {
+
+			FfcvFilaPrevisualizacion fila = resueltas.get(i);
+
+			if (fila.estado() != EstadoFilaFfcv.NUEVO || fila.jornada() == null) {
+				continue;
+			}
+
+			for (Partido existente : ordenados) {
+
+				if (emparejados.contains(existente.getId())
+						|| !existente.getEquipoId().equals(fila.equipoId())
+						|| !fila.jornada().equals(existente.getJornada())
+						|| !mismoRival(existente.getRival(), fila.rival())
+						|| !mismoTipo(existente)) {
+					continue;
+				}
+
+				List<String> cambios = new ArrayList<>();
+				cambios.add("Fecha: " + aLocalDate(existente.getDia()).format(FORMATO_FECHA) + " → "
+						+ fila.fecha().format(FORMATO_FECHA));
+				cambios.addAll(diferencias(existente, fila.aFilaCsv()));
+				cambios.add("Deja de estar suspendido");
+
+				resueltas.set(i, new FfcvFilaPrevisualizacion(
+						fila.fecha(), fila.competicion(), fila.letra(), fila.local(), fila.rival(), fila.campo(),
+						fila.hora(), fila.jornada(), EstadoFilaFfcv.ACTUALIZADO, fila.equipoId(), fila.equipoNombre(),
+						existente.getId(), cambios));
+
+				emparejados.add(existente.getId());
+				break;
+			}
+		}
+
+		return emparejados;
+	}
+
+	private static boolean mismoRival(String uno, String otro) {
+		return NombreClub.normalizar(uno).equals(NombreClub.normalizar(otro));
+	}
+
+	/*
+	 * Todo lo que importa la FFCV se guarda como LIGA (construirPartido): un partido que alguien ha pasado a otro tipo
+	 * (Copa, torneo...) no es el de una fila del fichero de liga.
+	 */
+	private static boolean mismoTipo(Partido existente) {
+		return existente.getTipo() == null || existente.getTipo().isBlank() || TIPO_LIGA.equalsIgnoreCase(existente.getTipo());
+	}
+
+	/*
 	 * Convierte en ACTUALIZADO (con el cambio de fecha) las filas NUEVAS que son un partido FFCV existente movido de
 	 * día: mismo equipo, misma jornada, sin resultado ni cancelado, y que ya no está en su fecha antigua. Cada partido
 	 * existente se empareja como mucho una vez. Devuelve los ids de los partidos emparejados.
@@ -514,7 +644,8 @@ public class ImportacionFfcvServiceImpl implements ImportacionFfcvService {
 		for (Map.Entry<String, Partido> entrada : ffcvExistentes.entrySet()) {
 			Partido partido = entrada.getValue();
 
-			if (!clavesVistas.contains(entrada.getKey()) && !partido.isCancelado()
+			// Los suspendidos tienen su propio emparejamiento, mas estricto (emparejarSuspendidos).
+			if (!clavesVistas.contains(entrada.getKey()) && !partido.isCancelado() && !partido.isSuspendido()
 					&& !CriterioResultadoPartido.tieneResultado(partido)) {
 				sinFecha.add(partido);
 			}
