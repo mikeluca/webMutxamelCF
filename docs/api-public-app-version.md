@@ -8,8 +8,8 @@ Endpoint público (sin autenticación) que la app consulta al arrancar para sabe
 {
   "minimaAndroid": "1.0.18",
   "minimaIos": "1.0.18",
-  "recomendadaAndroid": "1.0.18",
-  "recomendadaIos": "1.0.18",
+  "recomendadaAndroid": "1.0.19",
+  "recomendadaIos": "1.0.19",
   "urlAndroid": "https://play.google.com/store/apps/details?id=com.mutxamelcf.app",
   "urlIos": "https://apps.apple.com/es/app/mutxamel-cf/id6820570960",
   "temaArranque": null
@@ -26,8 +26,8 @@ Endpoint público (sin autenticación) que la app consulta al arrancar para sabe
 
 | Plataforma | Mínima | Recomendada | Nota |
 |---|---|---|---|
-| iOS | 1.0.18 | 1.0.18 | 1.0.18 publicada en Google Play (producción) y en la App Store el 21/12/2026 |
-| Android | 1.0.18 | 1.0.18 | 1.0.18 publicada en Google Play (producción) y en la App Store el 21/12/2026 |
+| iOS | 1.0.18 | 1.0.19 | 1.0.19 (30) publicada en la App Store; la mínima se queda en 1.0.18 |
+| Android | 1.0.18 | 1.0.19 | 1.0.19 (30) publicada en Google Play al 100 %; la mínima se queda en 1.0.18 |
 
 ## Regla
 

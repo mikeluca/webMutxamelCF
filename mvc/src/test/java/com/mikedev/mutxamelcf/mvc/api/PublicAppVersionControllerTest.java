@@ -37,11 +37,11 @@ class PublicAppVersionControllerTest {
     }
 
     /**
-     * Con los valores del application.properties real: minima 1.0.18 y recomendada 1.0.18 en iOS y
-     * Android (1.0.18 ya publicada en Google Play y en la App Store).
+     * Con los valores del application.properties real: minima 1.0.18 y recomendada 1.0.19 en iOS y
+     * Android (1.0.19 ya publicada en Google Play y en la App Store).
      */
     @Test
-    void conLasPropiedadesDelFicheroRealPublicaMinima1_0_18YRecomendada1_0_18() throws IOException {
+    void conLasPropiedadesDelFicheroRealPublicaMinima1_0_18YRecomendada1_0_19() throws IOException {
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().addLast(new ResourcePropertySource("classpath:application.properties"));
         // Si APP_URL_IOS estuviera definida en la maquina, ganaria sobre el valor por defecto del fichero.
@@ -58,9 +58,9 @@ class PublicAppVersionControllerTest {
 
         assertThat(controller.version())
                 .containsEntry("minimaIos", "1.0.18")
-                .containsEntry("recomendadaIos", "1.0.18")
+                .containsEntry("recomendadaIos", "1.0.19")
                 .containsEntry("minimaAndroid", "1.0.18")
-                .containsEntry("recomendadaAndroid", "1.0.18")
+                .containsEntry("recomendadaAndroid", "1.0.19")
                 .containsEntry("urlIos", "https://apps.apple.com/es/app/mutxamel-cf/id6820570960")
                 .containsEntry("urlAndroid", "https://play.google.com/store/apps/details?id=com.mutxamelcf.app");
     }
