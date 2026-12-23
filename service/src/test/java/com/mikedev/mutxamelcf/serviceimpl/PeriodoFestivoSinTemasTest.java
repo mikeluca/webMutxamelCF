@@ -73,7 +73,7 @@ class PeriodoFestivoSinTemasTest {
         temporada.setFechaFin(Date.valueOf("2027-06-30"));
         lenient().when(temporadaService.obtenerTemporadaActiva()).thenReturn(temporada);
         lenient().when(temporadaService.obtenerPorId(TEMPORADA_ID)).thenReturn(temporada);
-        lenient().when(equipoGestionDao.esCoordinadorOAdmin(COORDINADOR)).thenReturn(true);
+        lenient().when(equipoGestionDao.esAdminApp(COORDINADOR)).thenReturn(true);
         lenient().when(categoriaEdadDao.obtenerTodas()).thenReturn(List.of(new CategoriaEdad("Alevín", 10, 11, 4)));
         lenient().when(dao.crear(any())).thenAnswer(i -> {
             PeriodoFestivo p = i.getArgument(0);

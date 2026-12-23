@@ -24,7 +24,7 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
 import com.mikedev.mutxamelcf.model.ResumenFestivo;
 import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
 
-/** /api/app/periodos-festivos y /api/app/categorias-edad: solo coordinadores y ADMIN_APP gestionan; el resumen vuelve en la respuesta. */
+/** /api/app/periodos-festivos y /api/app/categorias-edad: solo ADMIN_APP gestiona; el resumen vuelve en la respuesta. */
 class AppPeriodoFestivoControllerTest {
 
     private PeriodoFestivoService servicio;
@@ -57,10 +57,10 @@ class AppPeriodoFestivoControllerTest {
     }
 
     @Test
-    void unEntrenadorOUnaFamiliaRecibe403EnTodo() {
+    void unCoordinadorUnEntrenadorOUnaFamiliaRecibe403EnTodo() {
         assertThat(controller.listar(null, false, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
-        org.mockito.Mockito.doThrow(new SecurityException("Solo los coordinadores pueden gestionar los periodos festivos"))
+        org.mockito.Mockito.doThrow(new SecurityException("Los festivos los gestiona ahora el administrador de la app."))
                 .when(servicio).crear(eq(2L), any(), any());
         org.mockito.Mockito.doThrow(new SecurityException("no")).when(servicio).actualizar(eq(2L), any(), any(), any());
         org.mockito.Mockito.doThrow(new SecurityException("no")).when(servicio).eliminar(eq(2L), any(), any());
@@ -68,7 +68,7 @@ class AppPeriodoFestivoControllerTest {
         ResponseEntity<?> crear = controller.crear(new PeriodoFestivoRequest(), usuario("2"));
 
         assertThat(crear.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(crear.getBody()).isEqualTo("Solo los coordinadores pueden gestionar los periodos festivos");
+        assertThat(crear.getBody()).isEqualTo("Los festivos los gestiona ahora el administrador de la app.");
         assertThat(controller.actualizar(7L, new PeriodoFestivoRequest(), usuario("2")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(controller.eliminar(7L, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -76,7 +76,18 @@ class AppPeriodoFestivoControllerTest {
     }
 
     @Test
-    void elCoordinadorListaLosDeLaTemporada() {
+    void unCoordinadorSigueViendoLasCategoriasDeEdad() {
+        when(servicio.categorias()).thenReturn(List.of("Alevín", "Infantil"));
+
+        // 2 no puede gestionar festivos (no es ADMIN_APP), pero categorias-edad no pide permiso
+        ResponseEntity<?> r = controller.categorias(usuario("2"));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(r.getBody()).isEqualTo(List.of("Alevín", "Infantil"));
+    }
+
+    @Test
+    void elAdminAppListaLosDeLaTemporada() {
         when(servicio.listar(5L)).thenReturn(List.of(navidad()));
 
         ResponseEntity<?> respuesta = controller.listar(5L, false, usuario("1"));

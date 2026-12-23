@@ -55,6 +55,18 @@ class EquipoGestionDaoRolesH2Test {
     }
 
     @Test
+    void esAdminAppSoloEsTrueParaAdminAppYNoParaCoordinador() {
+        assertThat(dao.esAdminApp(3L)).isTrue();
+
+        assertThat(dao.esAdminApp(2L)).as("COORDINADOR").isFalse();
+        assertThat(dao.esAdminApp(5L)).as("RRSS").isFalse();
+        assertThat(dao.esAdminApp(1L)).as("ENTRENADOR").isFalse();
+        assertThat(dao.esAdminApp(99L)).as("sin roles").isFalse();
+        // esCoordinadorOAdmin no cambia: el coordinador sigue dentro
+        assertThat(dao.esCoordinadorOAdmin(2L)).isTrue();
+    }
+
+    @Test
     void elRecordatorioVaALasCuentasActivasConRrssYNoALasDeRetransmision() {
         assertThat(dao.obtenerRrss()).containsExactly(5L);
         assertThat(dao.obtenerAdministradoresApp()).containsExactly(3L);

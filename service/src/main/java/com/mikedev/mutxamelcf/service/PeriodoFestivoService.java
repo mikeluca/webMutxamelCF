@@ -10,7 +10,7 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
 
 /**
  * Periodos festivos (Navidad, Semana Santa…): en esas fechas el horario semanal no genera entrenamientos (docs/periodos-festivos.md).
- * Crear, editar y borrar solo lo hacen coordinadores y ADMIN_APP (la app, con {@code usuarioAppId}) o un usuario del panel
+ * Crear, editar y borrar solo lo hace un ADMIN_APP (la app, con {@code usuarioAppId}) o un usuario del panel
  * (con {@code usuarioPanel}, que ya pasó la seguridad web).
  */
 public interface PeriodoFestivoService {
@@ -40,7 +40,7 @@ public interface PeriodoFestivoService {
      */
     List<PeriodoFestivoResponse> proponerDeTemporadaAnterior(Long temporadaId);
 
-    /** Solo coordinadores y ADMIN_APP gestionan los periodos festivos desde la app. */
+    /** Solo ADMIN_APP gestiona los periodos festivos desde la app (los coordinadores ya no). */
     boolean puedeGestionar(Long usuarioAppId);
 
     /** Las categorías en el orden del club, para el formulario. */

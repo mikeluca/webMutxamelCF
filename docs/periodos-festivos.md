@@ -6,10 +6,10 @@ Navidad, Semana Santa, fiestas locales…: en esas fechas **el horario semanal n
 
 ## Quién lo gestiona
 
-- **Coordinadores y ADMIN_APP** desde la app (`/api/app/periodos-festivos`), y **SUPER y ADMIN** desde el panel web
+- **Solo ADMIN_APP** desde la app (`/api/app/periodos-festivos`; un coordinador recibe **403** «Los festivos los gestiona ahora el administrador de la app.», también en el GET), y **SUPER y ADMIN** desde el panel web
   (Administración Deportiva → Festivos, `/admin/festivos`). Se guarda quién lo creó: `CREADO_POR_USUARIO_APP_ID` (app) o
   `CREADO_POR_PANEL` (el usuario web).
-- Los entrenadores, jugadores y familias **solo ven** los festivos de su equipo en el calendario.
+- Los coordinadores, entrenadores, jugadores y familias **solo ven** los festivos de su equipo en el calendario. Los coordinadores siguen gestionando los horarios (y ven el aviso «cae en festivo»); `/api/app/categorias-edad` sigue abierto a la coordinación. El permiso se comprueba con `EquipoGestionDao.esAdminApp` (nuevo; `esCoordinadorOAdmin` no cambia).
 
 ## Modelo y reglas
 
@@ -61,7 +61,7 @@ Crear, editar y borrar devuelven:
 
 `periodo` es `null` al borrar. El panel lo enseña como mensaje; la app, en un diálogo.
 
-## API de la app (solo `esCoordinadorOAdmin`; el resto, 403)
+## API de la app (solo `esAdminApp`; el resto, 403)
 
 | Método y ruta | Qué hace |
 | --- | --- |

@@ -24,7 +24,8 @@ Toda ruta de `/api/app/**` (salvo las de `AccesoCuentaSinRoles.RUTAS_SIN_ROL`) e
 | Recordatorios de imágenes (push + bandeja) | — | — | — | — | — | ✔ (recibe) | ✔ (recibe si no hay RRSS) | `EquipoGestionDao.obtenerRrss` / `obtenerAdministradoresApp` |
 | Calendario, partidos, convocatorias, entrenamientos, horarios, estadísticas, dorsal/posición, resumen de temporada, equipaciones | — | — | ✔ (eq) | ✔ | — | — | ✔ | `puedeGestionarEquipo`, `gestionaAlgunEquipo` |
 | Horario semanal: crear, editar y borrar (`POST/PUT/DELETE /horarios-entrenamiento`, [api-app-horarios-entrenamiento.md](api-app-horarios-entrenamiento.md)); consultarlo sigue como el calendario | — | — | solo consulta (eq) | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
-| Periodos festivos (`/periodos-festivos`, [periodos-festivos.md](periodos-festivos.md)): gestionarlos; verlos en el calendario lo puede cualquier cuenta | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
+| Periodos festivos (`/periodos-festivos`, [periodos-festivos.md](periodos-festivos.md)): gestionarlos (GET, POST, PUT y DELETE; un coordinador recibe 403 «Los festivos los gestiona ahora el administrador de la app.»); verlos en el calendario lo puede cualquier cuenta; `/categorias-edad` sigue abierto a la coordinación | — | — | — | — | — | — | ✔ | `esAdminApp` (solo `ADMIN_APP`) |
+| Temas de la app (`/api/app/admin/temas`, [temas-app.md](temas-app.md)) | — | — | — | — | — | — | ✔ | `esAdminApp` |
 | Coordinación / fin de semana, recordatorio a entrenadores | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |
 | Invitados y aprobación de invitaciones a otros equipos | — | — | ✔ (eq) | ✔ | — | — | ✔ | `esCoordinadorOAdmin` + `puedeGestionarEquipo` |
 | Reparto de jugadores en equipos (nueva temporada) | — | — | — | ✔ | — | — | ✔ | `esCoordinadorOAdmin` |

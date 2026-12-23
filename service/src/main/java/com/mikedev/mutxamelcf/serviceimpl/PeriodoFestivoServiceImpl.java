@@ -44,6 +44,9 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     /** Si alguna sesión quitada era en los próximos días, se avisa a los equipos afectados. */
     static final int DIAS_DE_AVISO = 7;
 
+    /** 403 a quien no es ADMIN_APP (los coordinadores ya no gestionan los festivos desde la app). */
+    static final String SOLO_ADMIN_APP = "Los festivos los gestiona ahora el administrador de la app.";
+
     static final String MENSAJE_TEMAS_EN_ADMINISTRACION =
             "Los temas se gestionan ahora en Administración → Temas. Actualiza la app.";
 
@@ -92,7 +95,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
 
     @Override
     public boolean puedeGestionar(Long usuarioAppId) {
-        return usuarioAppId != null && usuarioAppId > 0 && equipoGestionDao.esCoordinadorOAdmin(usuarioAppId);
+        return usuarioAppId != null && usuarioAppId > 0 && equipoGestionDao.esAdminApp(usuarioAppId);
     }
 
     @Override
@@ -314,7 +317,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
 
     private void exigirPermiso(Long usuarioAppId, String usuarioPanel) {
 
-        // El panel ya pasó la seguridad web; la app, solo coordinadores y ADMIN_APP
+        // El panel ya pasó la seguridad web; la app, solo ADMIN_APP (esAdminApp: no se toca esCoordinadorOAdmin)
         if (usuarioAppId == null) {
 
             if (usuarioPanel == null || usuarioPanel.isBlank()) {
@@ -324,8 +327,8 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
             return;
         }
 
-        if (usuarioAppId <= 0 || !equipoGestionDao.esCoordinadorOAdmin(usuarioAppId)) {
-            throw new SecurityException("Solo los coordinadores pueden gestionar los periodos festivos");
+        if (usuarioAppId <= 0 || !equipoGestionDao.esAdminApp(usuarioAppId)) {
+            throw new SecurityException(SOLO_ADMIN_APP);
         }
     }
 

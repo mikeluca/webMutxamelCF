@@ -80,7 +80,7 @@ class PeriodoFestivoServiceImplTest {
         temporada.setFechaFin(Date.valueOf("2027-06-30"));
         lenient().when(temporadaService.obtenerTemporadaActiva()).thenReturn(temporada);
         lenient().when(temporadaService.obtenerPorId(TEMPORADA_ID)).thenReturn(temporada);
-        lenient().when(equipoGestionDao.esCoordinadorOAdmin(COORDINADOR)).thenReturn(true);
+        lenient().when(equipoGestionDao.esAdminApp(COORDINADOR)).thenReturn(true);
         lenient().when(categoriaEdadDao.obtenerTodas()).thenReturn(List.of(new CategoriaEdad("Benjamín", 8, 9, 3),
                 new CategoriaEdad("Alevín", 10, 11, 4), new CategoriaEdad("Infantil", 12, 13, 5)));
         lenient().when(dao.crear(any())).thenAnswer(i -> {
@@ -164,10 +164,14 @@ class PeriodoFestivoServiceImplTest {
     }
 
     @Test
-    void soloCoordinadoresYAdminDesdeLaAppYElPanelConSuUsuario() {
-        when(equipoGestionDao.esCoordinadorOAdmin(9L)).thenReturn(false);
+    void soloAdminAppDesdeLaAppYElPanelConSuUsuario() {
+        // Un coordinador (esCoordinadorOAdmin true) tampoco: los festivos son solo de ADMIN_APP
+        lenient().when(equipoGestionDao.esCoordinadorOAdmin(9L)).thenReturn(true);
+        when(equipoGestionDao.esAdminApp(9L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.crear(9L, null, navidad())).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.crear(9L, null, navidad())).isInstanceOf(SecurityException.class)
+                .hasMessage("Los festivos los gestiona ahora el administrador de la app.");
+
         assertThatThrownBy(() -> service.eliminar(9L, null, 1L)).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> service.actualizar(9L, null, 1L, navidad())).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> service.crear(null, null, navidad())).isInstanceOf(SecurityException.class);

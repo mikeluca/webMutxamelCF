@@ -20,13 +20,13 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoRequest;
 import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
 
 /**
- * Periodos festivos desde la app (docs/periodos-festivos.md): solo coordinadores y ADMIN_APP. Crear, editar y borrar
+ * Periodos festivos desde la app (docs/periodos-festivos.md): solo ADMIN_APP (un coordinador recibe 403). Crear, editar y borrar
  * devuelven el resumen de la operación (entrenamientos borrados, cancelados, equipos avisados y regenerados).
  */
 @RestController
 public class AppPeriodoFestivoController {
 
-    private static final String SOLO_COORDINADORES = "Solo los coordinadores pueden gestionar los periodos festivos";
+    private static final String SOLO_ADMIN_APP = "Los festivos los gestiona ahora el administrador de la app.";
 
     private final PeriodoFestivoService periodoFestivoService;
 
@@ -74,7 +74,7 @@ public class AppPeriodoFestivoController {
 
     /**
      * GET /api/app/categorias-edad: las categorías en el orden del club (de menor a mayor edad), para elegirlas en el
-     * formulario de festivos.
+     * formulario de festivos. No exige ADMIN_APP: la coordinación sigue pudiendo pedirlas.
      */
     @GetMapping("/api/app/categorias-edad")
     public ResponseEntity<?> categorias(Authentication authentication) {
@@ -101,7 +101,7 @@ public class AppPeriodoFestivoController {
             Long usuarioId = Long.parseLong(authentication.getName());
 
             if (exigirPermisoAntes && !periodoFestivoService.puedeGestionar(usuarioId)) {
-                throw new SecurityException(SOLO_COORDINADORES);
+                throw new SecurityException(SOLO_ADMIN_APP);
             }
 
             return accion.ejecutar(usuarioId);
