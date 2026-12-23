@@ -14,7 +14,7 @@ los entrenadores trabajan desde la app. La única fuente de la tabla en código 
 | Administración Económica → **Temporadas** (`/admin/pagos/temporadas/**`) | | | ✅ |
 | **Calendario/Resultados** con sus importaciones (`/admin/calendario-resultados/**`, `/admin/ffcv/**`: partidos, clasificaciones, veteranos, acta) | | ✅ | ✅ |
 | **Noticias** (`/admin/noticias/**`) | ✅ | ✅ | ✅ |
-| **Administración General** (antes "Administración de la App"): Usuarios App, Solicitudes de familia, Escudos de rivales, Fondos de carteles, Equipajes, Juego Mutxigol y Equipos FFCV | | | ✅ |
+| **Administración General** (antes "Administración de la App"): Usuarios App, Solicitudes de familia, Escudos de rivales, Fondos de carteles, Equipajes, Juego Mutxigol, Temas (`/admin/temas/**`) y Equipos FFCV | | | ✅ |
 | **Equipos FFCV** por URL (`/admin/equipos-ffcv/**`): no sale en el menú de ADMIN, pero entra desde los enlaces de "equipo sin relacionar" de las importaciones | | ✅ | ✅ |
 
 - **Por defecto** cualquier ruta de `/admin/**` que no esté en la tabla es **solo SUPER** (SEC-03): una pantalla nueva

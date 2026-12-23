@@ -1,5 +1,5 @@
--- Versión para H2 de sql/2026-12-09_periodos_festivos.sql (ya aplicado en DEV y PRO) más las columnas de
--- sql/2026-12-24_festivos_tema_arranque.sql: las mismas tablas, restricciones CHECK e
+-- Versión para H2 de sql/2026-12-09_periodos_festivos.sql (ya aplicado en DEV y PRO) (sin las columnas de tema, que quitó
+-- sql/2026-12-28_festivos_quitar_columnas_tema.sql): las mismas tablas, restricciones CHECK e
 -- índices, sin las claves ajenas a TEMPORADAS y USUARIOS_APP (cada test define sus tablas de referencia), sin permisos ni
 -- sinónimos ni la comprobación final.
 CREATE TABLE PERIODOS_FESTIVOS (
@@ -11,17 +11,10 @@ CREATE TABLE PERIODOS_FESTIVOS (
     TODO_EL_CLUB                NUMBER(1) DEFAULT 1 NOT NULL,
     CREADO_POR_USUARIO_APP_ID   NUMBER NULL,
     CREADO_POR_PANEL            VARCHAR2(100) NULL,
-    TEMA_ARRANQUE               VARCHAR2(20 CHAR) NULL,
-    SOLO_TEMA                   NUMBER(1) DEFAULT 0 NOT NULL,
     FECHA_CREACION              TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL,
     FECHA_MODIFICACION          TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL,
     CONSTRAINT CK_FESTIVO_FECHAS CHECK (FECHA_FIN >= FECHA_INICIO),
-    CONSTRAINT CK_FESTIVO_TODO CHECK (TODO_EL_CLUB IN (0, 1)),
-    CONSTRAINT CK_FESTIVO_TEMA CHECK (TEMA_ARRANQUE IS NULL OR TEMA_ARRANQUE IN (
-        'NAVIDAD', 'ANO_NUEVO', 'REYES', 'VERANO',
-        'DIA_COMUNITAT', 'MOROS_CRISTIANS', 'CANCER_MAMA')),
-    CONSTRAINT CK_FESTIVO_SOLO_TEMA CHECK (SOLO_TEMA IN (0, 1)
-        AND (SOLO_TEMA = 0 OR (TEMA_ARRANQUE IS NOT NULL AND TODO_EL_CLUB = 1)))
+    CONSTRAINT CK_FESTIVO_TODO CHECK (TODO_EL_CLUB IN (0, 1))
 );
 CREATE INDEX IX_FESTIVO_FECHAS ON PERIODOS_FESTIVOS (FECHA_INICIO, FECHA_FIN);
 CREATE INDEX IX_FESTIVO_TEMPORADA ON PERIODOS_FESTIVOS (TEMPORADA_ID);

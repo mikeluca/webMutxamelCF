@@ -221,75 +221,26 @@ class FestivosAdminPaginaTest {
     }
 
     @Test
-    void elFormularioTraeElDesplegableDeTemasLaCasillaSoloTemaYLaAyuda() throws Exception {
-        mockMvc.perform(get("/admin/festivos").with(user("admin").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"temaArranque\"")))
-                .andExpect(content().string(containsString("<option value=\"\">Ninguno</option>")))
-                .andExpect(content().string(containsString(">Navidad</option>")))
-                .andExpect(content().string(containsString(">Día de Reyes</option>")))
-                .andExpect(content().string(containsString(">Festes de Moros i Cristians</option>")))
-                .andExpect(content().string(containsString(">Día del cáncer de mama</option>")))
-                .andExpect(content().string(not(containsString(">Pascua</option>"))))
-                .andExpect(content().string(not(containsString("Hogueras (Fogueres)</option>"))))
-                .andExpect(content().string(containsString("name=\"soloTema\"")))
-                .andExpect(content().string(containsString("Solo tema (no quita entrenamientos ni avisa)")))
-                .andExpect(content().string(containsString("la pantalla de arranque de la app lleva adornos de esa")))
-                .andExpect(content().string(containsString("Tema de la app hoy: ninguno")));
-    }
-
-    @Test
-    void arribaDiceElTemaDeHoyYLaListaEtiquetaElTemaYSoloTema() throws Exception {
-        when(periodoFestivoService.temaActivoHoy()).thenReturn(new com.mikedev.mutxamelcf.model.TemaArranqueActivo(
-                com.mikedev.mutxamelcf.model.TemaArranque.NAVIDAD, "Navidad", LocalDate.of(2026, 12, 22),
-                LocalDate.of(2027, 1, 6)));
-        when(periodoFestivoService.listar(5L)).thenReturn(List.of(
-                new PeriodoFestivoResponse(7L, 5L, "Navidad", LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 6), 16,
-                        true, List.of(), "NAVIDAD", false),
-                new PeriodoFestivoResponse(9L, 5L, "Cáncer de mama", LocalDate.of(2026, 10, 19),
-                        LocalDate.of(2026, 10, 19), 1, true, List.of(), "CANCER_MAMA", true)));
-
-        mockMvc.perform(get("/admin/festivos").with(user("admin").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Tema de la app hoy: Navidad (festivo &quot;Navidad&quot;, 22/12")))
-                .andExpect(content().string(containsString("etiqueta-tema")))
-                .andExpect(content().string(containsString("Día del cáncer de mama</span>")))
-                .andExpect(content().string(containsString("etiqueta-solo-tema")));
-    }
-
-    @Test
-    void guardarMandaElTemaYSoloTemaEnLaPeticion() throws Exception {
+    void festivosYaNoTieneNadaDeTemasYLaRequestNoLlevaTema() throws Exception {
         when(periodoFestivoService.crear(any(), any(), any()))
                 .thenReturn(new PeriodoFestivoOperacionResponse(navidad(), new ResumenFestivo(0, 0, 0, 0)));
 
+        mockMvc.perform(get("/admin/festivos").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("temaArranque"))))
+                .andExpect(content().string(not(containsString("soloTema"))))
+                .andExpect(content().string(not(containsString("Tema de la app hoy"))));
+
         mockMvc.perform(post("/admin/festivos/guardar").with(user("admin").roles("ADMIN")).with(csrf())
-                .param("temporadaId", "5").param("nombre", "Cáncer de mama").param("fechaInicio", "2026-10-19")
-                .param("fechaFin", "2026-10-19").param("todoElClub", "on").param("temaArranque", "CANCER_MAMA")
+                .param("temporadaId", "5").param("nombre", "Navidad").param("fechaInicio", "2026-12-22")
+                .param("fechaFin", "2027-01-06").param("todoElClub", "on").param("temaArranque", "NAVIDAD")
                 .param("soloTema", "on")).andExpect(status().is3xxRedirection());
 
         ArgumentCaptor<PeriodoFestivoRequest> captor = ArgumentCaptor.forClass(PeriodoFestivoRequest.class);
         verify(periodoFestivoService).crear(any(), any(), captor.capture());
 
-        assertThat(captor.getValue().getTemaArranque()).isEqualTo("CANCER_MAMA");
-        assertThat(captor.getValue().isTemaArranqueIndicado()).isTrue();
-        assertThat(captor.getValue().getSoloTema()).isTrue();
-    }
-
-    @Test
-    void guardarSinTemaMandaLosCamposVaciosParaQueSeQuiteElTema() throws Exception {
-        when(periodoFestivoService.crear(any(), any(), any()))
-                .thenReturn(new PeriodoFestivoOperacionResponse(navidad(), new ResumenFestivo(0, 0, 0, 0)));
-
-        mockMvc.perform(post("/admin/festivos/guardar").with(user("admin").roles("ADMIN")).with(csrf())
-                .param("temporadaId", "5").param("nombre", "Navidad").param("fechaInicio", "2026-12-22")
-                .param("fechaFin", "2027-01-06").param("todoElClub", "on").param("temaArranque", ""))
-                .andExpect(status().is3xxRedirection());
-
-        ArgumentCaptor<PeriodoFestivoRequest> captor = ArgumentCaptor.forClass(PeriodoFestivoRequest.class);
-        verify(periodoFestivoService).crear(any(), any(), captor.capture());
-
-        assertThat(captor.getValue().isTemaArranqueIndicado()).isTrue();
-        assertThat(captor.getValue().isSoloTemaIndicado()).isTrue();
-        assertThat(captor.getValue().getSoloTema()).isFalse();
+        // Aunque alguien mande los campos a mano, el panel no los pasa al servicio
+        assertThat(captor.getValue().getTemaArranque()).isNull();
+        assertThat(captor.getValue().getSoloTema()).isNull();
     }
 }

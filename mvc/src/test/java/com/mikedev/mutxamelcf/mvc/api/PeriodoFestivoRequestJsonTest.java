@@ -8,29 +8,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoRequest;
 
-/** El JSON de la app: distingue «no viene» (app 1.0.18) de «viene a null» (Ninguno) para tema y solo tema. */
+/** El JSON de la app 1.0.19 sigue deserializando aunque lleve tema y solo tema (el servicio los rechaza con un 400). */
 class PeriodoFestivoRequestJsonTest {
 
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     @Test
-    void sinLosCamposNoSeDanPorIndicados() throws Exception {
+    void sinLosCamposQuedanANull() throws Exception {
         PeriodoFestivoRequest r = mapper.readValue(
                 "{\"nombre\":\"Navidad\",\"fechaInicio\":\"2026-12-22\",\"fechaFin\":\"2027-01-06\",\"todoElClub\":true}",
                 PeriodoFestivoRequest.class);
 
-        assertThat(r.isTemaArranqueIndicado()).isFalse();
-        assertThat(r.isSoloTemaIndicado()).isFalse();
+        assertThat(r.getTemaArranque()).isNull();
+        assertThat(r.getSoloTema()).isNull();
     }
 
     @Test
-    void conTemaANullYSoloTemaFalseSiSeDanPorIndicados() throws Exception {
+    void conTemaANullYSoloTemaFalseLosLee() throws Exception {
         PeriodoFestivoRequest r = mapper.readValue("{\"nombre\":\"x\",\"temaArranque\":null,\"soloTema\":false}",
                 PeriodoFestivoRequest.class);
 
-        assertThat(r.isTemaArranqueIndicado()).isTrue();
         assertThat(r.getTemaArranque()).isNull();
-        assertThat(r.isSoloTemaIndicado()).isTrue();
         assertThat(r.getSoloTema()).isFalse();
     }
 

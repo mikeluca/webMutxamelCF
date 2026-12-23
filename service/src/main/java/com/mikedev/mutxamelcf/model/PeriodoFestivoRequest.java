@@ -4,7 +4,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Alta o edición de un periodo festivo (app y panel). {@code temporadaId} vacío: la temporada activa. */
+/**
+ * Alta o edición de un periodo festivo (app y panel). {@code temporadaId} vacío: la temporada activa.
+ *
+ * {@code temaArranque} y {@code soloTema} ya no son de los festivos (ahora son los Temas de la app): se siguen leyendo
+ * solo para rechazar con un 400 a la app 1.0.19 que los envíe con valor; vacíos o falsos no hacen nada.
+ */
 public class PeriodoFestivoRequest {
 
     private String nombre;
@@ -14,9 +19,7 @@ public class PeriodoFestivoRequest {
     private List<String> categorias = new ArrayList<>();
     private Long temporadaId;
     private String temaArranque;
-    private boolean temaArranqueIndicado;
     private Boolean soloTema;
-    private boolean soloTemaIndicado;
 
     public String getNombre() {
         return nombre;
@@ -67,32 +70,21 @@ public class PeriodoFestivoRequest {
         this.temporadaId = temporadaId;
     }
 
-    /** Tema de la pantalla de arranque de la app (un valor de TemaArranque); vacío o null: sin tema. */
+    /** Compatibilidad con la app 1.0.19: con valor, se rechaza (los temas se gestionan en Administración → Temas). */
     public String getTemaArranque() {
         return temaArranque;
     }
 
     public void setTemaArranque(String temaArranque) {
         this.temaArranque = temaArranque;
-        this.temaArranqueIndicado = true;
     }
 
-    /** True si el JSON traía "temaArranque" (con valor o con null). Si no, al editar se conserva el que tenía (app 1.0.18). */
-    public boolean isTemaArranqueIndicado() {
-        return temaArranqueIndicado;
-    }
-
+    /** Compatibilidad con la app 1.0.19: a true, se rechaza. */
     public Boolean getSoloTema() {
         return soloTema;
     }
 
     public void setSoloTema(Boolean soloTema) {
         this.soloTema = soloTema;
-        this.soloTemaIndicado = true;
-    }
-
-    /** True si el JSON traía "soloTema". Si no, al editar se conserva el que tenía. */
-    public boolean isSoloTemaIndicado() {
-        return soloTemaIndicado;
     }
 }

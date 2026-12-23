@@ -1,8 +1,6 @@
 package com.mikedev.mutxamelcf.serviceimpl;
 
 import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -30,8 +28,6 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoRequest;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
 import com.mikedev.mutxamelcf.model.ResumenFestivo;
 import com.mikedev.mutxamelcf.model.SesionesQuitadasPorFestivo;
-import com.mikedev.mutxamelcf.model.TemaArranque;
-import com.mikedev.mutxamelcf.model.TemaArranqueActivo;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.service.ComunicacionService;
 import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
@@ -48,10 +44,8 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     /** Si alguna sesión quitada era en los próximos días, se avisa a los equipos afectados. */
     static final int DIAS_DE_AVISO = 7;
 
-    /** Cuánto vive como mucho el tema de hoy en la caché (y nunca pasa de medianoche). */
-    static final int CACHE_TEMA_MINUTOS = 5;
-
-    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+    static final String MENSAJE_TEMAS_EN_ADMINISTRACION =
+            "Los temas se gestionan ahora en Administración → Temas. Actualiza la app.";
 
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("dd/MM");
 
@@ -64,12 +58,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     private final TextosAvisos textos;
     private final IdiomasUsuarios idiomas;
     private final Clock clock;
-
-    /** Caché del tema de hoy: se vacía al tocar un periodo, al cambiar de día y a los CACHE_TEMA_MINUTOS. */
-    private final Object cerrojoTema = new Object();
-    private TemaArranqueActivo temaEnCache;
-    private LocalDate diaDeLaCache;
-    private Instant cacheCaduca = Instant.MIN;
 
     public PeriodoFestivoServiceImpl(PeriodoFestivoDao periodoFestivoDao, CategoriaEdadDao categoriaEdadDao,
             TemporadaService temporadaService, SesionEntrenamientoService sesionEntrenamientoService,
@@ -89,12 +77,12 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     // ---- Consultas -------------------------------------------------------------------------------------------------
 
     @Override
-    public List<PeriodoFestivoResponse> listar(Long temporadaId, boolean incluirSoloTema) {
+    public List<PeriodoFestivoResponse> listar(Long temporadaId) {
 
         TemporadaDTO temporada = resolverTemporada(temporadaId);
 
         return periodoFestivoDao.obtenerPorTemporada(temporada.getId()).stream()
-                .filter(p -> incluirSoloTema || !p.isSoloTema()).map(PeriodoFestivoResponse::de).toList();
+                .map(PeriodoFestivoResponse::de).toList();
     }
 
     @Override
@@ -135,54 +123,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
     }
 
     @Override
-    public TemaArranqueActivo temaActivo(LocalDate fecha) {
-
-        if (fecha == null) {
-            return null;
-        }
-
-        PeriodoFestivo periodo = periodoFestivoDao.obtenerTemaActivo(fecha);
-
-        return periodo == null ? null
-                : new TemaArranqueActivo(periodo.getTemaArranque(), periodo.getNombre(), periodo.getFechaInicio(),
-                        periodo.getFechaFin());
-    }
-
-    @Override
-    public TemaArranqueActivo temaActivoHoy() {
-
-        Instant ahora = clock.instant();
-        LocalDate hoy = LocalDate.now(clock.withZone(MADRID));
-
-        synchronized (cerrojoTema) {
-
-            if (diaDeLaCache == null || !diaDeLaCache.equals(hoy) || !ahora.isBefore(cacheCaduca)) {
-
-                temaEnCache = temaActivo(hoy);
-                diaDeLaCache = hoy;
-                cacheCaduca = ahora.plusSeconds(CACHE_TEMA_MINUTOS * 60L);
-            }
-
-            return temaEnCache;
-        }
-    }
-
-    /** Vacía la caché del tema de hoy: ya, y otra vez al confirmar la transacción (por si alguien la rellenó mientras tanto). */
-    private void invalidarTema() {
-
-        vaciarCacheTema();
-        despuesDelCommit(this::vaciarCacheTema);
-    }
-
-    private void vaciarCacheTema() {
-        synchronized (cerrojoTema) {
-            diaDeLaCache = null;
-            temaEnCache = null;
-            cacheCaduca = Instant.MIN;
-        }
-    }
-
-    @Override
     public List<PeriodoFestivoResponse> proponerDeTemporadaAnterior(Long temporadaId) {
 
         TemporadaDTO destino = resolverTemporada(temporadaId);
@@ -207,8 +147,7 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
             LocalDate fin = p.getFechaFin().plusYears(1);
 
             propuesta.add(new PeriodoFestivoResponse(null, destino.getId(), p.getNombre(), inicio, fin,
-                    fin.toEpochDay() - inicio.toEpochDay() + 1, p.isTodoElClub(), List.copyOf(p.getCategorias()),
-                    p.getTemaArranque() == null ? null : p.getTemaArranque().name(), p.isSoloTema()));
+                    fin.toEpochDay() - inicio.toEpochDay() + 1, p.isTodoElClub(), List.copyOf(p.getCategorias())));
         }
 
         return propuesta;
@@ -228,7 +167,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         periodo.setCreadoPorPanel(usuarioAppId == null ? usuarioPanel : null);
 
         periodo = periodoFestivoDao.crear(periodo);
-        invalidarTema();
 
         ResumenFestivo resumen = alEntrar(periodo);
 
@@ -256,7 +194,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         despues.setCreadoPorPanel(antes.getCreadoPorPanel());
 
         periodoFestivoDao.actualizar(despues);
-        invalidarTema();
 
         // Las fechas que entran, como al crear; las que salen, como al borrar (lo que sigue siendo festivo se salta solo)
         ResumenFestivo resumen = alEntrar(despues)
@@ -275,18 +212,12 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         List<Long> equipos = equiposAfectados(periodo);
 
         periodoFestivoDao.eliminar(id);
-        invalidarTema();
 
         return new PeriodoFestivoOperacionResponse(null, alSalir(periodo, equipos));
     }
 
     /** Quita los entrenamientos de las fechas del periodo y prepara el aviso, que sale cuando se confirma la transacción. */
     private ResumenFestivo alEntrar(PeriodoFestivo periodo) {
-
-        // Un periodo solo de tema no es un festivo: no quita entrenamientos ni avisa
-        if (periodo.isSoloTema()) {
-            return new ResumenFestivo(0, 0, 0, 0);
-        }
 
         SesionesQuitadasPorFestivo quitadas = sesionEntrenamientoService.quitarPorFestivo(equiposAfectados(periodo),
                 periodo.getFechaInicio(), periodo.getFechaFin(), periodo.getNombre());
@@ -312,11 +243,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
 
     /** Vuelve a generar lo que faltaba en las fechas que dejan de ser festivas (las que siguen siéndolo, se saltan). */
     private ResumenFestivo alSalir(PeriodoFestivo periodo, List<Long> equipos) {
-
-        // Uno solo de tema nunca quitó nada: no hay nada que regenerar
-        if (periodo.isSoloTema()) {
-            return new ResumenFestivo(0, 0, 0, 0);
-        }
 
         int regeneradas = sesionEntrenamientoService.rellenarHuecos(equipos, periodo.getFechaInicio(),
                 periodo.getFechaFin());
@@ -497,32 +423,10 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
             }
         }
 
-        // Tema y "solo tema": si el JSON no los traía (app 1.0.18) al editar se conserva lo que tenía
-        TemaArranque tema;
-        boolean soloTema;
-
-        if (existente != null && !request.isTemaArranqueIndicado()) {
-            tema = existente.getTemaArranque();
-            // Una app antigua que pasa un festivo con tema a categorías concretas: pierde el tema (no puede ponerlo)
-            if (!todoElClub && !existente.isSoloTema()) {
-                tema = null;
-            }
-        } else {
-            tema = TemaArranque.desde(request.getTemaArranque());
-        }
-
-        if (existente != null && !request.isSoloTemaIndicado()) {
-            soloTema = existente.isSoloTema() && tema != null;
-        } else {
-            soloTema = Boolean.TRUE.equals(request.getSoloTema());
-        }
-
-        if (tema != null && !todoElClub) {
-            throw new IllegalArgumentException("El tema de arranque solo se puede poner en festivos de todo el club.");
-        }
-
-        if (soloTema && tema == null) {
-            throw new IllegalArgumentException("Un periodo solo de tema necesita un tema de arranque.");
+        // Los temas ya no son de los festivos: la app 1.0.19 que los mande con valor recibe un 400 (no se ignoran en silencio)
+        if (Boolean.TRUE.equals(request.getSoloTema())
+                || (request.getTemaArranque() != null && !request.getTemaArranque().isBlank())) {
+            throw new IllegalArgumentException(MENSAJE_TEMAS_EN_ADMINISTRACION);
         }
 
         PeriodoFestivo periodo = new PeriodoFestivo();
@@ -533,8 +437,6 @@ public class PeriodoFestivoServiceImpl implements PeriodoFestivoService {
         periodo.setFechaFin(request.getFechaFin());
         periodo.setTodoElClub(todoElClub);
         periodo.setCategorias(categorias);
-        periodo.setTemaArranque(tema);
-        periodo.setSoloTema(soloTema);
 
         return periodo;
     }

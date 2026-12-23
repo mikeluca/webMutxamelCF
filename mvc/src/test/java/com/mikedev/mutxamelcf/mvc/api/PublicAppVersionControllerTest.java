@@ -15,14 +15,14 @@ import org.springframework.core.io.support.ResourcePropertySource;
 
 import com.mikedev.mutxamelcf.model.TemaArranque;
 import com.mikedev.mutxamelcf.model.TemaArranqueActivo;
-import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
+import com.mikedev.mutxamelcf.service.TemaAppService;
 
 class PublicAppVersionControllerTest {
 
     @Test
     void devuelveLasVersionesYLasUrlsConfiguradas() {
         PublicAppVersionController controller = new PublicAppVersionController(
-                "1.0.2", "1.0.3", "1.0.4", "1.0.5", "https://play/x", "https://apple/x", mock(PeriodoFestivoService.class), "");
+                "1.0.2", "1.0.3", "1.0.4", "1.0.5", "https://play/x", "https://apple/x", mock(TemaAppService.class), "");
 
         Map<String, Object> version = controller.version();
 
@@ -53,7 +53,7 @@ class PublicAppVersionControllerTest {
                 env.getRequiredProperty("app.version.recomendada.android"),
                 env.getRequiredProperty("app.version.recomendada.ios"),
                 env.getRequiredProperty("app.url.android"),
-                env.getRequiredProperty("app.url.ios"), mock(PeriodoFestivoService.class),
+                env.getRequiredProperty("app.url.ios"), mock(TemaAppService.class),
                 env.getProperty("app.tema-arranque.forzado", ""));
 
         assertThat(controller.version())
@@ -65,17 +65,17 @@ class PublicAppVersionControllerTest {
                 .containsEntry("urlAndroid", "https://play.google.com/store/apps/details?id=com.mutxamelcf.app");
     }
 
-    private static PublicAppVersionController conTema(PeriodoFestivoService servicio, String forzado) {
+    private static PublicAppVersionController conTema(TemaAppService servicio, String forzado) {
         return new PublicAppVersionController("1", "1", "1", "1", "a", "b", servicio, forzado);
     }
 
     @Test
     void devuelveElTemaActivoDeHoyYLaClaveSiempreEstaAunqueSeaNull() {
-        PeriodoFestivoService servicio = mock(PeriodoFestivoService.class);
+        TemaAppService servicio = mock(TemaAppService.class);
 
         assertThat(conTema(servicio, "").version()).containsKey("temaArranque").containsEntry("temaArranque", null);
 
-        when(servicio.temaActivoHoy()).thenReturn(new TemaArranqueActivo(TemaArranque.NAVIDAD, "Navidad",
+        when(servicio.temaActivoHoy()).thenReturn(new TemaArranqueActivo(3L, TemaArranque.NAVIDAD, "Navidad",
                 LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 6)));
 
         assertThat(conTema(servicio, "").version()).containsEntry("temaArranque", "NAVIDAD");
@@ -83,8 +83,8 @@ class PublicAppVersionControllerTest {
 
     @Test
     void laPropiedadForzadaTienePrioridadSobreElCalculadoYUnValorInvalidoSeIgnora() {
-        PeriodoFestivoService servicio = mock(PeriodoFestivoService.class);
-        when(servicio.temaActivoHoy()).thenReturn(new TemaArranqueActivo(TemaArranque.NAVIDAD, "Navidad",
+        TemaAppService servicio = mock(TemaAppService.class);
+        when(servicio.temaActivoHoy()).thenReturn(new TemaArranqueActivo(3L, TemaArranque.NAVIDAD, "Navidad",
                 LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 6)));
 
         assertThat(conTema(servicio, "CANCER_MAMA").version()).containsEntry("temaArranque", "CANCER_MAMA");
@@ -93,7 +93,7 @@ class PublicAppVersionControllerTest {
 
     @Test
     void unFalloAlCalcularElTemaDaNullYNoRompeLaRespuesta() {
-        PeriodoFestivoService servicio = mock(PeriodoFestivoService.class);
+        TemaAppService servicio = mock(TemaAppService.class);
         when(servicio.temaActivoHoy()).thenThrow(new IllegalStateException("base de datos"));
 
         assertThat(conTema(servicio, "").version()).containsEntry("temaArranque", null).containsKey("urlIos");

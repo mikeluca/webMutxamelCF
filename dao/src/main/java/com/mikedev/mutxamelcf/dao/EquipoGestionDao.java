@@ -22,6 +22,9 @@ public interface EquipoGestionDao {
     /** true si el usuario app tiene el rol COORDINADOR o ADMIN_APP. */
     boolean esCoordinadorOAdmin(Long usuarioAppId);
 
+    /** true si el usuario app tiene el rol ADMIN_APP (y solo ese: ni coordinador ni RRSS). */
+    boolean esAdminApp(Long usuarioAppId);
+
     /** true si el usuario app tiene el rol RRSS o ADMIN_APP (imágenes para redes sociales). */
     boolean esRrssOAdmin(Long usuarioAppId);
 

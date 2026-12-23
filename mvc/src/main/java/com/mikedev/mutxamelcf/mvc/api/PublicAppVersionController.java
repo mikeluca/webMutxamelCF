@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mikedev.mutxamelcf.model.TemaArranque;
 import com.mikedev.mutxamelcf.model.TemaArranqueActivo;
-import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
+import com.mikedev.mutxamelcf.service.TemaAppService;
 
 /**
  * Versiones de la app móvil que acepta el servidor, por plataforma, las fichas de las
@@ -30,7 +30,7 @@ public class PublicAppVersionController {
     private final String recomendadaIos;
     private final String urlAndroid;
     private final String urlIos;
-    private final PeriodoFestivoService periodoFestivoService;
+    private final TemaAppService temaAppService;
     private final TemaArranque temaForzado;
 
     public PublicAppVersionController(
@@ -40,7 +40,7 @@ public class PublicAppVersionController {
             @Value("${app.version.recomendada.ios}") String recomendadaIos,
             @Value("${app.url.android}") String urlAndroid,
             @Value("${app.url.ios}") String urlIos,
-            PeriodoFestivoService periodoFestivoService,
+            TemaAppService temaAppService,
             @Value("${app.tema-arranque.forzado:}") String temaForzado) {
 
         this.minimaAndroid = minimaAndroid;
@@ -49,7 +49,7 @@ public class PublicAppVersionController {
         this.recomendadaIos = recomendadaIos;
         this.urlAndroid = urlAndroid;
         this.urlIos = urlIos;
-        this.periodoFestivoService = periodoFestivoService;
+        this.temaAppService = temaAppService;
         this.temaForzado = interpretarForzado(temaForzado);
     }
 
@@ -89,7 +89,7 @@ public class PublicAppVersionController {
 
         try {
 
-            TemaArranqueActivo activo = periodoFestivoService.temaActivoHoy();
+            TemaArranqueActivo activo = temaAppService.temaActivoHoy();
 
             return activo == null || activo.tema() == null ? null : activo.tema().name();
 

@@ -21,7 +21,6 @@ import com.mikedev.mutxamelcf.model.PeriodoFestivoOperacionResponse;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoRequest;
 import com.mikedev.mutxamelcf.model.PeriodoFestivoResponse;
 import com.mikedev.mutxamelcf.model.ResumenFestivo;
-import com.mikedev.mutxamelcf.model.TemaArranque;
 import com.mikedev.mutxamelcf.model.TemporadaDTO;
 import com.mikedev.mutxamelcf.service.PeriodoFestivoService;
 import com.mikedev.mutxamelcf.service.TemporadaService;
@@ -59,8 +58,6 @@ public class FestivosAdminController {
         model.addAttribute("temporadas", temporadas);
         model.addAttribute("temporadaSeleccionada", seleccionada);
         model.addAttribute("categorias", periodoFestivoService.categorias());
-        model.addAttribute("temas", TemaArranque.values());
-        model.addAttribute("temaHoy", periodoFestivoService.temaActivoHoy());
 
         List<PeriodoFestivoResponse> periodos = seleccionada == null ? List.of()
                 : periodoFestivoService.listar(seleccionada.getId());
@@ -87,7 +84,6 @@ public class FestivosAdminController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin,
             @RequestParam(required = false) String todoElClub,
-            @RequestParam(required = false) String temaArranque, @RequestParam(required = false) String soloTema,
             @RequestParam(name = "categorias", required = false) List<String> categorias,
             Authentication authentication, RedirectAttributes redirect) {
 
@@ -98,9 +94,6 @@ public class FestivosAdminController {
         request.setFechaFin(fechaFin);
         request.setTodoElClub(todoElClub != null);
         request.setCategorias(categorias == null ? new ArrayList<>() : categorias);
-        // Desde el panel siempre vienen los dos campos (vacío = sin tema)
-        request.setTemaArranque(temaArranque);
-        request.setSoloTema(soloTema != null);
         request.setTemporadaId(temporadaId);
 
         try {

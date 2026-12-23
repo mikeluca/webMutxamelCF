@@ -72,12 +72,12 @@ class AppPeriodoFestivoControllerTest {
         assertThat(controller.actualizar(7L, new PeriodoFestivoRequest(), usuario("2")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(controller.eliminar(7L, usuario("2")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        verify(servicio, never()).listar(any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(servicio, never()).listar(any());
     }
 
     @Test
     void elCoordinadorListaLosDeLaTemporada() {
-        when(servicio.listar(5L, false)).thenReturn(List.of(navidad()));
+        when(servicio.listar(5L)).thenReturn(List.of(navidad()));
 
         ResponseEntity<?> respuesta = controller.listar(5L, false, usuario("1"));
 
@@ -86,20 +86,13 @@ class AppPeriodoFestivoControllerTest {
     }
 
     @Test
-    void sinElParametroNoSalenLosSoloTemaYConIncluirSoloTemaTrueSi() {
-        PeriodoFestivoResponse soloTema = new PeriodoFestivoResponse(9L, 5L, "Cáncer de mama", LocalDate.of(2026, 10, 19),
-                LocalDate.of(2026, 10, 19), 1, true, List.of(), "CANCER_MAMA", true);
+    void incluirSoloTemaSeAceptaYSeIgnora() {
+        when(servicio.listar(5L)).thenReturn(List.of(navidad()));
 
-        when(servicio.listar(5L, false)).thenReturn(List.of(navidad()));
-        when(servicio.listar(5L, true)).thenReturn(List.of(navidad(), soloTema));
-
+        assertThat(controller.listar(5L, true, usuario("1")).getBody()).isEqualTo(List.of(navidad()));
         assertThat(controller.listar(5L, false, usuario("1")).getBody()).isEqualTo(List.of(navidad()));
-
-        ResponseEntity<?> con = controller.listar(5L, true, usuario("1"));
-
-        assertThat(con.getBody()).isEqualTo(List.of(navidad(), soloTema));
-        assertThat(((List<PeriodoFestivoResponse>) con.getBody()).get(1).soloTema()).isTrue();
-        assertThat(((List<PeriodoFestivoResponse>) con.getBody()).get(1).temaArranque()).isEqualTo("CANCER_MAMA");
+        assertThat(navidad().temaArranque()).isNull();
+        assertThat(navidad().soloTema()).isFalse();
     }
 
     @Test

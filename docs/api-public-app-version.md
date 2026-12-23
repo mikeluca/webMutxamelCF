@@ -18,7 +18,7 @@ Endpoint público (sin autenticación) que la app consulta al arrancar para sabe
 
 - Por debajo de la **mínima** la app se bloquea y manda a la tienda; por debajo de la **recomendada** solo avisa.
 - Se configura en `mvc/src/main/resources/application.properties` (`app.version.minima.*`, `app.version.recomendada.*`, `app.url.*`). `app.url.ios` se puede sobrescribir con la variable de entorno `APP_URL_IOS`.
-- `temaArranque`: el tema de la pantalla de arranque de hoy (Europe/Madrid) o `null`. La clave va siempre. Valores: `NAVIDAD`, `ANO_NUEVO`, `REYES`, `VERANO`, `DIA_COMUNITAT`, `MOROS_CRISTIANS`, `CANCER_MAMA`; la app trata cualquier otro como sin tema. Sale del periodo festivo de Todo el club con tema que contenga hoy (de cualquier temporada; si se solapan, el de inicio más reciente), y se cachea unos minutos. Ver `docs/periodos-festivos.md`.
+- `temaArranque`: el tema de la pantalla de arranque de hoy (Europe/Madrid) o `null`. La clave va siempre. Valores: `NAVIDAD`, `ANO_NUEVO`, `REYES`, `VERANO`, `DIA_COMUNITAT`, `MOROS_CRISTIANS`, `CANCER_MAMA`; la app trata cualquier otro como sin tema. Sale de la tabla `TEMAS_APP` (Administración General → Temas): el tema que contenga hoy; si se solapan, el de inicio más reciente y, a igualdad, el de mayor ID. Se cachea unos minutos y la caché se vacía al crear, editar o borrar un tema. Ver `docs/temas-app.md`.
 - Para probar en DEV: `app.tema-arranque.forzado` (`APP_TEMA_ARRANQUE_FORZADO`), vacía por defecto; con un tema válido se devuelve ese. No va en `application-prod.properties`.
 - La pantalla de estado de la app (`EstadoAppService`) marca como "por debajo de la mínima" los dispositivos con una versión anterior a la mínima de su plataforma.
 

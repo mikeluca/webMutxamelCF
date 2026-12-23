@@ -65,7 +65,7 @@ public final class PermisosPanel {
             new Regla(new String[] { "/admin", "/admin/noticias/**" }, TODOS),
 
             // Nueva temporada y Administración General (Usuarios App, Solicitudes de familia, Escudos de rivales,
-            // Fondos de carteles, Equipajes, Juego Mutxigol): solo SUPER. Ya lo cubre el resto de /admin/**, pero se
+            // Fondos de carteles, Equipajes, Juego Mutxigol, Temas): solo SUPER. Ya lo cubre el resto de /admin/**, pero se
             // deja explícito.
             new Regla(new String[] {
                     "/admin/nueva-temporada/**",
@@ -74,7 +74,8 @@ public final class PermisosPanel {
                     "/admin/escudos-rivales/**",
                     "/admin/fondos-carteles/**",
                     "/admin/equipajes/**",
-                    "/admin/juego-mutxigol/**" }, SOLO_SUPER),
+                    "/admin/juego-mutxigol/**",
+                    "/admin/temas/**" }, SOLO_SUPER),
 
             // SEC-03: por defecto, solo SUPER
             new Regla(new String[] { "/admin/**" }, SOLO_SUPER));
