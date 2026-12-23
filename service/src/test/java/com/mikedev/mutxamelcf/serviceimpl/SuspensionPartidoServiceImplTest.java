@@ -240,6 +240,32 @@ class SuspensionPartidoServiceImplTest {
     }
 
     @Test
+    void ponerResultadoConElDirectoAMediasAnulaSusEventosSinTocarAvisoNiEstadisticas() {
+        partido.setSuspendido(true);
+        when(eventoDao.obtenerNoAnuladosPorPartido(PARTIDO))
+                .thenReturn(List.of(evento(1, PartidoLiveEvento.INICIO), evento(2, PartidoLiveEvento.GOL_FAVOR)));
+        when(eventoDao.anular(anyLong(), any())).thenReturn(1);
+
+        assertThat(service.reactivarSiProcede(partido, DIA, DIA, true)).isTrue();
+
+        verify(eventoDao).anular(eq(1L), any());
+        verify(eventoDao).anular(eq(2L), any());
+        verify(estadisticas).vaciarCache();
+        verify(estadisticaDao, never()).eliminarPorPartido(anyLong());
+        verify(partidoDao, never()).actualizarAvisoResultadoEnviado(anyLong(), anyBoolean());
+    }
+
+    @Test
+    void quitarAManoConservaLosEventosDelDirecto() {
+        partido.setSuspendido(true);
+
+        service.quitarSuspension(ENTRENADOR, PARTIDO);
+
+        verify(eventoDao, never()).anular(anyLong(), any());
+        verify(estadisticas, never()).vaciarCache();
+    }
+
+    @Test
     void unPartidoNoSuspendidoNoSeToca() {
         assertThat(service.reactivarSiProcede(partido, DIA, DIA.plusDays(3), true)).isFalse();
         verify(partidoDao, never()).quitarSuspension(anyLong());

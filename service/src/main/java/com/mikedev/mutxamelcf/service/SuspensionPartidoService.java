@@ -37,7 +37,9 @@ public interface SuspensionPartidoService {
      * <ul>
      * <li>Cambio de dia: los eventos de un directo a medias quedan anulados (como al importar un acta), se recalculan
      * las estadisticas y el recordatorio de resultado vuelve a poder enviarse.</li>
-     * <li>Resultado: solo se quita la suspension.</li>
+     * <li>Resultado: se quita la suspension y, si habia un directo empezado sin FINAL, sus eventos quedan anulados (no
+     * se borran) y se vacia la cache de estadisticas publicas; no se tocan el aviso de resultado ni las estadisticas
+     * de los jugadores.</li>
      * </ul>
      * Cambiar la hora, el campo o el rival no la quita. El {@code partido} recibido se deja con suspendido = false.
      *

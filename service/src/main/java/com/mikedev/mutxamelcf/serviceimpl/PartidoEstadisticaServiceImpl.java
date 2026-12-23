@@ -30,6 +30,7 @@ import com.mikedev.mutxamelcf.model.PartidoEstadisticaJugadorResponse;
 import com.mikedev.mutxamelcf.model.PartidoEstadisticasGuardarRequest;
 import com.mikedev.mutxamelcf.model.PartidoEstadisticasResponse;
 import com.mikedev.mutxamelcf.service.PartidoEstadisticaService;
+import com.mikedev.mutxamelcf.service.SuspensionPartidoService;
 
 @Service
 public class PartidoEstadisticaServiceImpl
@@ -42,6 +43,14 @@ public class PartidoEstadisticaServiceImpl
     private final ConvocatoriaJugadorDao convocatoriaJugadorDao;
     private final AvisoTarjetas avisoTarjetas;
     private final Clock clock;
+
+    /** Opcional: sin el, poner el resultado no quita la suspension (los tests antiguos construyen el servicio sin el). */
+    private SuspensionPartidoService suspensionService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSuspensionService(SuspensionPartidoService suspensionService) {
+        this.suspensionService = suspensionService;
+    }
 
     PartidoEstadisticaServiceImpl(
             PartidoDao partidoDao,
@@ -154,6 +163,13 @@ public class PartidoEstadisticaServiceImpl
                 Timestamp.valueOf(LocalDateTime.now(clock)));
 
         partidoDao.actualizar(partido);
+
+        // Si estaba suspendido, ahora tiene resultado: deja de estarlo (y un directo a medias queda anulado). Va aqui, en
+        // la misma transaccion, antes del return de los equipos que solo guardan el marcador y antes de guardar las
+        // estadisticas de los jugadores.
+        if (suspensionService != null) {
+            suspensionService.reactivarSiProcede(partido, null, null, true);
+        }
 
         /*
          * Sin estadísticas de jugador (no F11) solo se guarda el marcador: no se tocan las

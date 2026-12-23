@@ -13,10 +13,14 @@ Un partido suspendido NO es un partido cancelado ni con el rival retirado: sigue
 ## Vuelve a ser normal (un solo sitio: `SuspensionPartidoService.reactivarSiProcede`)
 
 - Cambia el DIA del partido (app, panel o archivo FFCV). Cambiar solo hora, campo o rival no reactiva.
-- Se le pone resultado (formulario, panel o acta FFCV).
+- Se le pone resultado: formulario del partido, panel, acta FFCV y `PUT /api/app/partidos/{id}/estadisticas` (`PartidoEstadisticaServiceImpl` llama a `reactivarSiProcede(..., tieneResultado = true)` justo despues de `partidoDao.actualizar`, en la misma transaccion, antes del `return` de los equipos F8/F5 y antes de guardar las estadisticas de los jugadores). El directo (`PartidoEnVivoServiceImpl`) no puede escribir resultado en un suspendido: rechaza iniciar el directo y anadir eventos.
 - Alguien quita la suspension a mano.
 
 Con el cambio de dia, los eventos de un directo a medias pasan a `ANULADO=1`, se recalculan las estadisticas y `AVISO_RESULTADO_ENVIADO` vuelve a 0.
+
+Con el **resultado** sin cambio de dia: si hay un directo empezado sin `FINAL` (por ejemplo suspendido en el minuto 60), sus eventos tambien pasan a `ANULADO=1` (no se borran) y se vacia la cache de estadisticas publicas; asi la ficha y la portada no calculan el partido como en juego y sale `FINALIZADO` con el marcador puesto. No se tocan `AVISO_RESULTADO_ENVIADO` ni las estadisticas de los jugadores (el partido ya esta jugado). Con un directo ya en `FINAL` o sin directo, no se anula nada.
+
+Al quitar la suspension **a mano** (sin resultado ni cambio de dia) el directo se conserva para poder seguirlo.
 
 ## Que deja de contar mientras esta suspendido
 

@@ -187,12 +187,43 @@ public class SuspensionPartidoServiceImpl implements SuspensionPartidoService {
 
         if (cambioDeDia) {
             reiniciarDirecto(partido);
+        } else {
+            anularDirectoSinTerminar(partido);
         }
 
         logger.info("Partido suspendido que vuelve a ser normal: partidoId={}, motivo={}", partido.getId(),
                 cambioDeDia ? "cambio de dia" : "resultado");
 
         return true;
+    }
+
+    /*
+     * Se suspendio con el directo a medias (INICIO sin FINAL) y ahora alguien pone el resultado final sin cambiar el dia:
+     * el partido esta jugado, asi que esos eventos no pueden seguir contando (la ficha y la portada lo calcularian como
+     * en juego, con marcador parcial y reloj). Quedan anulados, sin borrarse. No se tocan el aviso de resultado ni las
+     * estadisticas de los jugadores. Con un directo ya terminado (FINAL) o sin directo no se hace nada.
+     */
+    private void anularDirectoSinTerminar(Partido partido) {
+
+        List<PartidoLiveEvento> eventos = eventoDao.obtenerNoAnuladosPorPartido(partido.getId());
+
+        boolean empezado = eventos.stream().anyMatch(e -> PartidoLiveEvento.INICIO.equals(e.getTipo()));
+        boolean terminado = eventos.stream().anyMatch(e -> PartidoLiveEvento.FINAL.equals(e.getTipo()));
+
+        if (!empezado || terminado) {
+            return;
+        }
+
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        int anulados = 0;
+
+        for (PartidoLiveEvento evento : eventos) {
+            anulados += eventoDao.anular(evento.getId(), ahora);
+        }
+
+        if (anulados > 0) {
+            estadisticasPublicas.vaciarCache();
+        }
     }
 
     /*
